@@ -1,0 +1,8 @@
+# One of three air handlers stops, and after 10 minutes somebody opens the cold aisle of row 3.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 20m
+every: 30s
+acts:
+  - {at: 1m, do: airHandler/off, of: hall/unit-3}
+  - {at: 11m, do: aisle/open, of: hall/cold-3}

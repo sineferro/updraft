@@ -1,0 +1,68 @@
+# A small room that loses its utility. A generator starts, a transfer switch turns the room to it, and UPSes bridge the servers and
+# the pumps until then. The chillers have none, and so have to start again. In between nothing cools. It is no real plant, and all
+# of its numbers are invented.
+apiVersion: updraft/v1
+kind: Plant
+
+kinds:
+  breakers:
+    main: {from: read-off-a-figure, points: [[1.11, 1100], [1.2, 310], [1.395, 100], [1.55, 60], [1.8, 33]]}   # as in hall.yaml
+
+  devices:
+    server:                     # 1.3 kW, two units high
+      from: invented
+      units: 2
+      parts:
+        cpu{1..2}: {idle: 80, busy: 350, stores: 600, within: 0.04, passes: 14, toAir: 0.5, limit: 90}
+        rest: {idle: 200, busy: 500}
+      fans: {"fan{1..4}": {still: 2, turning: 18}}
+      air:
+        - {flow: 0.1, stages: [{past: ["fan{1..4}"]}, {past: ["cpu{1..2}"]}]}
+      stops: 200
+      inletLimit: 27
+
+  aisles:
+    tiles: {from: invented, leak: 0.05, opening: 2}
+
+  airHandlers:
+    crah: {from: invented, flow: 3, fan: 2000, passes: 30, coil: {ua: 9000, flow: 3, water: 200}}
+
+  loops:
+    chilled:
+      from: invented
+      coolant: water
+      volume: 500
+      pumps: 2
+      pump: {head: 200, falls: 80, at: 400, watts: 2500}
+      unit: {flow: 500, drop: 50}
+      chillers: {number: 2, watts: 70000, cop: 4, restart: 180}
+
+  ups:
+    battery: {from: invented, rated: 60000, runtimes: [[1, 300]], charge: {watts: 15000}}
+
+feeds:
+  utility: {}
+  generator: {generator: {starts: 12}, breaker: main, rating: 85000, from: invented}
+  # It waits for 3 s until it calls for the generator, and goes back once the utility has held for 10 minutes.
+  board: {on: utility, transfer: {other: generator, waits: 3, gap: 0.1, returns: 600}, from: invented}
+  critical: {on: board, ups: battery}
+  mechanical: {on: board, breaker: main, rating: 60000, from: invented}
+
+rooms:
+  room:
+    from: invented
+    volume: 300
+    structure: {stores: 6000000, passes: 3000}
+    push: 200
+    aisles:
+      cold: {kind: tiles, side: cold, volume: 25, contained: true}
+      hot: {kind: tiles, side: hot, volume: 25}
+    floor: {volume: 60, leak: 0.02}
+    airHandlers:
+      crah{1..2}: {kind: crah, set: 20, speed: 0.6, loop: facility, feed: critical}
+
+racks:
+  r{1..4}: {room: room, cold: cold, hot: hot, devices: {"n{1..8}": {kind: server, feeds: [critical], ru: 3}}}
+
+loops:
+  facility: {kind: chilled, set: 12, feeds: [critical, critical], chillerFeeds: [mechanical, mechanical]}

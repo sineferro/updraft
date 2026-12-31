@@ -1,0 +1,8 @@
+# The utility is gone for ten minutes, and the generator carries the room.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 30m
+every: 30s
+acts:
+  - {at: 1m, do: feed/off, of: utility}
+  - {at: 11m, do: feed/on, of: utility}

@@ -1,0 +1,20 @@
+examples/pdus.yaml: feeds 2, PDUs 2, rooms 1, devices 8, loops 0
+numbers in the file: 40 invented, 10 read-off-a-figure. Filled in by updraft, all invented: 18
+  /kinds/airHandlers/crah/coil/exponent                0.7
+  /kinds/airHandlers/crah/coil/waterExponent           0.7
+  /kinds/airHandlers/crah/coil/waterPart               0.5
+  /kinds/breakers/bank/testedFrom/0                    0
+  /kinds/breakers/bank/testedFrom/1                    1
+  /kinds/devices/server/air/0/chassis                  0.4
+  /kinds/devices/server/air/0/exponent                 0.33
+  /kinds/devices/server/air/0/hole                     0.5
+  /kinds/devices/server/line                           0.6
+  /kinds/devices/server/parts/cpu{1..2}/clockExponent  2
+  /kinds/devices/server/parts/rest/clockExponent       2
+  /kinds/racks//hotShare                               0.2
+  /kinds/racks//leak                                   0.016
+  /racks/r1/devices/n{1..8}/load                       1
+  /racks/r1/devices/n{1..8}/speed                      1
+  /rooms/room/airHandlers/crah1/speed                  1
+  /rooms/room/dewPoint                                 10
+  /step                                                1

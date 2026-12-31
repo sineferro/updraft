@@ -1,0 +1,8 @@
+# A code owner reviews what decides what is run, and the licence.
+/.github/ @cammoraton
+/Makefile @cammoraton
+/go.mod @cammoraton
+/go.sum @cammoraton
+/LICENSE @cammoraton
+/NOTICE @cammoraton
+/CODEOWNERS @cammoraton

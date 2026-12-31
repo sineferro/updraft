@@ -1,0 +1,7 @@
+# In power.yaml: the same with devices whose supplies cannot carry them on one feed. Their own limit is quicker than the program.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 5m
+every: 1s
+acts:
+  - {at: 10s, do: feed/off, of: a2}

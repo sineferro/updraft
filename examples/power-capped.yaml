@@ -1,0 +1,7 @@
+# In power.yaml: one of two feeds is lost, and a program caps the devices before the breaker of the other opens.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 5m
+every: 1s
+acts:
+  - {at: 10s, do: feed/off, of: a1}

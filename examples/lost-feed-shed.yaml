@@ -1,0 +1,8 @@
+# The same, but somebody takes load off the other feed after 20 s: the rows 4 to 6 go down to a tenth.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 5m
+every: 10s
+acts:
+  - {at: 10s, do: feed/off, of: a}
+  - {at: 30s, do: load, of: "row{4..6}-{1..4}/n{1..8}", to: 0.1}

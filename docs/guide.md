@@ -1,0 +1,491 @@
+# A first plant
+
+Updraft reads a plant from a file and says what happens in it: which breaker opens and when, how warm air, coolant and parts get.
+This page goes through one hall and four stories. All its files are in [examples](../examples), and what is shown here is what
+they print, held by a test. `...` marks lines that are left out.
+
+**The hall is invented.** So is nearly every number in it. Take from this page how to ask, and not how long a real hall lasts.
+
+You need Go 1.27. In a clone of this repository:
+
+    make build
+    alias updraft=./updraft
+
+## The hall
+
+[examples/hall.yaml](../examples/hall.yaml) has six rows of four racks, and a rack on a loop of coolant.
+
+| Row | Aisles | Doors |
+|---|---|---|
+| 1, 2 | open | on row 2 |
+| 3, 4 | the cold one is contained | on row 4 |
+| 5, 6 | the hot one is contained | on row 6 |
+
+Doors take their water from the loop `chilled`, and the cold plates of the rack `liquid` from the loop `plates`. Three air
+handlers blow under one floor. Every machine has a cord on feed `a` and one on feed `b`. Fans, pumps and air handlers of the
+hall hang on a third feed that nothing happens to.
+
+The file has two halves. **Kinds** hold numbers: a kind of machine, of door, of breaker. **Places** name a kind and say what hangs
+on what. `row1-{1..4}` stands for four racks that are alike. [The plant file](reference/plant-file.md) has every key.
+
+## Is it a plant, and whose numbers are these?
+
+```console
+$ updraft check examples/hall.yaml
+examples/hall.yaml: feeds 3, rooms 1, devices 200, loops 2
+numbers in the file: 8 data-sheet, 1 fitted, 120 invented, 1 published, 11 read-off-a-figure. Filled in by updraft, all invented: 38
+  /kinds/airHandlers/unit/coil/exponent              0.7
+  /kinds/airHandlers/unit/coil/waterExponent         0.7
+  /kinds/airHandlers/unit/coil/waterPart             0.5
+...
+```
+
+Every kind may say where its numbers come from, by `from`. What the file leaves out and a plant needs, updraft fills in, and
+`check` lists each: they are invented, by us. A file that is wrong is refused with its line or its place, and the command ends
+with 2.
+
+## At rest
+
+```console
+$ updraft rest examples/hall.yaml
+FEED     kW     LOAD  OPENS EARLY  LATE
+a        159.7  65 %  never        never
+b        159.7  65 %  never        never
+cooling  15.9
+...
+RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
+liquid            42.5  28.4            28.4               t1/gpu1       72.9
+row1-1 to row1-4  11.5  23.3     100 %  34.8               n1/gpu1       57.1
+row2-1 to row2-4  11.5  22.4     98 %   34.2      12.0     n1/gpu1       56.5
+row3-1 to row3-4  11.5  22.0     100 %  33.4               n1/gpu1       55.8
+row4-1 to row4-4  11.5  22.6     98 %   34.4      12.2     n1/gpu1       56.6
+row5-1 to row5-4  11.5  22.2     99 %   33.8               n1/gpu1       56.1
+row6-1 to row6-4  11.5  22.6     97 %   34.4      12.1     n1/gpu1       56.7
+...
+```
+
+`LOAD` is that of the breaker, as a part of its rating. `FLOW` is the air that the machines get, as a part of what their fans move
+with nothing in the way: a door takes some of it. `never` means that the breaker holds what it carries now.
+
+## A feed is lost
+
+[lost-feed.yaml](../examples/lost-feed.yaml) turns feed `a` off after ten seconds, and nobody does anything.
+
+```console
+$ updraft run examples/hall.yaml examples/lost-feed.yaml
+AT       WHAT            OF
+10s      > feed/off      a
+1m17.4s  breaker/opened  b
+1m17.4s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
+...
+```
+
+A `>` marks what the scenario did. The rest followed: feed `b` had to carry all, its breaker opened after 67 seconds, and the hall
+went dark.
+
+**Do not believe the 67 seconds.** The curve was read off a figure that does not say from what load the breaker was tested, so
+there are two readings of it. The file goes by the early one. With `runsOn: late` the same breaker holds for nearly seven minutes.
+A real one may open before the first or after the second. What holds under both is that it opens.
+
+In [lost-feed-shed.yaml](../examples/lost-feed-shed.yaml) somebody takes three rows down to a tenth of their load, 20 seconds
+after the feed went:
+
+```console
+$ updraft run examples/hall.yaml examples/lost-feed-shed.yaml
+AT   WHAT        OF
+10s  > feed/off  a
+30s  > load      row{4..6}-{1..4}/n{1..8} to 0.1
+...
+FEED     kW  LOAD  OPENS EARLY  LATE
+a        dark
+b        227.3  93 %  never  never
+...
+```
+
+The breaker stays closed, by both readings.
+
+## An air handler is lost
+
+In [lost-air-handler.yaml](../examples/lost-air-handler.yaml) one of three stops. Ten minutes later somebody opens the contained
+cold aisle of row 3, to help.
+
+```console
+$ updraft run examples/hall.yaml examples/lost-air-handler.yaml
+AT      WHAT               OF
+1m      > airHandler/off   hall/unit-3
+1m8s    inlet/over-limit   row1-1/n1, row1-1/n2, row1-1/n3 and 29 more
+1m15s   inlet/over-limit   row6-1/n1, row6-1/n2, row6-1/n3 and 29 more
+1m22s   inlet/over-limit   row5-1/n1, row5-1/n2, row5-1/n3 and 29 more
+11m     > aisle/open       hall/cold-3
+11m8s   inlet/under-limit  row5-1/n1, row5-1/n2, row5-1/n3 and 29 more
+11m10s  inlet/over-limit   row3-1/n1, row3-1/n2, row3-1/n3 and 29 more
+11m15s  inlet/under-limit  row6-1/n1, row6-1/n2, row6-1/n3 and 29 more
+13m16s  inlet/over-limit   row6-1/n1, row6-1/n2, row6-1/n3 and 29 more
+...
+RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
+liquid            42.5  29.8            29.8               t1/gpu1       73.0
+row1-1 to row1-4  11.5  25.5     100 %  37.1               n1/gpu1       59.3
+row2-1 to row2-4  11.5  24.1     98 %   35.9      13.3     n1/gpu1       58.2
+row3-1 to row3-4  11.5  25.5     100 %  37.1               n1/gpu1       59.3
+row4-1 to row4-4  11.5  22.7     97 %   34.6      12.2     n1/gpu1       56.9
+row5-1 to row5-4  11.5  25.0     99 %   36.6               n1/gpu1       58.9
+row6-1 to row6-4  11.5  25.1     97 %   37.0      13.9     n1/gpu1       59.3
+...
+```
+
+Do not plan by such times: a room that a run calls out of range has no answer at all, and in others they were off by
+many times against real rooms, see [the comparisons](math/room.md#compared-with-what-others-published).
+
+The open row 1 and the rows 5 and 6 pass the limit for their inlets, 25 C in this file, within half a minute. Row 2 has doors
+and stays below it. The rows 3 and 4 took what air was left, as fans of a contained aisle pull on the floor. To open that aisle
+gave the others a little back, and pushed row 3 over the limit. [When an air handler is lost](containment-and-doors.md) has more
+on what containment and doors do.
+
+## The pumps are lost
+
+In [lost-pump.yaml](../examples/lost-pump.yaml) one of the two pumps of the cold plates stops, and a minute later the other.
+
+```console
+$ updraft run examples/hall.yaml examples/lost-pump.yaml
+AT     WHAT             OF
+30s    > pumps/run      plates to 1
+1m30s  > pumps/run      plates to 0
+1m35s  part/over-limit  liquid/t1/gpu1, liquid/t1/gpu2, liquid/t1/gpu3 and 29 more
+...
+```
+
+One pump is enough here. With none the chips pass their limit in five steps of a second, and in some three seconds by finer ones.
+At the end of the run they are far hotter than a chip gets: updraft tells that a limit was passed and goes on. That a machine
+slows down or turns itself off is the machine's own doing, and in a scenario you do it, by `load`, `cap` or `device/off`.
+
+## The chillers are lost
+
+In [chain.yaml](../examples/chain.yaml) all cooling is one chain. Two chillers cool a loop of facility water, and that goes to the
+air handlers of a room and to a CDU, whose loop serves cold plates. A loop says what cools it: `water` of a given flow and
+temperature, another `loop`, or the `chillers` of its kind. The chillers hang on a feed of their own, which
+[lost-chillers.yaml](../examples/lost-chillers.yaml) takes away for two minutes:
+
+```console
+$ updraft run examples/chain.yaml examples/lost-chillers.yaml
+AT     WHAT               OF
+1m     > feed/off         mechanical
+1m     chiller/stopped    facility/1, facility/2
+3m     > feed/on          mechanical
+7m15s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
+8m     chiller/runs       facility/1, facility/2
+8m44s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
+...
+```
+
+Two minutes without power are seven without cooling, as a chiller needs five to start again. The file has to say that number, and
+all hangs on it and on the volume of the water. The water warms from 12 to 26 C. The valve of the CDU holds the cold plates at
+their 32 C all the same, and the room gets warm. Then the chillers run flat out for minutes, at 45 kW where they drew 18 before,
+so a feed that was sized for the usual draw may open just then.
+
+## The utility is lost
+
+In [generator.yaml](../examples/generator.yaml) the room hangs on a utility and on a generator, by a transfer switch:
+
+```yaml
+feeds:
+  utility: {}
+  generator: {generator: {starts: 12}, breaker: main, rating: 85000, from: invented}
+  board: {on: utility, transfer: {other: generator, waits: 3, gap: 0.1, returns: 600}, from: invented}
+  critical: {on: board, ups: battery}
+```
+
+[lost-utility.yaml](../examples/lost-utility.yaml) turns the utility off for ten minutes, as it would any feed:
+
+```console
+$ updraft run examples/generator.yaml examples/lost-utility.yaml
+AT       WHAT              OF
+1m       > feed/off        utility
+1m       ups/on-battery    critical
+1m       chiller/stopped   facility/1, facility/2
+1m3s     generator/starts  generator
+1m15s    generator/runs    generator
+1m15s    transfer/other    board
+1m15.1s  ups/on-mains      critical
+4m15.1s  chiller/runs      facility/1, facility/2
+11m      > feed/on         utility
+21m      ups/on-battery    critical
+21m      transfer/back     board
+21m      generator/stops   generator
+21m      chiller/stopped   facility/1, facility/2
+21m0.1s  ups/on-mains      critical
+24m0.1s  chiller/runs      facility/1, facility/2
+...
+```
+
+The UPS carries the servers for the 15 s, and nobody notices. What takes longer is the chillers: they have no UPS, so they need
+three more minutes. The room draws 57 kW, but once they run, flat out for what has got warm, the generator has to give 82. **A
+generator that is sized for the usual draw may open its breaker just then.**
+
+Ten minutes after the utility is back the switch returns. It gives nothing for a tenth of a second, and that is enough to stop the
+chillers a second time. With `gap: 0`, for a switch that never lets go of both, they go on.
+
+To try a generator that does not start, turn it off first: `{at: 30s, do: feed/off, of: generator}`. Two transfer switches may
+have one generator as their other, and the other may be a second utility as well.
+
+## A PDU is lost
+
+A PDU has outlets, in banks behind a breaker each, or behind one for all. In [pdus.yaml](../examples/pdus.yaml) a rack has two:
+
+```yaml
+pdus:
+  r1-a: {kind: strip, on: row-1}
+  r1-b: {kind: strip, on: row-2}
+racks:
+  r1: {room: room, devices: {"n{1..8}": {kind: server, feeds: [r1-a, r1-b], ru: 1}}}
+```
+
+A cord that names the PDU gets a free outlet, from the bank with the most free ones. `r1-a/5` names one. In
+[lost-pdu.yaml](../examples/lost-pdu.yaml) A is lost, and B gets all of it:
+
+```console
+$ updraft run examples/pdus.yaml examples/lost-pdu.yaml
+AT       WHAT            OF
+1m       > feed/off      r1-a
+3m27.8s  breaker/opened  r1-b/bank1, r1-b/bank2
+3m27.8s  device/dark     r1/n1, r1/n2, r1/n4 and 3 more
+...
+PDU   kW   BANKS             OUTLETS IN USE  SWITCHED OFF  AMPERES
+r1-a  0.0  dark, dark, dark  8 of 24                       L1 0.0, L2 0.0, L3 0.0
+r1-b  2.6  open, open, 78 %  8 of 24                       L1 12.3, L2 0.0, L3 12.3
+...
+```
+
+Two banks of B have three servers each, and go to 1.17 of their rating. They open, and six servers go dark though B itself is
+well. The third bank has two servers and holds. The probe that was plugged into A reads nothing any more.
+
+All of a PDU is feeds, so `feed/off` of `r1-a` takes everything, of `r1-a/5` one outlet, and `breaker/close` of `r1-b/bank1`
+closes a bank again.
+
+### Lines
+
+Each bank there is between two of three lines: `line: L1-L2`, `L2-L3` or `L3-L1` in the kind of the PDU. With the `volts` to
+neutral beside them, the status has the amperes of each line, bank and outlet. Once B has only its third bank left, that is all on
+L1 and L3.
+
+A feed, a bank and a PDU can name a line: `L1` for a load to neutral, `L1-L2` for one between two. What is behind it is on it too.
+A breaker of three lines then warms by each on its own, and the worst opens all three: `rating` is the sum of three that are
+alike, so 6 kW between two lines are too much for 9 kW. In a plant that names no line all are taken to be alike. A PDU of one line
+needs its `line` too, once its kind has `volts`.
+
+## A CDU
+
+A CDU is a loop with what is in the box. Put its pumps on one feed, and its sensors too, so that they go with it. If it has two
+cords, that feed has the switch within:
+
+```yaml
+feeds:
+  cdu1: {on: row-1, transfer: {other: row-2, waits: 0, gap: 0.05, returns: 5}, from: invented}
+loops:
+  cdu1: {kind: cdu, loop: facility, set: 32, feeds: [cdu1, cdu1], running: 1}
+probes:
+  cdu1-supply: {loop: cdu1, side: supply, feed: cdu1, lag: 5}
+  cdu1-return: {loop: cdu1, side: return, feed: cdu1, lag: 5}
+```
+
+`pump/off` of `cdu1/1` fails a pump, and the one that waits takes over. `loop/set` sets what it is to give, `feed/off` of `cdu1`
+takes all of it, and `feed/off` of `row-1` one cord. With `--json` its status has each pump, and
+the water on the other side with what comes back.
+
+## A supply fails
+
+Many supplies have a fan inside, which helps to cool the machine. Say which with `supply`, and it goes when the supply does:
+
+```yaml
+fans:
+  fan{1..6}: {turning: 20}
+  inner{1..2}: {turning: 10, supply: "psu{}"}
+air:
+  - {flow: 0.1, stages: [{past: ["fan{1..6}", "inner{1..2}"]}, {past: ["cpu{1..2}"]}]}
+```
+
+A fan moves the air of the stream that has it in a stage. One that is in none only draws, and `updraft check` names it.
+
+`{at: 1m, do: supply/fail, of: r1/n1/psu1}` then puts the load on the other supply and its feed, and takes a fan away. The machine
+moves less air. If many do so in a contained aisle, the push in it changes as well, and with that the air of all others there.
+`supply/mend` undoes it. Without its feed such a fan stands too, and `fan/off` stops it alone, which the supply survives.
+
+## Probes
+
+A probe reads one temperature, as those do that are plugged into a PDU. It names its place:
+
+```yaml
+probes:
+  r{1..4}-rear: {rack: "r{}", side: rear, ru: 18, offset: [0, 0.05, 0], feed: pdu, lag: 60}
+  under-floor: {room: room, side: floor, feed: pdu, lag: 60}
+```
+
+- **At a rack** it has a side (`front`, `rear`, or `door` for behind a cooled door), a rack unit `ru`, and an `offset` in metres
+  from the middle of that unit: to the right, away from the rack, and up. Behind the rack it reads what the device at that height
+  blows out, so devices say their `ru`, and their kinds how many `units` they take.
+- **In front of a rack the height changes nothing**, and neither do the first two offsets anywhere. Updraft has one temperature
+  there, though the top of a real rack is often some degrees off. If you know by how much, say it with `error`.
+- **Elsewhere:** in a room, its floor or its ceiling, in an aisle, at an air handler, or in a loop.
+- **`lag`** is how long it takes to follow, and **`feed`** is the PDU without which it reads nothing.
+
+A scenario may take one away (`probe/off`), or have it show the same for ever (`probe/stick`). `--series` has all of them.
+
+## A lost feed, and what saves the other
+
+[examples/power.yaml](../examples/power.yaml) has no rooms, but three small groups of devices on 25 kW breakers and one behind
+a UPS, with what decides once a feed is lost. A program holds each of the 25 kW breakers: it reads the mean draw of the last 7
+s, and caps the devices to 95 % of the rating once that is above 97 %. From there it takes 16 s until they draw less.
+Everything hangs on that number, so the file has to say it.
+
+In [power-capped.yaml](../examples/power-capped.yaml) the first group loses a feed:
+
+```console
+$ updraft run examples/power.yaml examples/power-capped.yaml
+AT     WHAT          OF
+10s    > feed/off    a1
+29.9s  capping/caps  hold-b1
+...
+FEED     kW  LOAD  OPENS EARLY  LATE
+a1       dark
+...
+b1       23.8  95 %          never  never
+...
+```
+
+The breaker stays closed. With the program off (`capping/off`), or with one that takes 90 s, it opens after 84 s by the
+early reading.
+
+The second group is the same but for its supplies, which are smaller. Each may give 1.15 of its rating for 10 s, and no
+more. That is quicker than the program:
+
+```console
+$ updraft run examples/power.yaml examples/power-small-supplies.yaml
+AT     WHAT          OF
+10s    > feed/off    a2
+19.5s  supply/off    small1/b1, small1/b2, small1/b3 and 9 more
+19.5s  device/dark   small1, small2, small3, small4
+24.5s  supply/on     small1/b1, small1/b2, small1/b3 and 9 more
+24.5s  device/live   small1, small2, small3, small4
+29.8s  capping/caps  hold-b2
+...
+```
+
+The breaker is saved here too, and all the work is lost. The supplies come on by themselves once, after 5 s. So a program that is
+quick enough for the breaker may be too slow for the supplies, and it is the shorter of the two times that counts.
+
+## A UPS
+
+A feed with a `ups` goes on once the feed before it has no power, for as long as its battery lasts. In
+[power-battery.yaml](../examples/power-battery.yaml) the mains are gone for two minutes, and come back for five:
+
+```console
+$ updraft run examples/power.yaml examples/power-battery.yaml
+AT        WHAT            OF
+10s       > feed/off      utility
+10s       ups/on-battery  ups
+2m10s     > feed/on       utility
+2m10s     ups/on-mains    ups
+7m10s     > feed/off      utility
+7m10s     ups/on-battery  ups
+12m30.6s  ups/empty       ups
+12m30.6s  device/dark     box1, box2, box3, box4
+...
+```
+
+It bridges the first outage. While it is charged it draws 1.5 kW on top of its load, and the breaker before it has to carry
+that. Five minutes are not enough to fill it, so the second time it is empty after 5 min 20 s, and a full one has 6 min 14 s.
+`updraft rest` shows under `BRIDGES` how long that is now.
+
+It takes 8 ms to go to its battery. The supplies last for 20 ms at their rating without a feed, by their `holdUp`, so nobody sees
+it. A supply without `holdUp` would go dark.
+
+## A job that swings
+
+The five devices of the third group run one job: half of each second at full load, the other half at nearly none. A
+breaker is warmed by the mean of the square, so 12.1 kW that swing warm it like 14 kW that do not. The table says `48 % as 56 %`.
+In [power-swing.yaml](../examples/power-swing.yaml) a feed is lost:
+
+```console
+$ updraft run examples/power.yaml examples/power-swing.yaml
+AT       WHAT            OF
+10s      > feed/off      a3
+3m22.7s  breaker/opened  b3
+3m22.7s  device/dark     train1, train2, train3 and 2 more
+...
+```
+
+The program `hold-b3` does nothing: the mean is 96.8 % of the rating, just below its 97 %, and it reads no more than
+that. [The same mean without a swing](../examples/power-steady.yaml) holds:
+
+```console
+$ updraft run examples/power.yaml examples/power-steady.yaml
+AT   WHAT        OF
+0s   > job/stop  training
+0s   > load      train{1..5} to 0.525
+10s  > feed/off  a3
+...
+b3       24.2  97 %  never  never
+...
+```
+
+The devices of one job go up and down together. Two jobs know nothing of each other. A job whose period is longer than a step is
+played high and low, and one that is not goes by its mean and its mean square, as here.
+
+## A page to hand on
+
+`updraft report` writes one page in Markdown: what the plant is like at rest and, with a scenario, what happened and how it
+ended. It says which numbers are invented and what the page is not to be used for, for a reader who has nothing but the page:
+
+    updraft report examples/power.yaml examples/power-small-supplies.yaml > lost-feed.md
+
+It does not say when it was written, so the same files give the same page.
+
+## To draw it
+
+`--series csv` prints a line for each `every` of the scenario, with all feeds, rooms and loops, and the devices that you name:
+
+    updraft run examples/hall.yaml examples/lost-pump.yaml --series csv --of liquid/t1 > pump.csv
+
+`--json` gives what happened and how it ended, for a program. [The scenario file](reference/scenario-file.md) lists every act.
+
+## How long a step is
+
+A plant steps by 1 s, unless its file has another `step` or `run` is told `--step`. A breaker opens at its instant all the same,
+as a step is cut there, and what hangs on it is dark from then on. So have batteries, supplies and programs that cap their
+instants. All else is off by an error that shrinks with the step. In a test with a rack of machines and a loop, steps of 1 s and
+of 0.1 s were apart after a minute by at most 0.1 K for an aisle and 0.2 K for a part or the coolant. A part that warms within a
+second or two wants shorter steps.
+
+**If a coarse view is enough, take long steps**, up to an hour:
+
+    updraft run examples/power.yaml examples/power-battery.yaml --step 1m
+
+Nothing swings by that, and what is at rest is the same. On the way there temperatures are off by more. In a test where an air
+handler slows down, against steps of 0.1 s:
+
+| Step | Room off by at most | Part off by at most | Work, without a coolant loop |
+|---|---|---|---|
+| 5 s | 0.1 K | 0.2 K | a fifth of that by 1 s |
+| 10 s | 0.1 K | 0.4 K | a tenth |
+| 30 s | 0.2 K | 1 K | a thirtieth |
+| 1 min | 0.3 K | 2.5 K, in the first minute | a fiftieth |
+
+- **A coolant loop sets a limit of its own.** Its plant steps at least each time that an eighth of the loop's volume has gone
+  round, often after some seconds, or loop and devices would swing. So with a loop there is little to gain beyond that: the hall
+  of the examples steps by at most 8.7 s, and that takes a third or so of the work of steps of 1 s.
+- **A chip on a cold plate is off by far more than the table while its pumps fail**, as it warms by some kelvin in a second. In
+  [lost-pump.yaml](../examples/lost-pump.yaml) it is off by up to 3.5 K by steps of 1 s, and by up to 15 K by 5 s and more.
+  Take 0.1 s to look at that.
+- **When air or a part passes a limit is told at the end of the step**, so up to a step late, and what comes and goes within a
+  step is not told.
+- **A job whose period is no longer than the step goes by its mean.** A breaker still warms by its swings, and a program that caps
+  does not see them. So the same job may be capped by short steps and not by long ones.
+- A line of a series between two steps costs a step too, so have `every` no shorter than the step.
+
+A Go program may change the length as it goes: a state of one `Step` goes on in a model of the same plant with another.
+A job that is played by the one and not by the other begins its period there.
+
+## From here
+
+- [The command line](reference/cli.md) and [its exit codes](reference/exit-codes.md).
+- [Stand-ins](stand-ins.md): what the model assumes because nobody has shown it.
+- A Go program builds the same plant as a `plant.Plant`, without a file, and steps it with `plant.New`, `Start`, `Act` and `Step`.

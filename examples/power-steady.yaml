@@ -1,0 +1,9 @@
+# In power.yaml: the same devices with a steady load of the same mean, 0.525. Nothing opens.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 30m
+every: 10s
+acts:
+  - {at: 0s, do: job/stop, of: training}
+  - {at: 0s, do: load, of: "train{1..5}", to: 0.525}
+  - {at: 10s, do: feed/off, of: a3}

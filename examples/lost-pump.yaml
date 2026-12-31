@@ -1,0 +1,8 @@
+# One of the two pumps of the cold plates stops, and a minute later the other one.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 1m50s
+every: 5s
+acts:
+  - {at: 30s, do: pumps/run, of: plates, to: 1}
+  - {at: 90s, do: pumps/run, of: plates, to: 0}

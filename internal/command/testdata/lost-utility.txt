@@ -1,0 +1,55 @@
+AT       WHAT              OF
+1m       > feed/off        utility
+1m       ups/on-battery    critical
+1m       chiller/stopped   facility/1, facility/2
+1m3s     generator/starts  generator
+1m15s    generator/runs    generator
+1m15s    transfer/other    board
+1m15.1s  ups/on-mains      critical
+4m15.1s  chiller/runs      facility/1, facility/2
+11m      > feed/on         utility
+21m      ups/on-battery    critical
+21m      transfer/back     board
+21m      generator/stops   generator
+21m      chiller/stopped   facility/1, facility/2
+21m0.1s  ups/on-mains      critical
+24m0.1s  chiller/runs      facility/1, facility/2
+
+Do not plan by the times in which air gets warm. They hang on leaks and stored heat that few halls know,
+and were off by many times against real rooms.
+
+After 30m:
+
+FEED        kW  LOAD  OPENS EARLY  LATE
+board       57.3
+critical    46.8
+generator   dark
+mechanical  10.5  17 %  never  never
+utility     57.3
+
+TRANSFER  ON
+board     utility
+
+GENERATOR  kW
+generator  stands
+
+UPS       kW    ON    CHARGE  BRIDGES
+critical  46.8  feed  100 %   6m48s
+
+ROOM     C  PUSH Pa  FLOW m3/s  RETURN C  kW
+room     29.4
+  cold   20.0  5.8
+  hot    25.8  0.0
+  crah1  20.0    1.80  29.4  20.9
+  crah2  20.0    1.80  29.4  20.9
+
+LOOP      SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
+facility  12.0      12.9      672.3       143.5     100 %  41.8
+
+CHILLERS OF  COOL  DRAW kW
+facility     2     10.5
+
+RACK      kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
+r1 to r4  10.2  20.0     102 %  25.8               n1/cpu1       61.3
+
+numbers in the file: 50 invented, 10 read-off-a-figure. Filled in by updraft, all invented: 21

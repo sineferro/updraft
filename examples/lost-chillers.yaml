@@ -1,0 +1,8 @@
+# The feed of the chillers is gone for two minutes. They need five more until they cool again.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 20m
+every: 1m
+acts:
+  - {at: 1m, do: feed/off, of: mechanical}
+  - {at: 3m, do: feed/on, of: mechanical}

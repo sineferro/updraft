@@ -1,0 +1,7 @@
+# In power.yaml: a feed is lost while a job goes up and down on all devices of a group, each second.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 30m
+every: 10s
+acts:
+  - {at: 10s, do: feed/off, of: a3}

@@ -1,0 +1,64 @@
+# Updraft
+
+Updraft models the power and the heat of a room full of machines: which breaker opens and when, and how warm the air and the
+coolant get once a pump, an air handler or a feed is lost. **Do not take from it how long is left.** Of the air of a room,
+with stored heat fitted in one of two laboratories, its times were off by up to two thirds. Without such a fit, as the command
+has it, they were too short by many times. A contained aisle that loses all of its air has no answer. No measured time to a
+limit of a GPU tray was found, so a time for one is a computation and no promise.
+
+It reads a plant from a file, and runs a scenario on it. With Go 1.27, `go install .` in a clone of this repository makes the
+command:
+
+```console
+$ updraft run examples/hall.yaml examples/lost-feed.yaml
+AT       WHAT            OF
+10s      > feed/off      a
+1m17.4s  breaker/opened  b
+1m17.4s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
+...
+```
+
+[The guide](docs/guide.md) goes through this hall, with rows open and contained, cooled doors, and cold plates on a loop.
+
+- **By itself** it answers from one file what fails, and in which order.
+- **Inside other programs**: [parliament](https://github.com/sineferro/parliament) steps the plant of a site with it, and tyto
+  the power and heat inside a simulated machine. So software that watches them can be tested against a lost feed or a stopped
+  pump. parliament has it from v0.7.0 on, and tyto from v0.17.0 on.
+
+It is v0: files and packages may change from one release to the next. [The design](docs/design.md) says why it is as it is.
+
+It is a small model with few numbers, not a simulation of air flow, and no tool to design a real room with. If you give it
+invented numbers, its answers are invented too.
+
+## The packages
+
+| Package | What it does |
+|---|---|
+| `breaker` | Fits a breaker to its trip curve, and says when it opens under a load that changes |
+| `feeds` | Sums the feeds from the leaves to the mains, heats their breakers, turns their transfer switches, starts generators, and says what is dark |
+| `capping` | Holds a group of devices under a limit by capping them, as the programs do that watch a feed, and lets them go again |
+| `overload` | The limits with a time of a supply, a shelf or a UPS, and whether it comes back |
+| `backup` | A supply's hold-up, and a UPS: how long its battery lasts, and what charging it draws |
+| `loss` | What a supply or a transformer loses, and its curve from points of efficiency |
+| `inside` | What goes on inside one device: what its parts, fans and pumps draw through its supplies, and how warm they get in air and coolant |
+| `room` | The air of a hall: aisles open or contained, plenums, air handlers and cooled doors, whatever of it fails |
+| `loop` | A loop of coolant: pumps, trays, manifolds, the exchanger to the facility's water or the chillers, the dew point |
+| `exchanger` | What heat passes between two streams, by both flows |
+| `edge` | What crosses the edge of a device, and how its air follows the pressure |
+| `plant` | Joins them: a plant by names, its state, its step, and acts such as a feed that is turned off |
+| `plant/plantfile` | Reads a plant or a scenario from a file |
+
+But for the last they have no clock, file or network in them. The length of a step is an argument, state goes in and comes out,
+and the same inputs are to give the same bits on every processor.
+
+- [The plant file](docs/reference/plant-file.md), [the scenario file](docs/reference/scenario-file.md),
+  [the command line](docs/reference/cli.md) and [its exit codes](docs/reference/exit-codes.md)
+- The equations, with units, sources, how far off they are, and the function that has each: [power](docs/math/power.md),
+  [caps, limits and batteries](docs/math/limits.md),
+  [the heat inside a device](docs/math/inside.md), [rooms and cooled doors](docs/math/room.md), [loops](docs/math/loop.md). For
+  the heat most numbers of a real device are not known, and are invented
+- [When an air handler is lost](docs/containment-and-doors.md): what containment and doors do, with numbers
+- [Stand-ins](docs/stand-ins.md): what the model assumes because nobody has shown it
+- [Contributing](CONTRIBUTING.md)
+
+Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE).

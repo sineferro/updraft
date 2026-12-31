@@ -1,0 +1,49 @@
+AT     WHAT               OF
+1m     > feed/off         mechanical
+1m     chiller/stopped    facility/1, facility/2
+3m     > feed/on          mechanical
+7m15s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
+8m     chiller/runs       facility/1, facility/2
+8m44s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
+
+Do not plan by the times in which air gets warm. They hang on leaks and stored heat that few halls know,
+and were off by many times against real rooms.
+
+After 20m:
+
+FEED        kW    LOAD  OPENS EARLY  LATE
+board       87.5  44 %  never        never
+mechanical  17.8  30 %  never        never
+pdu         69.8  78 %  never        never
+pumps       6.7
+
+ROOM     C  PUSH Pa  FLOW m3/s  RETURN C  kW
+room     29.6
+  cold   20.0  5.8
+  hot    25.8  0.0
+  crah1  20.0    1.80  29.6  21.3
+  crah2  20.0    1.80  29.6  21.3
+
+LOOP      SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
+facility  12.0      13.4      711.1       136.8     100 %  71.0
+plates    32.0      38.5      64.6        135.5     100 %  28.3
+
+CHILLERS OF  COOL  DRAW kW
+facility     2     17.8
+
+RACK      kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
+liquid    28.8  29.6            29.6               t1/gpu1       65.0
+r1 to r4  10.2  20.0     102 %  25.8               n1/cpu1       61.3
+
+PROBE        C     AT
+r1-front     20.0  r1 front U18
+r1-rear      26.1  r1 rear U18
+r2-front     20.0  r2 front U18
+r2-rear      26.1  r2 rear U18
+r3-front     20.0  r3 front U18
+r3-rear      26.1  r3 rear U18
+r4-front     20.0  r4 front U18
+r4-rear      26.1  r4 rear U18
+under-floor  20.0  room floor
+
+numbers in the file: 62 invented, 10 read-off-a-figure. Filled in by updraft, all invented: 27

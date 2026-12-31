@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package room
+
+import "github.com/sineferro/updraft/edge"
+
+// output fills in what the flows say already.
+func (m *Model) output(f *flows) Output {
+	out := Output{
+		Units: make([]UnitOutput, len(m.spec.Units)), Aisles: make([]AisleOutput, len(m.spec.Aisles)),
+		Racks: make([]RackOutput, len(m.spec.Racks)), Machines: make([]MachineOutput, len(m.spec.Machines)),
+		FloorPush: f.floor, CeilingPush: f.ceiling,
+	}
+	for i := range out.Units {
+		out.Units[i].Flow = f.units[i]
+	}
+	for a := range out.Aisles {
+		out.Aisles[a] = AisleOutput{Push: f.push[a], Supplied: f.supplied[a]}
+	}
+	return out
+}
+
+// outputRack says what a rack and its machines get, and steps its door.
+func (m *Model) outputRack(r int, air behind, in Input, f *flows, now []float64, next *State, out *Output) {
+	spec := m.spec.Racks[r]
+	cold, hot := now[zone(spec.Cold)], now[zone(spec.Hot)]
+	rack := &out.Racks[r]
+	*rack = RackOutput{Flow: f.racks[r].total, Against: f.racks[r].against, HotShare: air.share,
+		Behind: air.air.of(cold, hot), Out: air.out.of(cold, hot)}
+	if spec.Door != nil {
+		next.Doors[r], rack.Heat = air.door.after(air.intoIt.of(cold, hot))
+		rack.Fans = spec.Door.watts(in.Doors[r])
+	}
+	for _, i := range m.inRack[r] {
+		got := MachineOutput{Inlet: float64((1-air.share)*cold) + float64(air.share*hot), Push: f.pushes[i]}
+		if in.Machines[i].In {
+			got.Air, got.Intake = m.spec.Machines[i].Face.Air(in.Machines[i].Speed, got.Push, got.Inlet, rack.Behind)
+		}
+		out.Machines[i] = got
+	}
+}
+
+// indices returns the two measures of a hall. The air that units give has the temperature given.
+func (m *Model) indices(out *Output, in Input, given float64) (returned, supply float64) {
+	units, machines, before, after := 0.0, 0.0, 0.0, 0.0
+	for _, u := range out.Units {
+		units += max(u.Flow, 0)
+	}
+	for i, machine := range out.Machines {
+		if machine.Intake > 0 {
+			machines += machine.Intake
+			rise := float64(float64(machine.Intake*edge.AirPerDegree) * (machine.Inlet - given))
+			before += rise
+			after += rise + in.Machines[i].Exhaust
+		}
+	}
+	if units == 0 || machines == 0 || after <= 0 {
+		return 0, 0
+	}
+	return machines / units, before / after
+}
+
+// closed says whether an aisle is shut off from the room now.
+func (m *Model) closed(in Input, a int) bool {
+	return a != Open && m.spec.Aisles[a].Contained && !in.Opened[a]
+}
+
+// starved says whether machines at a closed aisle run mostly on the air of their own racks. Nothing but leaks bounds what they
+// breathe then.
+func (m *Model) starved(out *Output, in Input) bool {
+	moved, runs := make([]float64, len(m.spec.Aisles)), make([]bool, len(m.spec.Aisles))
+	for i, machine := range out.Machines {
+		rack := m.spec.Racks[m.spec.Machines[i].Rack]
+		for _, a := range []int{rack.Cold, rack.Hot} {
+			if a != Open && in.Machines[i].In && in.Machines[i].Speed > 0 {
+				moved[a] += max(machine.Intake, 0)
+				runs[a] = true
+			}
+		}
+	}
+	for a, aisle := range out.Aisles {
+		others := aisle.FromRoom
+		if m.spec.Aisles[a].Hot {
+			others = -others
+		}
+		others = max(others, 0) + max(aisle.Supplied, 0)
+		if runs[a] && m.closed(in, a) && !(others > moved[a]/2) {
+			return true
+		}
+	}
+	return false
+}
+
+// Coldest and Warmest are the ends of what the equations are for, C. No temperature in an Output is beyond them.
+const (
+	Coldest = -40
+	Warmest = 100
+)
+
+// bound keeps the temperatures that are told within those that the equations are for, and says whether it had to.
+func (o *Output) bound() (had bool) {
+	keep := func(all ...*float64) {
+		for _, value := range all {
+			kept := min(max(*value, Coldest), Warmest)
+			had = had || kept != *value
+			*value = kept
+		}
+	}
+	keep(&o.Room)
+	for i := range o.Units {
+		keep(&o.Units[i].Return, &o.Units[i].Supply)
+	}
+	for i := range o.Aisles {
+		keep(&o.Aisles[i].Temperature)
+	}
+	for i := range o.Racks {
+		keep(&o.Racks[i].Behind, &o.Racks[i].Out)
+	}
+	for i := range o.Machines {
+		machine := &o.Machines[i]
+		keep(&machine.Inlet, &machine.Air.Temperature, &machine.Air.Sensor)
+	}
+	return had
+}

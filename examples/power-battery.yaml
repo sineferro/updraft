@@ -1,0 +1,9 @@
+# In power.yaml: a UPS bridges two minutes without its feed, is charged, and runs empty when the feed goes for good.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 15m
+every: 5s
+acts:
+  - {at: 10s, do: feed/off, of: utility}
+  - {at: 2m10s, do: feed/on, of: utility}
+  - {at: 7m10s, do: feed/off, of: utility}

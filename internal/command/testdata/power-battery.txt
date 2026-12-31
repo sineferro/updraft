@@ -1,0 +1,42 @@
+AT        WHAT            OF
+10s       > feed/off      utility
+10s       ups/on-battery  ups
+2m10s     > feed/on       utility
+2m10s     ups/on-mains    ups
+7m10s     > feed/off      utility
+7m10s     ups/on-battery  ups
+12m30.6s  ups/empty       ups
+12m30.6s  device/dark     box1, box2, box3, box4
+
+After 15m:
+
+FEED     kW    LOAD          OPENS EARLY  LATE
+a1       15.5  62 %          never        never
+a2       15.6  62 %          never        never
+a3       12.1  48 % as 56 %  never        never
+b1       15.5  62 %          never        never
+b2       15.6  62 %          never        never
+b3       12.1  48 % as 56 %  never        never
+ups      dark
+utility  dark
+
+UPS  kW   ON    CHARGE  BRIDGES
+ups  0.0  dark  0 %     0s
+
+CAPPING  kW    LIMIT kW  CAPPED  SHORT kW
+hold-a1  15.5  25.0      0
+hold-a2  15.6  25.0      0
+hold-a3  12.1  25.0      0
+hold-b1  15.5  25.0      0
+hold-b2  15.6  25.0      0
+hold-b3  12.1  25.0      0
+
+JOB       LOAD
+training  0.525
+
+RACK              kW   INLET C  FLOW  BEHIND C  DOOR kW  HOTTEST PART  C
+box1 to box4      0.0  22.0                              all           23.7
+large1 to small4  7.8  22.0                              all           59.2
+train1 to train5  4.8  22.0                              all           45.1
+
+numbers in the file: 3 fitted, 77 invented, 32 published, 11 read-off-a-figure. Filled in by updraft, all invented: 12

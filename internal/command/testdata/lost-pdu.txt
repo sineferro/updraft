@@ -1,0 +1,32 @@
+AT       WHAT            OF
+1m       > feed/off      r1-a
+3m27.8s  breaker/opened  r1-b/bank1, r1-b/bank2
+3m27.8s  device/dark     r1/n1, r1/n2, r1/n4 and 3 more
+
+Do not plan by the times in which air gets warm. They hang on leaks and stored heat that few halls know,
+and were off by many times against real rooms.
+
+After 15m:
+
+FEED   kW  LOAD  OPENS EARLY  LATE
+r1-a   dark
+r1-b   2.6
+row-1  0.0
+row-2  2.6
+
+PDU   kW   BANKS             OUTLETS IN USE  SWITCHED OFF  AMPERES
+r1-a  0.0  dark, dark, dark  8 of 24                       L1 0.0, L2 0.0, L3 0.0
+r1-b  2.6  open, open, 78 %  8 of 24                       L1 12.3, L2 0.0, L3 12.3
+
+ROOM     C  PUSH Pa  FLOW m3/s  RETURN C  kW
+room     23.8
+  crah1  22.0    2.00  23.8  5.4
+
+RACK  kW   INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
+r1    2.6  23.8     100 %  30.1               n3/cpu1       65.4
+
+PROBE     C     AT
+r1-front  none  r1 front U40
+r1-rear   30.1  r1 rear U8
+
+numbers in the file: 40 invented, 10 read-off-a-figure. Filled in by updraft, all invented: 18

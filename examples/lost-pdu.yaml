@@ -1,0 +1,6 @@
+# PDU A is lost, so B gets all of it. Two of its banks have three servers each, which is too much for their breakers.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 15m
+acts:
+  - {at: 1m, do: feed/off, of: r1-a}

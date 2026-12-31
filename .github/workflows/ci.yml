@@ -1,0 +1,94 @@
+name: ci
+# All checks: on every pull request, on every push to main and by hand.
+# The job "ci" at the end is the one that branch protection requires: it passes only if every other job did.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  # A push to a pull request ends the run before it. A run of main is ended by none.
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+# The name of a job begins with its group: lint runs no program of the project, and unit has the Go tests.
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # A key is saved once, by the first job to end that has it, so each job has its own.
+          cache-dependency-path: |
+            go.sum
+            .golangci.yml
+      - if: ${{ !cancelled() }}
+        run: make lint
+      - if: ${{ !cancelled() }}
+        run: make cross
+  unit:
+    name: unit / tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            Makefile
+      # Uncached, as the setup restores Go's test results too.
+      - if: ${{ !cancelled() }}
+        run: make test COUNT=1
+      - if: ${{ !cancelled() }}
+        run: make bits COUNT=1
+  race:
+    name: unit / race
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            go.mod
+      - run: make race COUNT=1
+  # Go fuses products and sums on this processor wherever its rules let it, and the bits of a result would show that.
+  arm64:
+    name: unit / tests (arm64)
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make test COUNT=1
+  ci:
+    needs: [lint, unit, race, arm64]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: make verdict
