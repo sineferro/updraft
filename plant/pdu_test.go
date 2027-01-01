@@ -4,6 +4,7 @@ package plant
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -175,5 +176,39 @@ func TestAPDUOnAPDU(t *testing.T) {
 	s, out := step(t, m, m.Start(20), 1)
 	if o := statusOf(t, m, s, out).PDUs["r1-a"].Outlets; o[0].Of != "more" || o[1].Of == "" {
 		t.Errorf("%+v", o)
+	}
+}
+
+// Pumps that stand in a device have no cords of their own, so they share its outlets, and no others.
+func TestPumpsShareTheOutletOfTheirDevice(t *testing.T) {
+	with := func(feeds, from []string) Plant {
+		p := strips()
+		p.Kinds.Loops = aHall(1, "", "passive").Kinds.Loops
+		p.Kinds.Devices["tray"] = tray()
+		p.Devices = map[string]Device{"t-{1..2}": {Kind: "tray", Room: "hall", Feeds: []string{"row-1"},
+			Loops: []string{"pumps-{}"}}}
+		p.Racks["r{1..2}"].Devices["pinned"] = Device{Kind: "two", Feeds: []string{"r{}-a/1", "r{}-b/8"}, Loads: watts(200)}
+		p.Loops = map[string]Loop{"pumps-{1..2}": {Kind: "cdu", Water: Water{Temperature: 12, Flow: 600}, Set: 18, Feeds: feeds,
+			From: from}}
+		return p
+	}
+	for name, feeds := range map[string][]string{"by turns": {"r1-a/1", "r1-b/8"}, "both on one cord": {"r1-a/1", "r1-a/1"}} {
+		m := model(t, with(feeds, []string{"r1/pinned"}))
+		s, _ := step(t, m, m.Start(20), 1) // at whose end the pumps run
+		s, out := step(t, m, s, 1)
+		o := statusOf(t, m, s, out).PDUs["r1-a"].Outlets[0]
+		// Half of 200 W, and the pumps of two loops, of 2000 W each.
+		if want := 100 + 4000*float64(strings.Count(strings.Join(feeds, " "), "r1-a/1")); o.Of != "r1/pinned" ||
+			math.Abs(o.Watts-want) > 1 {
+			t.Errorf("%s: %s is plugged in there, and it gives %v W for %v", name, o.Of, o.Watts, want)
+		}
+	}
+	for says, p := range map[string]Plant{
+		"is plugged into r1-a/1 already":        with([]string{"r1-a/1", "r1-b/8"}, []string{"r2/pinned"}),
+		`/from: there is no device "r1/nobody"`: with([]string{"r1-a/1", "r1-b/8"}, []string{"r1/nobody", "r1/pinned"}),
+	} {
+		if _, err := New(p); err == nil || !strings.Contains(err.Error(), says) {
+			t.Errorf("want %q, got %v", says, err)
+		}
 	}
 }

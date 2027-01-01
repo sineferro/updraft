@@ -25,6 +25,11 @@ type entry[V any] struct {
 
 // each lists the entries of a map with their ranges taken apart, in the order that people would list them.
 func each[V any](at string, entries map[string]V) ([]entry[V], error) {
+	return eachWithout("/{} ", at, entries)
+}
+
+// eachWithout is each for names that may hold none of banned beside the braces of a range.
+func eachWithout[V any](banned, at string, entries map[string]V) ([]entry[V], error) {
 	var all []entry[V]
 	seen := map[string]bool{}
 	for _, name := range sorted(entries) {
@@ -33,7 +38,7 @@ func each[V any](at string, entries map[string]V) ([]entry[V], error) {
 			return nil, fmt.Errorf("%s/%s: %w", at, name, err)
 		}
 		for i, n := range names {
-			if n == "" || strings.ContainsAny(n, "/{} ") {
+			if n == "" || strings.ContainsAny(n, banned) {
 				return nil, fmt.Errorf("%s/%s: a name has no blank, slash or brace but those of one range, as r{1..20}", at, name)
 			}
 			if seen[n] {

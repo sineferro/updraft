@@ -170,6 +170,12 @@ func (c *compiler) within(k *deviceKind, spec DeviceKind, at string) error {
 		}
 		supply := inside.Supply{Feed: cord, Rated: e.spec.Rated,
 			Body: inside.Body{Stores: e.spec.Stores, Within: e.spec.Within, Passes: e.spec.Passes, ToAir: e.spec.ToAir}}
+		switch l := e.spec.Loss; {
+		case l != nil && e.spec.Efficiency != nil:
+			return fmt.Errorf("supplies/%s/loss: it has either that or an efficiency", e.name)
+		case l != nil:
+			supply.Loss = loss.Curve{Fixed: l[0], Linear: l[1], Square: l[2]}
+		}
 		if e.spec.Efficiency != nil {
 			if supply.Loss, err = fitted(e.spec.Efficiency); err != nil {
 				return fmt.Errorf("supplies/%s/efficiency: %w", e.name, err)
@@ -184,7 +190,7 @@ func (c *compiler) within(k *deviceKind, spec DeviceKind, at string) error {
 		s.Feeds = max(s.Feeds, cord+1)
 	}
 	for _, name := range sorted(spec.Supplies) {
-		if spec.Supplies[name].Efficiency == nil {
+		if spec.Supplies[name].Efficiency == nil && spec.Supplies[name].Loss == nil {
 			c.or(at+"/supplies/"+name+"/efficiency", nil, 1)
 		}
 	}

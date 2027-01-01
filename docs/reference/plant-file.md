@@ -141,6 +141,7 @@ It also has the keys of [where numbers come from](#where-numbers-come-from).
 | `cord` | number | The cord that it is on, from 1. 1 if it is left out. |
 | `rated` | number | W that it can give. |
 | `efficiency` | list of list of number | Three or more pairs of a load, as a part of that, and the efficiency there, 0 to 1. No loss if it is left out. |
+| `loss` | list of number | In place of `efficiency`, what it loses as a part of what it can give: at no load, and by the load and by its square. |
 | `limits` | list of list of number | Pairs of a load, as a part of what it can give, and seconds: it goes off once its mean load over so many seconds is above that. Its load goes to the others. It never does if they are left out. |
 | `retries` | number | How often it comes on again by itself, -1 for always. It stays off if it is left out. |
 | `retryAfter` | number | s that it is off before that. |
@@ -404,6 +405,7 @@ It also has the keys of [where numbers come from](#where-numbers-come-from).
 | `loads` | object | By name of a part, where that differs. W for a part with an `idle` of 0 and a `busy` of 1. |
 | `speed` | number | Of its fans, 0 to 1. 1 if it is left out. No fan here follows a temperature. |
 | `ru` | number | The lowest rack unit that it takes, from 1 at the bottom. Each next one of a range stands on the one before. Only a probe behind the rack asks for it. |
+| `aside` | true or false | It stands in its rack, but breathes from the open room and blows into it, as what faces the other way than the rest. |
 
 ## A loop
 
@@ -419,6 +421,7 @@ It also has the keys of [where numbers come from](#where-numbers-come-from).
 | `held` | number | How much of that. The full speed if it is left out. |
 | `running` | number | How many pumps are to run. The others wait, and take over from one that stands or has no power. All if it is left out. |
 | `feeds` | list of text | The feed of each pump. The mains if it is left out. |
+| `from` | list of text | The devices that its pumps stand in, as `rack/name`. An outlet that one of them is plugged into serves its pumps too. |
 | `chillerFeeds` | list of text | The feed of each chiller. The mains if it is left out. |
 
 ## Chillers
