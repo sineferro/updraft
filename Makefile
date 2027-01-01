@@ -17,7 +17,7 @@ MODEL     = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/plantapi' -e '
 # Those that a page in a browser can hold: all but the program, which reads files and takes signals.
 BROWSER   = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/internal/command$$' -e '/plantapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/podapi$$' -e '/internal/graph$$')
 
-.PHONY: build test bits race fuzz reference fmt lint cross check dist test-image test-image-names verdict help
+.PHONY: build test bits race race-rooms race-rest fuzz reference fmt lint cross check dist test-image test-image-names verdict help
 
 ## build: the program, as ./updraft
 build:
@@ -34,8 +34,15 @@ bits:
 	GOOS=js GOARCH=wasm $(GO) test $(TESTFLAGS) -exec "$$($(GO) env GOROOT)/lib/wasm/go_js_wasm_exec" $(BROWSER)
 
 ## race: the same as test, under the race detector
-race:
-	$(GO) test -race $(TESTFLAGS) ./...
+race: race-rooms race-rest
+
+## race-rooms: the part of race that keeps four processors busy for minutes, so CI has it in a job of its own
+race-rooms:
+	$(GO) test -race -timeout 20m $(TESTFLAGS) ./plant ./room
+
+## race-rest: all the rest of race
+race-rest:
+	$(GO) test -race $(TESTFLAGS) $$($(GO) list ./... | grep -v -e '/updraft/plant$$' -e '/updraft/room$$')
 
 ## fuzz: run each fuzz target for FUZZTIME (default 30s); test runs only their seeds
 fuzz:

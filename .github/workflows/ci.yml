@@ -70,7 +70,22 @@ jobs:
           cache-dependency-path: |
             go.sum
             go.mod
-      - run: make race COUNT=1
+      - run: make race-rest COUNT=1
+  race-rooms:
+    name: unit / race (rooms)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            go.mod
+      - run: make race-rooms COUNT=1
   # Go fuses products and sums on this processor wherever its rules let it, and the bits of a result would show that.
   arm64:
     name: unit / tests (arm64)
@@ -104,7 +119,7 @@ jobs:
       - if: ${{ !cancelled() }}
         run: make test-image
   ci:
-    needs: [lint, unit, race, arm64, release]
+    needs: [lint, unit, race, race-rooms, arm64, release]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
