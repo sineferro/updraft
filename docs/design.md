@@ -105,8 +105,9 @@ So what crosses between two of them is one step late, and no more. Each of them 
 any length. The one link that could swing is between a loop and what hangs on it: a loop cuts the step to the time in which an
 eighth of its volume goes round, and one that would need less than 0.01 s is refused.
 
-**Steps within one call share the flows of air** as long as fans, doors and aisles stay as they are, with the same bits as if each
-worked them out. That is most of the work of a room, and it makes the short steps that a loop asks for cheap.
+**Steps share the flows of air**, within one call and from one call to the next, as long as fans, doors and aisles stay as they
+are, with the same bits as if each worked them out. That is most of the work of a room. The model keeps the flows of each room
+with a copy of all that they are worked out from, and no state has them.
 
 **The error is of first order in the length.** Tests hold how far steps of 1 s, and of 5 s to 1 min, are from those of 0.1 s; [the
 guide](guide.md) has the numbers. Loads that swing within a step count in the breaker by their mean square, worked out exactly.

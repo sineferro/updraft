@@ -24,7 +24,8 @@ const none = -1
 // shortest is the shortest step that a loop may ask for, in seconds.
 const shortest = 0.01
 
-// Model is a plant that is ready to step. It does not change, and may be used by many at once.
+// Model is a plant that is ready to step. What it is of does not change, and it may be used by many at once. It keeps the flows
+// of air of the last step of each room, which makes no difference to what comes of a step.
 type Model struct {
 	step     float64
 	tree     *feeds.Tree
@@ -50,7 +51,8 @@ type Model struct {
 	origins  map[From]int
 	stated   []Stated
 	unmoving []string
-	digest   string // of names
+	digest   string       // of names
+	air      []room.Flows // by room, kept from one Step to the next
 }
 
 type feed struct {
@@ -179,7 +181,7 @@ func New(p Plant) (*Model, error) {
 			return nil, err
 		}
 	}
-	c.m.filled, c.m.digest = c.list(), c.m.names()
+	c.m.filled, c.m.digest, c.m.air = c.list(), c.m.names(), make([]room.Flows, len(c.m.rooms))
 	return c.m, nil
 }
 

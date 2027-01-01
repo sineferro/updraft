@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/sineferro/updraft/edge"
@@ -771,7 +772,7 @@ func BenchmarkStep(b *testing.B) {
 }
 
 // Steps that share their flows end with the bits of steps that do not. The flows are worked out once while only heat and
-// temperatures change, and again when any of what they hang on does, also if the caller changes his list of open aisles in place.
+// temperatures change, and again when any of what they hang on does, also if the caller changes his lists in place.
 func TestStepsShareTheirFlows(t *testing.T) {
 	spec, in := combination(sealed)
 	m := model(t, spec)
@@ -797,22 +798,48 @@ func TestStepsShareTheirFlows(t *testing.T) {
 		{"the speed of a unit", func() { in.Units[0].Speed *= 0.5 }, true},
 		{"a unit that is off", func() { in.Units[0].On = false }, true},
 		{"an aisle", func() { in.Opened[0] = !in.Opened[0] }, true},
+		{"a speed in the list that was given", func() { in.Machines[1].Speed *= 0.5 }, true},
 		{"a door", func() { in.Doors[door].Open = !in.Doors[door].Open }, true},
 		{"the fans of a door", func() { in.Doors[door].Speed += 0.25 }, true},
 	} {
-		in.Machines, in.Units, in.Doors = slices.Clone(in.Machines), slices.Clone(in.Units), slices.Clone(in.Doors)
+		if c.name != "a speed in the list that was given" {
+			in.Machines, in.Units, in.Doors = slices.Clone(in.Machines), slices.Clone(in.Units), slices.Clone(in.Doors)
+		}
 		c.change()
-		was := last.flows
+		was := last.Solved()
 		want, wantOut := m.Step(s, in, 5)
 		got, out := m.StepOn(s, in, &last, 5)
 		if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(out, wantOut) {
 			t.Errorf("%s: it ends otherwise", c.name)
 		}
-		if again := last.flows != was; again != c.again {
+		if again := last.Solved() != was; again != c.again {
 			t.Errorf("%s: the flows were worked out again: %v", c.name, again)
 		}
 		s = got
 	}
+}
+
+// Flows that many use at once give each the bits that it has alone.
+func TestFlowsMayBeSharedAtOnce(t *testing.T) {
+	spec, in := combination(sealed)
+	m := model(t, spec)
+	var last Flows
+	var all sync.WaitGroup
+	for n := range 8 {
+		its := in
+		its.Units = slices.Clone(in.Units)
+		its.Units[0].Speed = []float64{1, 0.5}[n%2]
+		_, want := m.Step(m.Start(20), its, 5)
+		all.Go(func() {
+			for range 20 {
+				if _, got := m.StepOn(m.Start(20), its, &last, 5); !reflect.DeepEqual(got, want) {
+					t.Errorf("%d: it ends otherwise", n)
+					return
+				}
+			}
+		})
+	}
+	all.Wait()
 }
 
 // halls puts some rows into one hall, with eight machines in a rack that all turn a bit differently.

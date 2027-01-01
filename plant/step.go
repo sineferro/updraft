@@ -112,7 +112,6 @@ func (m *Model) Step(s State, told Told, seconds float64) (State, Output, error)
 		return State{}, Output{}, err
 	}
 	out := Output{of: m.digest}
-	air := make([]room.Flows, len(m.rooms))
 	for left := seconds; left >= instant; {
 		h := min(left, m.step-next.Into)
 		if m.step-next.Into < instant {
@@ -127,7 +126,7 @@ func (m *Model) Step(s State, told Told, seconds float64) (State, Output, error)
 			}
 			h = min(h, most)
 		}
-		went, err := m.advance(&next, h, air, &out)
+		went, err := m.advance(&next, h, &out)
 		if err != nil {
 			return State{}, Output{}, err
 		}
@@ -196,7 +195,7 @@ func (s State) copied() State {
 const soonest = 1e-6
 
 // advance takes one step of at most h seconds, and returns how long it was: less if something happens to the power before.
-func (m *Model) advance(s *State, h float64, air []room.Flows, out *Output) (float64, error) {
+func (m *Model) advance(s *State, h float64, out *Output) (float64, error) {
 	began, live := m.Seconds(*s), m.tree.Live(s.Feeds, s.On)
 	h = min(h, m.jobTurns(s), m.chillerTurns(s, live))
 	bodies, err := m.runDevices(s, live, h, out)
@@ -246,7 +245,7 @@ func (m *Model) advance(s *State, h float64, air []room.Flows, out *Output) (flo
 	}
 	out.Rooms = make([]room.Output, len(m.rooms))
 	for i := range m.rooms {
-		s.Rooms[i].Air, out.Rooms[i] = m.rooms[i].model.StepOn(s.Rooms[i].Air, rooms[i], &air[i], h)
+		s.Rooms[i].Air, out.Rooms[i] = m.rooms[i].model.StepOn(s.Rooms[i].Air, rooms[i], &m.air[i], h)
 	}
 	out.Loops = make([]loop.Output, len(m.loops))
 	inputs := m.loopInputs(s, live, out)

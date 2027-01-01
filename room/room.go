@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"sync/atomic"
 
 	"github.com/sineferro/updraft/edge"
 	"github.com/sineferro/updraft/exchanger"
@@ -303,20 +304,35 @@ func (m *Model) Step(s State, in Input, seconds float64) (State, Output) {
 	return m.StepOn(s, in, new(Flows), seconds)
 }
 
-// Flows is what a hall's air did in the last step that was given it, and nothing at first. It is of one model.
+// Flows is what a hall's air did for the last input that was given with it, and nothing at first. It is of one model, and many
+// may use it at once.
 type Flows struct {
+	last   atomic.Pointer[solved]
+	solved atomic.Int64
+}
+
+// solved is the flows of some input. Neither changes once it is kept: in is a copy of its own.
+type solved struct {
 	in    Input
 	flows *flows
 }
 
+// Solved returns how often the flows had to be worked out.
+func (f *Flows) Solved() int64 { return f.solved.Load() }
+
 // StepOn is Step, with the same bits, for one of many steps. To work out the flows takes most of a step, and they hang on no
-// temperature: while fans, doors, aisles and what is in its place stay as they were, those of the last step are taken.
+// temperature: while fans, doors, aisles and what is in its place stay as they were, those of the last step are taken. The
+// flows are a function of the model and of these parts of the input, and all of them are compared, so what is taken is what
+// would be worked out.
 func (m *Model) StepOn(s State, in Input, last *Flows, seconds float64) (State, Output) {
-	if last.flows == nil || !in.blowsAs(last.in) {
-		last.in, last.flows = in, m.flows(in)
-		last.in.Opened = slices.Clone(in.Opened)
+	was := last.last.Load()
+	if was == nil || !in.blowsAs(was.in) {
+		was = &solved{Input{Units: slices.Clone(in.Units), Opened: slices.Clone(in.Opened), Machines: slices.Clone(in.Machines),
+			Doors: slices.Clone(in.Doors)}, m.flows(in)}
+		last.solved.Add(1)
+		last.last.Store(was)
 	}
-	return m.heat(s, in, last.flows, seconds)
+	return m.heat(s, in, was.flows, seconds)
 }
 
 // blowsAs tells whether two inputs have the same flows. It names all that flows reads.
