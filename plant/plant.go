@@ -63,6 +63,7 @@ type feed struct {
 	other   int         // the feed that its switch turns to, or none
 	ups     *backup.UPS // nil if it is none
 	standby *feeds.Generator
+	turns   bool // it has a transfer switch
 	pdu     int  // that it is a part of, or none
 	within  bool // that, as a bank or an outlet
 }
@@ -377,7 +378,8 @@ func (c *compiler) feeds() error {
 			specs[i].Generator = &feeds.Generator{Starts: *g.Starts}
 		}
 		c.m.feeds = append(c.m.feeds, feed{name: f.name, breaker: specs[i].Breaker, rating: f.spec.Rating, on: on, other: other,
-			ups: specs[i].UPS, standby: specs[i].Generator, pdu: none, within: strings.Contains(f.name, "/")})
+			ups: specs[i].UPS, standby: specs[i].Generator, turns: specs[i].Switch != nil, pdu: none,
+			within: strings.Contains(f.name, "/")})
 	}
 	for i, p := range c.m.pdus {
 		c.m.feeds[p.inlet].pdu = i

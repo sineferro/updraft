@@ -200,6 +200,15 @@ in it, so one closed at once under the same load soon opens again.
 survives JSON to the last bit, so a snapshot is that value, and a run that goes on from it ends as the one that was not cut. It
 belongs to its plant: another one refuses it. **A start** is at one temperature or at rest.
 
+**A plant that changes while it runs** is another plant, and `Carry` takes the state over by name. `Names` says what the lists of
+a state go by, and of some things what they are: whether a feed has a breaker or a switch, the pumps of a loop and what cools it,
+the parts of a device. What is in both plants goes on as it was: temperatures, charges, the heat of breakers, what is off and
+what is set. So a default that the file changes for a thing that stays does not take effect. What is new, or something else now,
+is as in the state that is gone on in, as the new plant at rest.
+
+**The heat of what is gone leaves the plant with it**: that of its parts, its coolant or its air is dropped, and nothing else
+gets it. What is new brings the heat that it has at rest. So the plant's heat jumps at the change, and no balance holds across it.
+
 **Rating and capacity.** A breaker goes by the `rating`, which only the plant has. Parliament's `over` goes by a feed's
 `capacity`, which only the site has. A site that states none may take the rating.
 
