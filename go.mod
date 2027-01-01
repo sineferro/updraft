@@ -3,7 +3,7 @@ module github.com/sineferro/updraft
 go 1.27
 
 require (
-	github.com/sineferro/libhootl v0.2.0
+	github.com/sineferro/libhootl v0.3.0
 	github.com/spf13/cobra v1.10.2
 )
 

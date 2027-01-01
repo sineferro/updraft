@@ -4,7 +4,8 @@
 
 A command's exit code says how its run ended. Codes 0 to 5 mean the same for every command: 0 success, 1 findings in what
 the run examined, 2 a usage error, a wrong file or address among them, 3 what the command asks unreachable, 4 a refusal on a
-safety rule, 5 an internal error. Codes from 10 are each command's own. A command's `--help` lists the same codes.
+safety rule, 5 an internal error. 130 is a command that a signal ended. Codes from 10 are each command's own. A command's
+`--help` lists the same codes.
 
 ## `updraft check`
 
