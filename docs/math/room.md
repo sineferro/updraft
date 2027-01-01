@@ -109,6 +109,8 @@ zone, whatever fails.
   (`carried`), V_0 the full flow. A rack is taken whole, with all air that comes behind its machines, and a machine that is blown
   through backwards alone, for what goes to the cold side. The rest stays where it is made, in the air of the hot side. Above 1 %
   nothing of this is felt. The 1 % and the square are ours.
+- **An open aisle that no air passes** changes its air with the room in 600 s (`alone`, invented). What blows through it counts
+  toward that, and above it nothing is added. A closed aisle has only its leaks.
 - **At the end of the step**, so it is stable at any h and nothing gets colder than the coldest that it began with or that cools.
   The error is of the first order: 1 s against 0.1 s differs by less than 0.25 K 20 s after half of the units stopped, and by less
   than 0.1 K after 200 s.

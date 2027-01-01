@@ -307,6 +307,24 @@ func TestNextToNoFlowCarriesNoHeat(t *testing.T) {
 	}
 }
 
+// An open aisle that no air passes comes to the temperature of the room by itself, in its time, and one that is closed does not.
+func TestAnAisleWithoutAir(t *testing.T) {
+	spec, in := row(coldContained, 0, 1, nil)
+	spec.Racks, spec.Machines = spec.Racks[:1], nil
+	in.Machines, in.Doors, in.Units[0].On = nil, in.Doors[:1], false
+	m := model(t, spec)
+	s := m.Start(22)
+	s.Room, s.Structure = 30, 30
+	for range 600 {
+		s, _ = m.Step(s, in, 1)
+	}
+	near(t, "an open aisle after the time in which its air changes", s.Aisles[1], 30-8*math.Exp(-1), 0.1)
+	near(t, "a closed one", s.Aisles[0], 22, 0)
+	if rested, _, rests := m.Rest(s, in); !rests || math.Abs(rested.Aisles[1]-rested.Room) > 1e-6 {
+		t.Errorf("at rest the open aisle has %v C, and the room %v", rested.Aisles[1], rested.Room)
+	}
+}
+
 // The air that lacks in a closed aisle comes through the leaks alone, so the air at the inlets hardly warms and machines get less
 // of it. Opening the containment turns that round.
 func TestOpeningAContainment(t *testing.T) {
@@ -565,7 +583,7 @@ func TestAnyAisleWithAnyDoor(t *testing.T) {
 
 // Everything in one hall, with anything failed, at steps of a hundredth of a second to a day.
 func TestAnyHallKeepsHeatAndAir(t *testing.T) {
-	const want = "f12b601f22757b95"
+	const want = "67b22ea7f1a03b54"
 	var bits numtest.Bits
 	random := rand.New(rand.NewPCG(3, 1))
 	upTo := func(most float64) float64 { return float64(random.Float64() * most) }

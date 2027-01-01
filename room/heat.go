@@ -93,6 +93,21 @@ func (b *balance) bring(to, cold, hot int, passes float64, m mix) {
 	b.gains[to] += passes
 }
 
+// alone is how long an open aisle through which nothing blows takes to change its air with the room, s.
+const alone = 600
+
+// mingle has an open aisle change air with the room, as much as what passes it falls short of what it changes alone.
+func (b *balance) mingle(zone int, volume, keeps float64) {
+	heat := float64(volume*edge.AirPerDegree)/alone - (b.lines[zone][zone] - keeps)
+	if !(heat > 0) {
+		return
+	}
+	b.lines[zone][zone] += heat
+	b.lines[zone][open] -= heat
+	b.lines[open][open] += heat
+	b.lines[open][zone] -= heat
+}
+
 // behind has what the balance needs of a rack: its air, as parts of the two zones beside it.
 type behind struct {
 	share  float64 // of hot air in what the machines breathe
@@ -137,6 +152,9 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 	for i := floor; i < n; i++ {
 		fromRoom[i] = -b.gains[i]
 		b.move(open, i, fromRoom[i])
+		if i >= aisles && !m.closed(in, i-aisles) {
+			b.mingle(i, m.spec.Aisles[i-aisles].Volume, stores[i]/seconds)
+		}
 	}
 
 	still, follows := b.solve(m.order)
