@@ -89,7 +89,7 @@ func startWith(t *testing.T, p *plant.Plant, driven bool) rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &server{h, slog.New(slog.DiscardHandler)}
+	s := newServer(h, slog.New(slog.DiscardHandler), true)
 	srv := httptest.NewServer(s.handler(operator.Tokens{Admin: func() string { return "all" },
 		Readers: func() []string { return []string{readers} }}))
 	t.Cleanup(srv.Close)

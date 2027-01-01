@@ -161,7 +161,7 @@ func (s *server) calls() []operator.Call {
 	for _, verb := range plant.Verbs() {
 		all = append(all, s.verb(verb))
 	}
-	return append(all, s.rest()...)
+	return append(append(all, s.rest()...), s.questions()...)
 }
 
 // verb is the call of one kind of act.

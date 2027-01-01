@@ -7,6 +7,10 @@
 | A body of `plant/step`, `plant/told` and `plant/what-if` | 4 MiB |
 | A body of `restore` and `restore/check` | 16 MiB |
 | Any other body | 64 KiB |
+| A question in GraphQL: fields within one another | 16, and then `too-deep` |
+| Things that it visits, fields that it names, operations and fragments | 30000, 1000 and 16, and then `too-much` |
+| Its answer | about 8 MiB, and then `too-much` |
+| Mistakes that are told of a question | 10 |
 | Acts of one step or one `what-if` | 10000 |
 | Seconds of one step | 0.000001 to 86400 |
 | Acts that wait | 1000, and then `too-many` |

@@ -34,18 +34,18 @@ func start(as func(*fake.Plant)) planttest.Start {
 	}
 }
 
-// The fake misses nobody.
+// The fake has no graph, and misses nobody.
 func TestConformance(t *testing.T) {
 	skipped := planttest.Run(t, start(func(*fake.Plant) {}))
-	if want := []string{"driven/silence"}; !slices.Equal(skipped, want) {
+	if want := []string{"driven/graph", "driven/silence", "free/graph"}; !slices.Equal(skipped, want) {
 		t.Errorf("skipped %q", skipped)
 	}
 }
 
 func TestConformanceStretched(t *testing.T) {
 	skipped := planttest.Run(t, start((*fake.Plant).Stretch))
-	want := []string{"driven/again", "driven/heat", "driven/restart", "driven/silence", "driven/snapshot",
-		"free/restart", "free/scale", "free/snapshot"}
+	want := []string{"driven/again", "driven/graph", "driven/heat", "driven/restart", "driven/silence", "driven/snapshot",
+		"free/graph", "free/restart", "free/scale", "free/snapshot"}
 	if !slices.Equal(skipped, want) {
 		t.Errorf("skipped %q", skipped)
 	}
@@ -54,7 +54,8 @@ func TestConformanceStretched(t *testing.T) {
 // One whose time cannot be stepped goes by lines.
 func TestConformanceWithoutSteps(t *testing.T) {
 	skipped := planttest.Run(t, start((*fake.Plant).NoSteps))
-	want := []string{"driven/again", "driven/heat", "driven/numbering", "driven/silence", "driven/told"}
+	want := []string{"driven/again", "driven/graph", "driven/heat", "driven/numbering", "driven/silence", "driven/told",
+		"free/graph"}
 	if !slices.Equal(skipped, want) {
 		t.Errorf("skipped %q", skipped)
 	}

@@ -518,6 +518,24 @@ a snapshot. Pass over what you do not know, and take any refusal as one.
 
 [The operator API](reference/operator-api.json) has every call, and [the limits](reference/bounds.md) say how much each takes.
 
+## Ask what hangs on what
+
+The service answers questions in GraphQL at `/v0/graphql`, by `POST` or `GET`. [The schema](reference/schema.graphql) has all
+that can be asked. With the hall of the examples, what stops with the feed of the cooling:
+
+```graphql
+{feed(name: "cooling") {airHandlers {name room {name temperature}} pumps {number loop {name devices {name}}}}}
+```
+
+And who breathes from an aisle, how warm each gets its air, and on which feeds it hangs:
+
+```graphql
+{aisle(name: "hall/cold-3") {temperature breathing {name devices {name inlet feeds {name live}}}}}
+```
+
+An answer is of one moment, and `extensions.seq` is the number of the newest change in it. Follow the changes from there. A
+question that asks for too much is refused, by [the limits](reference/bounds.md). `--graphql=false` answers none.
+
 ## Send it a plant
 
 Without `--roost` and a plant the service waits for one, and its status says `no-plant` until it has it. Until then

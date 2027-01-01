@@ -1,0 +1,228 @@
+schema {
+  query: Query
+}
+
+"""
+A plant that runs, by the names of its file. It can be asked and not changed. Every field that leads to another part of the plant
+has one there that leads back. The numbers are those of one moment. What does not apply is null.
+"""
+type Query {
+  "Why the numbers do not stand for the plant as it was asked for: the words of `why` in the status. Empty where they do."
+  why: [String!]!
+  rooms: [Room!]!
+  "The room of a name, null for none. So are all that take a name."
+  room(name: String!): Room
+  "By the room and its name in it, as 'hall/cold-1'."
+  aisle(name: String!): Aisle
+  "By the room and its name in it, as 'hall/unit-1'."
+  airHandler(name: String!): AirHandler
+  racks: [Rack!]!
+  rack(name: String!): Rack
+  "Every device. One in a rack has that before its own name, as 'r1/n1'."
+  devices: [Device!]!
+  device(name: String!): Device
+  "Every feed, with those that are a bank or an outlet of a PDU."
+  feeds: [Feed!]!
+  feed(name: String!): Feed
+  pdus: [PDU!]!
+  pdu(name: String!): PDU
+  upses: [UPS!]!
+  generators: [Generator!]!
+  loops: [Loop!]!
+  loop(name: String!): Loop
+}
+
+type Room {
+  name: String!
+  "C, of the open room."
+  temperature: Float!
+  aisles: [Aisle!]!
+  airHandlers: [AirHandler!]!
+  racks: [Rack!]!
+  "Those in a rack and those that stand loose."
+  devices: [Device!]!
+}
+
+type Aisle {
+  name: String!
+  room: Room!
+  "Devices blow into a hot one, and breathe from another."
+  hot: Boolean!
+  contained: Boolean!
+  "C."
+  temperature: Float!
+  "Pa by which it helps the devices."
+  push: Float!
+  "The racks whose devices breathe from it."
+  breathing: [Rack!]!
+  "The racks whose devices blow into it."
+  blowing: [Rack!]!
+}
+
+type AirHandler {
+  name: String!
+  room: Room!
+  "m3/s."
+  flow: Float!
+  "C."
+  supply: Float!
+  "C."
+  return: Float!
+  "W that goes to its water."
+  watts: Float!
+  "The feed of its fan, null for the mains."
+  feed: Feed
+  "The loop whose coolant comes to its coil."
+  loop: Loop
+}
+
+type Rack {
+  name: String!
+  room: Room!
+  "The aisle that its devices breathe from, null for the open room."
+  cold: Aisle
+  "The aisle that they blow into."
+  hot: Aisle
+  "C, behind the devices, before a door."
+  behind: Float!
+  "C, after it."
+  out: Float!
+  "W to the water of its door, null without one."
+  door: Float
+  doorLoop: Loop
+  doorFeed: Feed
+  devices: [Device!]!
+}
+
+type Device {
+  name: String!
+  live: Boolean!
+  watts: Float!
+  "C, of the air in front of it."
+  inlet: Float!
+  room: Room
+  rack: Rack
+  "The feed of each cord."
+  feeds: [Feed!]!
+  "The loop of each circuit."
+  loops: [Loop!]!
+}
+
+type Feed {
+  name: String!
+  live: Boolean!
+  watts: Float!
+  "It is switched off."
+  off: Boolean!
+  "The feed that it hangs on, null for the mains."
+  on: Feed
+  "The feed that its transfer switch turns to."
+  other: Feed
+  "The feeds that hang on it, or can turn to it."
+  feeds: [Feed!]!
+  "The devices with a cord on it."
+  devices: [Device!]!
+  "The air handlers whose fan is on it."
+  airHandlers: [AirHandler!]!
+  "The racks whose door has its fans on it."
+  doors: [Rack!]!
+  pumps: [Pump!]!
+  chillers: [Chiller!]!
+  breaker: Breaker
+  ups: UPS
+  generator: Generator
+  "The PDU that it is the inlet, a bank or an outlet of."
+  pdu: PDU
+}
+
+type Breaker {
+  open: Boolean!
+  "As a part of its rating."
+  load: Float!
+  "Seconds until it opens by the early reading of its curve, if the load stays. Null if it never does."
+  opensEarly: Float
+  opensLate: Float
+}
+
+type PDU {
+  name: String!
+  "Its inlet."
+  feed: Feed!
+  "Its outlets, from the one with the number 1."
+  outlets: [Outlet!]!
+}
+
+type Outlet {
+  number: Int!
+  "It is not switched off."
+  on: Boolean!
+  live: Boolean!
+  watts: Float!
+  "What is plugged in, null for nothing."
+  of: String
+  pdu: PDU!
+}
+
+type UPS {
+  "The feed that is the UPS."
+  feed: Feed!
+  "W."
+  gives: Float!
+  onBattery: Boolean!
+  "Of its battery, 0 to 1."
+  charge: Float!
+  "Seconds until it is dark if its feed is lost, null if it never is."
+  bridges: Float
+}
+
+type Generator {
+  "The feed that is the generator."
+  feed: Feed!
+  runs: Boolean!
+  "Seconds until it does, while a switch calls for it."
+  starts: Float
+}
+
+type Loop {
+  name: String!
+  "C."
+  supply: Float!
+  "C."
+  return: Float!
+  "l/min."
+  flow: Float!
+  "W to what cools it."
+  watts: Float!
+  "C that it is to give its coolant."
+  set: Float!
+  cooledBy: Loop
+  "The loops that it cools."
+  cools: [Loop!]!
+  pumps: [Pump!]!
+  chillers: [Chiller!]!
+  "The devices with a circuit on it."
+  devices: [Device!]!
+  airHandlers: [AirHandler!]!
+  "The racks whose door is on it."
+  doors: [Rack!]!
+}
+
+type Pump {
+  "From 1."
+  number: Int!
+  loop: Loop!
+  runs: Boolean!
+  "It has power."
+  live: Boolean!
+  "The mains if it is null."
+  feed: Feed
+}
+
+type Chiller {
+  "From 1."
+  number: Int!
+  loop: Loop!
+  runs: Boolean!
+  live: Boolean!
+  feed: Feed
+}

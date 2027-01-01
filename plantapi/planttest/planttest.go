@@ -3,11 +3,12 @@
 // Package planttest holds any server of the API of a plant to what a caller may rely on. It looks only at what a caller sees,
 // and asks for no number that depends on how the plant is worked out. What comes of an act may come later than the answer to
 // it, so it is waited for. A server may have words of its own, and may refuse a scale, a snapshot and a step. A driven one takes
-// a line, and a free one refuses it. What a server can be held to only from beside its API it has as Restarts or Silences.
+// a line, and a free one refuses it. What a server can be held to only from beside its API it has as Restarts, Silences or Asks.
 package planttest
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"slices"
@@ -52,6 +53,11 @@ type Restarts interface{ Restart(t *testing.T) Server }
 // Silences is a driven server whose own clock can be moved. Silence lets so much time pass by it that it misses its parent.
 type Silences interface{ Silence() }
 
+// Asks is a server that is asked in GraphQL. Ask gives the data of the answer, as JSON.
+type Asks interface {
+	Ask(ctx context.Context, question string) ([]byte, error)
+}
+
 // The names of the two machines of the plant suite, each the one in its rack: one that the server works out, and one outside.
 const (
 	own = "own/n"
@@ -82,7 +88,7 @@ func Run(t *testing.T, start Start) (skipped []string) {
 		t.Run(mode, func(t *testing.T) {
 			parts := map[string]func(*rig){"status": (*rig).status, "acts": (*rig).acts, "schedule": (*rig).schedule,
 				"what-if": (*rig).whatIf, "dark": (*rig).dark, "snapshot": (*rig).snapshot, "load": (*rig).load,
-				"changes": (*rig).changes, "restart": (*rig).restart}
+				"changes": (*rig).changes, "restart": (*rig).restart, "graph": (*rig).graph}
 			if driven {
 				parts["numbering"], parts["told"], parts["again"] = (*rig).numbering, (*rig).told, (*rig).again
 				parts["heat"], parts["not-free"], parts["line"] = (*rig).heat, (*rig).notFree, (*rig).line
@@ -778,6 +784,30 @@ func (r *rig) silence() {
 	need[plantapi.Changes](r)(r.s.Changes(r.Context(), seq, time.Minute))
 	if st := r.is(); !told(seq, plantapi.Off)() || slices.Contains(st.Why, word) || !slices.Contains(st.WhyBefore, word) {
 		r.Errorf("with its parent again: %+v", st)
+	}
+}
+
+// graph holds that a question is answered with what the plant has.
+func (r *rig) graph() {
+	can, is := r.s.(Asks)
+	if !is {
+		r.skips("no graph")
+	}
+	r.act(offA)
+	r.eventually("a is off", r.off("a"))
+	data, err := can.Ask(r.Context(), `{why feed(name: "a") {off devices {name}} none: device(name: "none") {name}}`)
+	r.ok(err)
+	var got struct {
+		Why  []string
+		Feed struct {
+			Off     bool
+			Devices []struct{ Name string }
+		}
+		None *struct{}
+	}
+	r.ok(json.Unmarshal(data, &got))
+	if !got.Feed.Off || len(got.Feed.Devices) != 2 || got.None != nil || len(got.Why) != len(r.is().Why) {
+		r.Errorf("the graph has %s", data)
 	}
 }
 

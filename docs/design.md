@@ -84,10 +84,11 @@ rows at a cold aisle, each `hall/name`. It works out nothing that roost has and 
 can refuse it refuses at the place in the roost. A thing that faces the other way than most of its rack, or of which no file
 says what pressure stops its air, stands aside: in its rack, with the air of the open room. Of one without `stops` the check
 and the answer to a load say so. `scenario` reads what is to happen to a plant, and `internal/command` is the command line.
-`updraft serve` is the service: `internal/host` runs one plant in time, `internal/api` serves its API, and `plantapi` has the
-bodies and the client. A plant is sent to the service as roost resolves it, in JSON, and built there as here, so a sender and
-the service need share no files. Imports go down only, and a test holds them to a closed table. All that is named here before
-`device` takes the standard library and itself alone, and only `device` and what is above it may import roost.
+`updraft serve` is the service: `internal/host` runs one plant in time, `internal/api` serves its API, `internal/graph`
+answers GraphQL, and `plantapi` has the bodies and the client. A plant is sent to the service as roost resolves it, in JSON,
+and built there as here, so a sender and the service need share no files. Imports go down only, and a test holds them to a
+closed table. All that is named here before `device` takes the standard library and itself alone, and only `device` and what
+is above it may import roost.
 
 **A plant is as easily built as read.** A plant of a roost becomes a Go struct, and all checks of it are in `plant.New`. So
 a program that knows its hall from elsewhere builds a `plant.Plant`, and no file says it again.

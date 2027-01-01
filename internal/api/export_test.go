@@ -13,5 +13,5 @@ import (
 
 // Handler is the API of a host, for a test from outside the package.
 func Handler(h *host.Host, log *slog.Logger, token string) http.Handler {
-	return (&server{h, log}).handler(operator.Tokens{Admin: func() string { return token }})
+	return newServer(h, log, true).handler(operator.Tokens{Admin: func() string { return token }})
 }

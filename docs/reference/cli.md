@@ -239,6 +239,7 @@ Flags:
       --cert string                   the file of the certificate of the API, PEM, with those that lead to its root
       --client-ca string              the file of the CA that signs the clients' certificates, PEM
       --driven[=true|false]           move only by the steps and lines of a parent
+      --graphql[=true|false]          answer questions in GraphQL about what hangs on what (default true)
   -h, --help[=true|false]             help for serve
       --insecure-files[=true|false]   take the files of tokens and keys even if their group or others can read or write them
       --key string                    the file of the certificate's key, PEM

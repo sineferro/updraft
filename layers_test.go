@@ -11,7 +11,7 @@ import (
 )
 
 // knowsRoost are the packages that may import the roost: what puts its files before the model, and what is above that.
-var knowsRoost = []string{"device", "plant/fromroost", "plantapi", "plantapi/fake", "plantapi/planttest", "internal/host",
+var knowsRoost = []string{"device", "plant/fromroost", "plantapi", "plantapi/fake", "plantapi/planttest", "internal/host", "internal/graph",
 	"internal/command"}
 
 // model are the packages that a program may embed with nothing but the standard library beside them.
@@ -60,8 +60,10 @@ var layers = repocheck.Layers{
 			"plant", "plant/fromroost", "plantapi",
 			"github.com/sineferro/roost/format/plantfile", "github.com/sineferro/libhootl/api/eventlog",
 			"github.com/sineferro/libhootl/api/validity", "github.com/sineferro/libhootl/clock", "log/slog", "time"},
-		"internal/api": {"internal/host", "plant", "plantapi",
+		"internal/graph": {"plant", "github.com/sineferro/libhootl/api/gqlguard"},
+		"internal/api": {"internal/graph", "internal/host", "plant", "plantapi",
 			"github.com/sineferro/libhootl/api/endpoint",
+			"github.com/sineferro/libhootl/api/gqlcall", "github.com/sineferro/libhootl/api/gqlguard",
 			"github.com/sineferro/libhootl/api/eventlog", "github.com/sineferro/libhootl/api/operator",
 			"github.com/danielgtaylor/huma/v2", "log/slog", "net/http", "time"},
 		"internal/command": {"plant", "plant/fromroost", "internal/api", "internal/host",

@@ -9,6 +9,7 @@ import (
 
 	"github.com/sineferro/libhootl/testing/reference"
 
+	"github.com/sineferro/updraft/internal/graph"
 	"github.com/sineferro/updraft/plant"
 )
 
@@ -18,6 +19,7 @@ func TestReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	reference.Matches(t, "operator-api.json", string(b)+"\n")
+	reference.Matches(t, "schema.graphql", graph.Schema())
 }
 
 // A verb that updraft gains is a call without anything done here.

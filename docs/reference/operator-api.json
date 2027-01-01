@@ -606,6 +606,23 @@
         ],
         "type": "object"
       },
+      "Answered": {
+        "properties": {
+          "data": {
+            "description": "The answer, in the form of the question.",
+            "type": "object"
+          },
+          "extensions": {
+            "$ref": "#/components/schemas/Moment",
+            "description": "What all of the answer is of."
+          }
+        },
+        "required": [
+          "data",
+          "extensions"
+        ],
+        "type": "object"
+      },
       "Branch": {
         "properties": {
           "heat": {
@@ -1339,6 +1356,23 @@
         ],
         "type": "object"
       },
+      "Location": {
+        "properties": {
+          "column": {
+            "description": "The column, from 1.",
+            "type": "integer"
+          },
+          "line": {
+            "description": "The line, from 1.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "line",
+          "column"
+        ],
+        "type": "object"
+      },
       "LoopStatus": {
         "properties": {
           "chillerWatts": {
@@ -1399,6 +1433,49 @@
           "watts",
           "set",
           "pumps"
+        ],
+        "type": "object"
+      },
+      "Mistake": {
+        "properties": {
+          "locations": {
+            "description": "Where in the question.",
+            "items": {
+              "$ref": "#/components/schemas/Location"
+            },
+            "type": "array"
+          },
+          "message": {
+            "description": "What is wrong, for people. It may be another text in the next release.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "type": "object"
+      },
+      "Moment": {
+        "properties": {
+          "now": {
+            "description": "The simulated time that the answer is of.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "run": {
+            "description": "The run that `seq` is of.",
+            "type": "string"
+          },
+          "seq": {
+            "description": "The number of the newest event in the answer, as an `after` for the changes.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run",
+          "now",
+          "seq"
         ],
         "type": "object"
       },
@@ -1661,6 +1738,33 @@
         ],
         "type": "object"
       },
+      "QuestionBody": {
+        "additionalProperties": false,
+        "properties": {
+          "extensions": {
+            "additionalProperties": {},
+            "description": "What a client says beside that. Nothing is done with it.",
+            "type": "object"
+          },
+          "operationName": {
+            "description": "The operation to answer, where the question has several.",
+            "type": "string"
+          },
+          "query": {
+            "description": "The question, in the language of GraphQL.",
+            "type": "string"
+          },
+          "variables": {
+            "additionalProperties": {},
+            "description": "The values of the variables of the question, by name.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
       "RackStatus": {
         "properties": {
           "behind": {
@@ -1684,6 +1788,13 @@
           "detail": {
             "description": "What is wrong, for a person. It is not always there, and its text may change.",
             "type": "string"
+          },
+          "errors": {
+            "description": "Why a question in GraphQL was refused, for people, ten at most.",
+            "items": {
+              "$ref": "#/components/schemas/Mistake"
+            },
+            "type": "array"
           },
           "expected": {
             "description": "With `out-of-step`: the number that is expected.",
@@ -6093,6 +6204,253 @@
         ],
         "x-max-body-bytes": 65536,
         "x-read-only-token": false
+      }
+    },
+    "/v0/graphql": {
+      "get": {
+        "description": "Answers a question in GraphQL about what hangs on what in the plant, and how it is. [The schema](schema.graphql) has what can be asked. Nothing can be changed. All of an answer is of one moment, which is in `extensions`. A refusal has `errors` as GraphQL has them beside its `reason`.",
+        "operationId": "graphql-get",
+        "parameters": [
+          {
+            "description": "The question, in the language of GraphQL.",
+            "in": "query",
+            "name": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The operation to answer, where the question has several.",
+            "in": "query",
+            "name": "operationName",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The values of the variables of the question, as a JSON object.",
+            "in": "query",
+            "name": "variables",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answered"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "bad-body",
+                        "bad-question",
+                        "too-deep",
+                        "too-much"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Bad Request, with one of these reasons:\n\n- `bad-body`: The body or the query is not as this document says.\n- `bad-question`: The question is not GraphQL, or does not fit the schema. `errors` says where.\n- `too-deep`: The question has more than 16 fields within one another.\n- `too-much`: The question asks for more than one question may."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "graphql-off"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Not Found, with one of these reasons:\n\n- `graphql-off`: No questions are answered here."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "stopping"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Service Unavailable, with one of these reasons:\n\n- `stopping`: The program is being stopped."
+          }
+        },
+        "summary": "Ask what hangs on what",
+        "tags": [
+          "Plant"
+        ],
+        "x-read-only-token": true
+      },
+      "post": {
+        "description": "Answers a question in GraphQL about what hangs on what in the plant, and how it is. [The schema](schema.graphql) has what can be asked. Nothing can be changed. All of an answer is of one moment, which is in `extensions`. A refusal has `errors` as GraphQL has them beside its `reason`.",
+        "operationId": "graphql",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "query": "{feed(name: \"a\") {devices {name}}}"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/QuestionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answered"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "bad-body",
+                        "bad-question",
+                        "too-deep",
+                        "too-much"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Bad Request, with one of these reasons:\n\n- `bad-body`: The body or the query is not as this document says.\n- `bad-question`: The question is not GraphQL, or does not fit the schema. `errors` says where.\n- `too-deep`: The question has more than 16 fields within one another.\n- `too-much`: The question asks for more than one question may."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "graphql-off"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Not Found, with one of these reasons:\n\n- `graphql-off`: No questions are answered here."
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-late"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Timeout, with one of these reasons:\n\n- `too-late`: The body did not come within 30 seconds."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-large"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Entity Too Large, with one of these reasons:\n\n- `too-large`: The body has more than 65536 bytes."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "stopping"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Service Unavailable, with one of these reasons:\n\n- `stopping`: The program is being stopped."
+          }
+        },
+        "summary": "Ask what hangs on what",
+        "tags": [
+          "Plant"
+        ],
+        "x-max-body-bytes": 65536,
+        "x-read-only-token": true
       }
     },
     "/v0/job/start": {

@@ -26,6 +26,7 @@ type serveConfig struct {
 	from          source
 	endpoint      endpoint.Config
 	driven        bool
+	graphql       bool
 	parentTimeout time.Duration
 }
 
@@ -58,6 +59,7 @@ token the token that was made for this run.`}
 	fl.BoolVar(&c.driven, "driven", false, "move only by the steps and lines of a parent")
 	fl.DurationVar(&c.parentTimeout, "parent-timeout", 10*time.Second,
 		"how long a driven plant hears nothing before it says that it has no parent")
+	fl.BoolVar(&c.graphql, "graphql", true, "answer questions in GraphQL about what hangs on what")
 	cmd.MarkFlagsRequiredTogether("cert", "key")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 && c.from.roost != "" {
@@ -95,7 +97,7 @@ func serve(ctx context.Context, c serveConfig, names []string, stdout, stderr io
 		h.Run(ctx)
 	}()
 	json.NewEncoder(stdout).Encode(server.Ready()) //nolint:errcheck,gosec // it serves on without a reader
-	return api.Serve(ctx, server, h, log)
+	return api.Serve(ctx, server, h, log, c.graphql)
 }
 
 // plantOf is a host of the plant that names has, or of none.

@@ -16,25 +16,38 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/sineferro/libhootl/api/endpoint"
 	"github.com/sineferro/libhootl/api/eventlog"
+	"github.com/sineferro/libhootl/api/gqlcall"
+	"github.com/sineferro/libhootl/api/gqlguard"
 	"github.com/sineferro/libhootl/api/operator"
 
+	"github.com/sineferro/updraft/internal/graph"
 	"github.com/sineferro/updraft/internal/host"
 	"github.com/sineferro/updraft/plantapi"
 )
 
-// Serve answers at the endpoint until ctx ends, and closes it.
-func Serve(ctx context.Context, at *endpoint.Server, h *host.Host, log *slog.Logger) error {
-	return at.Serve(ctx, (&server{h, log}).handler(at.Tokens()))
+// Serve answers at the endpoint until ctx ends, and closes it. asks is whether it answers questions in GraphQL.
+func Serve(ctx context.Context, at *endpoint.Server, h *host.Host, log *slog.Logger, asks bool) error {
+	return at.Serve(ctx, newServer(h, log, asks).handler(at.Tokens()))
 }
 
-func (s *server) handler(t operator.Tokens) http.Handler { return s.api().Handler(t) }
+// handler serves the API, with the form that GraphQL has over HTTP where a question is asked.
+func (s *server) handler(t operator.Tokens) http.Handler { return gqlcall.Handler(s.api().Handler(t)) }
 
 // Document is the OpenAPI document of the API.
 func Document() any { return (&server{}).api().Document() }
 
 type server struct {
-	host *host.Host
-	log  *slog.Logger
+	host  *host.Host
+	log   *slog.Logger
+	graph *graph.Graph // nil where no questions are answered
+}
+
+func newServer(h *host.Host, log *slog.Logger, asks bool) *server {
+	s := &server{host: h, log: log}
+	if asks {
+		s.graph = graph.New()
+	}
+	return s
 }
 
 // reasons are the words of the refusals, each with its status and what it says to a client.
@@ -70,8 +83,16 @@ func refusals(words ...string) (all []operator.Reason) {
 	return all
 }
 
-// refusal is what is refused with: an operator.Refusal, with what only some have.
+// refusal is what is refused with: an operator.Refusal, with what only some have. Package gqlcall writes the errors of a
+// question, and the document has only what this type does.
 type refusal struct {
+	operator.Refusal
+	Expected uint64            `json:"expected,omitzero" doc:"With 'out-of-step': the number that is expected."`
+	Errors   gqlguard.Mistakes `json:"errors,omitempty" doc:"Why a question in GraphQL was refused, for people, ten at most."`
+}
+
+// numbered is the refusal as a pod has it, which answers no questions.
+type numbered struct {
 	operator.Refusal
 	Expected uint64 `json:"expected,omitzero" doc:"With 'out-of-step': the number that is expected."`
 }
@@ -86,7 +107,9 @@ func refuse(err error) huma.StatusError {
 
 const about = "The operator API of a plant that updraft runs by itself. Every instant is in RFC 3339 and UTC. " +
 	"A member of a body that is null counts as left out. An answer may have members that this document does not.\n\n" +
-	"A refusal has a `reason`, in fixed words. A path that the API does not have is answered " +
+	refusalsAbout
+
+const refusalsAbout = "A refusal has a `reason`, in fixed words. A path that the API does not have is answered " +
 	"with 404 `no-route`, and a method " +
 	"that a path does not take with 405 `no-method`."
 

@@ -39,7 +39,8 @@ pdus:
 racks:
   row{1..128}: {room: hall, devices: {"node-{1..32}": {kind: node, feeds: ["pdu-{}"]}}}
 `
-	p, err := startWith(t, spec(t, big), true).h.Plant()
+	h, ask := serving(t, spec(t, big), true)
+	p, err := h.Plant()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,5 +54,8 @@ racks:
 	t.Log(fmt.Sprint(len(b), " bytes"))
 	if len(b) > plantapi.MaxAnswer*3/4 {
 		t.Errorf("GET plant of 4096 devices has %d bytes, and a client reads %d", len(b), plantapi.MaxAnswer)
+	}
+	if status, got := ask("POST", `{devices {name feeds {name} inlet}}`); status != 200 {
+		t.Errorf("asked of all devices: %d %s", status, got.Reason)
 	}
 }
