@@ -4,8 +4,8 @@
 // on each other step by step. A Plant says what there is, by names. New makes a Model of it, Rest and Step say what becomes of
 // it, and Act changes something: a feed is lost, a pump stops.
 //
-// Like all of the model it has no clock, file or network: a State goes in and another comes out. Package plantfile reads a Plant
-// from a file, and a program may as well build one.
+// Like all of the model it has no clock, file or network: a State goes in and another comes out. Package fromroost makes a
+// Plant of one that a roost has, and a program may as well build one.
 //
 // Units of a Plant, of acts and of a Status are those of data sheets: C, W, Pa and m3/s for air, l/min and kPa for coolant and
 // water, J/K, seconds. What goes to and from a device that is outside, in Told and Next, and what is in an Output are in the

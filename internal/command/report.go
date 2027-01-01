@@ -14,34 +14,37 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/sineferro/updraft/plant"
-	"github.com/sineferro/updraft/plant/plantfile"
+	"github.com/sineferro/updraft/scenario"
 )
 
 func reportCommand() *cobra.Command {
-	return &cobra.Command{Use: "report FILE [SCENARIO]", Short: "Write a page about a plant and a scenario, to hand on",
-		Long: `Write a page in Markdown about the plant of a file: what goes on in it at rest and, with a scenario, what happened
+	var from source
+	cmd := &cobra.Command{Use: "report --roost DIR PLANT [SCENARIO]",
+		Short: "Write a page about a plant and a scenario, to hand on",
+		Long: `Write a page in Markdown about a plant of a roost: what goes on in it at rest and, with a scenario, what happened
 and how it ended. The page says which of the numbers are invented, and what it is not to be used for, so that it can be read
-by somebody who has neither the file nor updraft.`,
+by somebody who has neither the roost nor updraft.`,
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			m, err := read(args[0])
+			l, err := from.read(args[0], nil)
 			if err != nil {
 				return err
 			}
+			m := l.m
 			s, out, err := rest(m)
 			if err != nil {
 				return err
 			}
-			p := page{m: m, plant: args[0]}
+			p := page{m: m, filled: l.filled, plant: args[0]}
 			if p.rest, err = m.Status(s, out); err != nil {
 				return err
 			}
 			if len(args) == 2 {
-				scenario, err := plantfile.ReadScenario(args[1])
+				story, err := scenario.Read(args[1])
 				if err != nil {
 					return exitcode.Usage.Of(err)
 				}
-				p.runner = &runner{m: m, path: args[1], scenario: scenario}
+				p.runner = &runner{m: m, path: args[1], scenario: story}
 				if err := p.runner.run(cmd, nil); err != nil {
 					return err
 				}
@@ -52,11 +55,14 @@ by somebody who has neither the file nor updraft.`,
 			_, err = io.WriteString(cmd.OutOrStdout(), p.text())
 			return err
 		}}
+	from.flag(cmd)
+	return cmd
 }
 
 // page is a report. runner is nil for one without a scenario.
 type page struct {
 	m      *plant.Model
+	filled []plant.Filled
 	plant  string
 	rest   plant.Status
 	end    plant.Status // of the scenario
@@ -67,12 +73,12 @@ type page struct {
 func (p *page) line(format string, args ...any) { fmt.Fprintf(p, format+"\n", args...) }
 
 func (p *page) text() string {
-	p.line("# Report on `%s`\n", p.plant)
-	p.line("Worked out by updraft, a small model of power and heat, from the numbers in that file.")
+	p.line("# Report on the plant `%s`\n", p.plant)
+	p.line("Worked out by updraft, a small model of power and heat, from the numbers of it in its roost.")
 	p.line("Nobody has compared it with this plant. It has %d feeds, %d rooms, %d devices and %d loops of coolant.",
 		written(p.m), len(p.m.Rooms()),
 		len(p.m.Devices()), len(p.m.Loops()))
-	invented := p.m.Origins()[plant.Invented] + p.m.Origins()[plant.Unstated] + len(p.m.Filled())
+	invented := p.m.Origins()[plant.Invented] + p.m.Origins()[plant.Unstated] + len(p.filled)
 	p.line("**%d of its numbers are invented**, see [below](#what-is-invented).", invented)
 	if p.runner != nil {
 		p.line("\n## What happened\n")
@@ -147,8 +153,8 @@ func (p *page) table(t table) {
 
 func (p *page) invented() {
 	p.line("\n## What is invented\n")
-	p.line("The file says of its numbers where they come from:\n")
-	t := table{{"In the file", "Invented", "Nobody said", "From elsewhere"}}
+	p.line("The roost says of its numbers where they come from:\n")
+	t := table{{"In the plant", "Invented", "Nobody said", "From elsewhere"}}
 	for _, g := range p.m.Stated() {
 		var others []string
 		for _, from := range slices.Sorted(maps.Keys(g.By)) {
@@ -160,9 +166,9 @@ func (p *page) invented() {
 			some(g.By[plant.Invented]), some(g.By[plant.Unstated]), strings.Join(others, ", ")})
 	}
 	p.table(t)
-	p.line("\nIt leaves these out, and updraft filled them in. All of them are invented:\n")
+	p.line("\nIt leaves these out, and they were filled in. All of them are invented:\n")
 	at := ""
-	for _, f := range p.m.Filled() {
+	for _, f := range p.filled {
 		cut := strings.LastIndex(f.Place, "/")
 		if in := f.Place[:cut]; in != at || at == "" {
 			if at != "" {

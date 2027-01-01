@@ -6,11 +6,11 @@ with stored heat fitted in one of two laboratories, its times were off by up to 
 has it, they were too short by many times. A contained aisle that loses all of its air has no answer. No measured time to a
 limit of a GPU tray was found, so a time for one is a computation and no promise.
 
-It reads a plant from a file, and runs a scenario on it. With Go 1.27, `go install .` in a clone of this repository makes the
-command:
+It reads a plant from a [roost](https://github.com/sineferro/roost), a directory of files, and runs a scenario on it. With Go
+1.27, `go install .` in a clone of this repository makes the command:
 
 ```console
-$ updraft run examples/hall.yaml examples/lost-feed.yaml
+$ updraft run --roost examples/roost hall examples/scenarios/lost-feed.yaml
 AT       WHAT            OF
 10s      > feed/off      a
 1m17.4s  breaker/opened  b
@@ -20,7 +20,7 @@ AT       WHAT            OF
 
 [The guide](docs/guide.md) goes through this hall, with rows open and contained, cooled doors, and cold plates on a loop.
 
-- **By itself** it answers from one file what fails, and in which order.
+- **By itself** it answers from the files of a roost what fails, and in which order.
 - **Inside other programs**: [parliament](https://github.com/sineferro/parliament) steps the plant of a site with it, and tyto
   the power and heat inside a simulated machine. So software that watches them can be tested against a lost feed or a stopped
   pump. parliament has it from v0.7.0 on, and tyto from v0.17.0 on.
@@ -47,12 +47,13 @@ invented numbers, its answers are invented too.
 | `edge` | What crosses the edge of a device, and how its air follows the pressure |
 | `plant` | Joins them: a plant by names, its state, its step, and acts such as a feed that is turned off |
 | `device` | A machine as [roost](https://github.com/sineferro/roost) has it: worked out by `inside`, or heard at its edge |
-| `plant/plantfile` | Reads a plant or a scenario from a file |
+| `plant/fromroost` | Makes a plant of one that [roost](https://github.com/sineferro/roost) has resolved, with the roost's names |
+| `scenario` | Reads what is to happen to a plant from a file |
 
-But for `plant/plantfile` they have no clock, file or network in them. The length of a step is an argument, state
+Down to `device` they have no clock, file or network in them. The length of a step is an argument, state
 goes in and comes out, and the same inputs are to give the same bits on every processor.
 
-- [The plant file](docs/reference/plant-file.md), [the scenario file](docs/reference/scenario-file.md),
+- [A plant of your own](docs/guides/plant.md), [the scenario file](docs/reference/scenario-file.md),
   [the command line](docs/reference/cli.md) and [its exit codes](docs/reference/exit-codes.md)
 - The equations, with units, sources, how far off they are, and the function that has each: [power](docs/math/power.md),
   [caps, limits and batteries](docs/math/limits.md),

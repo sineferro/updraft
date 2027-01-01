@@ -1,0 +1,23 @@
+# One hall with a pod at a closed cold aisle, a row on the open floor and a rack cooled by liquid alone. Every value is invented.
+apiVersion: roost/v1
+kind: Hall
+from: invented
+size: [5000, 3000, 10800]
+rows:
+  a: {at: [1200, 1200], faces: north, racks: {"{1..2}": server-rack}}
+  b: {at: [1200, 3600], faces: south, racks: {"{1..2}": server-rack}}
+  c: {at: [1200, 6000], faces: south, racks: {"1": liquid-rack}}
+  d: {at: [1200, 8400], faces: north, racks: {"{1..2}": server-rack}}
+aisles:
+  cold: {contains: cold, rows: [a, b]}
+# What `updraft serve --pod NAME=ADDRESS` can have worked out in a process of its own, as it can the hall.
+pods:
+  p1: {rows: [a, b], aisle: cold}
+  open: {rows: [d]}
+  wet: {racks: [c/1]}
+physics:
+  from: invented
+  volume: 400
+  structure: {stores: 6000000, passes: 3000}
+  floor: {volume: 60, leak: 1.2}
+  aisles: {cold: {leak: 3, opening: 120}, "d/front": {opening: 120}}

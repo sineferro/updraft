@@ -12,7 +12,7 @@ TESTFLAGS = $(if $(COUNT),-count=$(COUNT))
 # Every package but the root, which has the program and tests of the repository.
 MODEL     = $$($(GO) list ./... | grep '/updraft/')
 # Those that a page in a browser can hold: all but the program, which reads files and takes signals.
-BROWSER   = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/plantfile$$' -e '/internal/command$$')
+BROWSER   = $$($(GO) list ./... | grep '/updraft/' | grep -v '/internal/command$$')
 
 .PHONY: build test bits race fuzz reference fmt lint cross check verdict help
 
@@ -47,7 +47,7 @@ fuzz:
 
 ## reference: write docs/reference, and what the examples print, anew. Read the difference before you commit it
 reference:
-	$(GO) test -count=1 ./plant ./plant/plantfile -run '^TestReference$$' -update
+	$(GO) test -count=1 ./scenario -run '^TestReference$$' -update
 	$(GO) test -count=1 ./internal/command -run '^(TestReference|TestStories)$$' -update
 
 ## fmt: rewrite files with the configured formatters (gofmt)

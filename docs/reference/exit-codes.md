@@ -12,7 +12,7 @@ safety rule, 5 an internal error. 130 is a command that a signal ended. Codes fr
 | Code | Meaning |
 | ---- | ------- |
 | 0 | done |
-| 2 | usage error: a bad flag, or a file that is not there or is wrong |
+| 2 | usage error: a bad flag, or a roost or file that is not there or is wrong |
 | 5 | internal error |
 
 ## `updraft completion`
@@ -53,7 +53,7 @@ safety rule, 5 an internal error. 130 is a command that a signal ended. Codes fr
 | ---- | ------- |
 | 0 | the page is written, whatever is on it |
 | 1 | the plant comes to no rest, so there is nothing to report |
-| 2 | usage error: a bad flag, or a file that is not there or is wrong |
+| 2 | usage error: a bad flag, or a roost or file that is not there or is wrong |
 | 5 | internal error |
 
 ## `updraft rest`
@@ -62,7 +62,7 @@ safety rule, 5 an internal error. 130 is a command that a signal ended. Codes fr
 | ---- | ------- |
 | 0 | the plant rests, and every breaker holds what it carries |
 | 1 | the plant comes to no rest, or a breaker carries more than its rating |
-| 2 | usage error: a bad flag, or a file that is not there or is wrong |
+| 2 | usage error: a bad flag, or a roost or file that is not there or is wrong |
 | 5 | internal error |
 
 ## `updraft run`
@@ -71,7 +71,7 @@ safety rule, 5 an internal error. 130 is a command that a signal ended. Codes fr
 | ---- | ------- |
 | 0 | the scenario is over, whatever happened in it |
 | 1 | the plant comes to no rest from which the scenario could start |
-| 2 | usage error: a bad flag, or a file that is not there or is wrong |
+| 2 | usage error: a bad flag, or a roost or file that is not there or is wrong |
 | 5 | internal error |
 
 ## `updraft version`

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
+// The roost's reader of a directory does not build for a browser.
+//go:build !js
+
 package plant_test
 
 import (
@@ -7,19 +10,32 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/sineferro/roost/format/roostdir"
+
 	"github.com/sineferro/updraft/plant"
-	"github.com/sineferro/updraft/plant/plantfile"
+	"github.com/sineferro/updraft/plant/fromroost"
 )
 
+// example is the plant of that name among the examples.
+func example(t *testing.T, name string) plant.Plant {
+	t.Helper()
+	r, err := roostdir.Open("../examples/roost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := r.Plant(name, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	built, err := fromroost.Build(resolved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return built.Plant
+}
+
 func TestLayout(t *testing.T) {
-	p, err := plantfile.ReadFile("../examples/chain.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	hall, err := plantfile.ReadFile("../examples/hall.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	p, hall := example(t, "chain"), example(t, "hall")
 	of := func(p plant.Plant) plant.Layout {
 		m, err := plant.New(p)
 		if err != nil {
@@ -29,7 +45,7 @@ func TestLayout(t *testing.T) {
 	}
 	l := of(hall)
 	rack := l.Racks[slices.IndexFunc(l.Racks, func(r plant.RackLayout) bool { return r.Name == "row2-1" })]
-	want := plant.RackLayout{Name: "row2-1", Room: "hall", Cold: "hall/cold-2", Hot: "hall/hot-2", DoorLoop: "chilled"}
+	want := plant.RackLayout{Name: "row2-1", Room: "hall", Cold: "hall/row2/front", Hot: "hall/row2/rear", DoorLoop: "chilled"}
 	if rack != want {
 		t.Errorf("rack %+v", rack)
 	}
@@ -39,7 +55,7 @@ func TestLayout(t *testing.T) {
 		t.Errorf("tray %+v", tray)
 	}
 	room := l.Rooms[0]
-	if a := room.Aisles[2]; a != (plant.AisleLayout{Name: "hall/cold-3", Contained: true}) {
+	if a := room.Aisles[0]; a != (plant.AisleLayout{Name: "hall/cold-3", Contained: true}) {
 		t.Errorf("aisle %+v", a)
 	}
 	if u := room.AirHandlers[0]; u != (plant.AirHandlerLayout{Name: "hall/unit-1", Feed: "cooling"}) {

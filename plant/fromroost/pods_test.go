@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sineferro/roost/format/plantfile"
+	"github.com/sineferro/roost/format/roostdir"
 
 	"github.com/sineferro/updraft/plant"
 )
@@ -66,5 +67,23 @@ func TestPodsWhereNothingStands(t *testing.T) {
 	p.Halls["small"] = h
 	if b := built(t, p); len(b.Plant.Pods) != 0 {
 		t.Errorf("the pods are %+v, want none", b.Plant.Pods)
+	}
+}
+
+// The example of the levels of a site is cut at each of them.
+func TestTheExampleOfLevels(t *testing.T) {
+	r, err := roostdir.Open("../../examples/roost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := r.Plant("levels", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := built(t, p)
+	for _, parts := range [][]string{{"wet"}, {"open"}, {"p1"}, {"levels"}, {"wet", "open", "p1"}} {
+		if _, err := b.Model.Split(parts...); err != nil {
+			t.Errorf("%v: %v", parts, err)
+		}
 	}
 }

@@ -13,25 +13,27 @@ import (
 
 	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/roost/format/roostdir"
 	"github.com/spf13/cobra"
 
 	"github.com/sineferro/updraft/plant"
-	"github.com/sineferro/updraft/plant/plantfile"
+	"github.com/sineferro/updraft/plant/fromroost"
 )
 
 // Main runs the command line of this process, and returns the code to exit with. stamp is the version that the build gave, or "".
 func Main(stamp string) int { return program.Main(commands(), stamp) }
 
-var badFile = program.Exit{Code: exitcode.Usage, Text: "usage error: a bad flag, or a file that is not there or is wrong"}
+var badFile = program.Exit{Code: exitcode.Usage,
+	Text: "usage error: a bad flag, or a roost or file that is not there or is wrong"}
 
 func commands() *cobra.Command {
 	root := program.New("updraft", "Power and heat of a room full of machines",
 		`Updraft works out which breaker opens and when, and how warm air and coolant get once something is lost.
-It reads a plant from a file: feeds, rooms, racks, devices and loops of coolant.
+It reads a plant from a roost: feeds, halls, racks, devices and loops of coolant.
 
 check says whether a plant makes sense, and which of its numbers are invented. rest prints what goes on in it once nothing
 changes any more, and run what becomes of it in a scenario. report writes a page about both
-to hand on. The results are as good as the numbers in the file.`,
+to hand on. The results are as good as the numbers in the roost.`,
 		program.Exits(checkCommand(), badFile),
 		program.Exits(restCommand(),
 			program.Exit{Code: exitcode.Done, Text: "the plant rests, and every breaker holds what it carries"},
@@ -47,23 +49,45 @@ to hand on. The results are as good as the numbers in the file.`,
 	return root
 }
 
-// read makes the model of the plant in a file.
-func read(path string) (*plant.Model, error) { return readBy(path, nil) }
+// loaded is a plant of a roost: its model, what was made of it, and each number of it that nobody states.
+type loaded struct {
+	m      *plant.Model
+	built  *fromroost.Built
+	filled []plant.Filled
+}
 
-// readBy is read with steps of another length in seconds than the file has, but for nil.
-func readBy(path string, step *float64) (*plant.Model, error) {
-	p, err := plantfile.ReadFile(path)
-	if err != nil {
-		return nil, exitcode.Usage.Of(err)
+// source is the roost that a command reads its plant from.
+type source struct{ roost string }
+
+func (s *source) flag(cmd *cobra.Command) {
+	cmd.Flags().StringVar(&s.roost, "roost", "", "the directory of the roost that has the plant")
+}
+
+// read makes the model of a plant of the roost, with steps of another length in seconds than its own, but for nil.
+func (s *source) read(name string, step *float64) (loaded, error) {
+	var l loaded
+	if s.roost == "" {
+		return l, exitcode.Usagef("--roost says where the plant is")
 	}
+	r, err := roostdir.Open(s.roost)
+	if err != nil {
+		return l, exitcode.Usage.Of(err)
+	}
+	resolved, err := r.Plant(name, nil)
+	if err != nil {
+		return l, exitcode.Usage.Of(err)
+	}
+	if l.built, err = fromroost.Build(resolved); err != nil {
+		return l, exitcode.Usage.Of(fmt.Errorf("%s: %w", name, err))
+	}
+	l.m, l.filled = l.built.Model, l.built.Filled
 	if step != nil {
-		p.Step = step
+		if err := l.built.WithStep(*step); err != nil {
+			return l, exitcode.Usage.Of(fmt.Errorf("%s: %w", name, err))
+		}
+		l.m, l.filled = l.built.Model, l.built.Filled
 	}
-	m, err := plant.New(p)
-	if err != nil {
-		return nil, exitcode.Usage.Of(fmt.Errorf("%s: %w", path, err))
-	}
-	return m, nil
+	return l, nil
 }
 
 func writeJSON(w io.Writer, v any) error {
@@ -73,8 +97,8 @@ func writeJSON(w io.Writer, v any) error {
 }
 
 // numbers says where the numbers of a plant come from, in one line.
-func numbers(m *plant.Model) string {
-	counted := m.Origins()
+func numbers(l loaded) string {
+	counted := l.m.Origins()
 	var parts []string
 	for _, from := range slices.Sorted(maps.Keys(counted)) {
 		parts = append(parts, fmt.Sprintf("%d %s", counted[from], from))
@@ -82,23 +106,29 @@ func numbers(m *plant.Model) string {
 	if len(parts) == 0 {
 		parts = []string{"none"}
 	}
-	return fmt.Sprintf("numbers in the file: %s. Filled in by updraft, all invented: %d",
-		strings.Join(parts, ", "), len(m.Filled()))
+	return fmt.Sprintf("numbers in the roost: %s. Filled in where it says none, all invented: %d",
+		strings.Join(parts, ", "), len(l.filled))
 }
 
 func checkCommand() *cobra.Command {
 	var asJSON bool
-	cmd := &cobra.Command{Use: "check FILE", Short: "Check a plant, and say which of its numbers are invented",
-		Long: `Read the plant of a file, and refuse it if it is wrong, with the place. Then print how many things it has, where
-its numbers come from, and each number that it leaves out with what updraft takes in its place. Those are invented.`,
+	var from source
+	cmd := &cobra.Command{Use: "check --roost DIR PLANT", Short: "Check a plant, and say which of its numbers are invented",
+		Long: `Read a plant of a roost, and refuse it if it is wrong, with the place. Then print how many things it has, where
+its numbers come from, and each number that the plant, its halls and its racks leave out, with what is taken in its place.
+Those are invented. What the files of devices and of platforms leave out is listed once for each of them,
+not for each machine, with flows in m3/s. It also says where circuits of coolant were paired with loops and what
+no loop can cool, each with the number of units meant, and which devices take the air of the room and not that of their
+aisle.`,
 		Args: cobra.ExactArgs(1)}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print JSON")
+	from.flag(cmd)
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		m, err := read(args[0])
+		l, err := from.read(args[0], nil)
 		if err != nil {
 			return err
 		}
-		w := cmd.OutOrStdout()
+		m, w := l.m, cmd.OutOrStdout()
 		has := map[string]int{"feeds": written(m), "rooms": len(m.Rooms()), "devices": len(m.Devices()),
 			"loops": len(m.Loops())}
 		pdus := ""
@@ -106,16 +136,22 @@ its numbers come from, and each number that it leaves out with what updraft take
 			has["pdus"], pdus = n, fmt.Sprintf(", PDUs %d", n)
 		}
 		if asJSON {
-			return writeJSON(w, map[string]any{"has": has, "numbers": m.Origins(), "filled": m.Filled(),
-				"unmoving": m.Unmoving()})
+			return writeJSON(w, map[string]any{"has": has, "numbers": m.Origins(), "filled": l.filled,
+				"unmoving": m.Unmoving(), "paired": l.built.Paired, "uncooled": l.built.Uncooled, "aside": l.built.Aside})
 		}
 		fmt.Fprintf(w, "%s: feeds %d%s, rooms %d, devices %d, loops %d\n%s\n", args[0], has["feeds"], pdus, has["rooms"],
-			has["devices"], has["loops"], numbers(m))
+			has["devices"], has["loops"], numbers(l))
 		if still := m.Unmoving(); len(still) > 0 {
 			fmt.Fprintf(w, "in no stage of the air, so these fans move none: %s\n", strings.Join(still, ", "))
 		}
+		for _, said := range slices.Concat(l.built.Paired, l.built.Uncooled) {
+			fmt.Fprintln(w, said)
+		}
+		for _, line := range l.built.Aside {
+			fmt.Fprintln(w, line)
+		}
 		rows := table{}
-		for _, f := range m.Filled() {
+		for _, f := range l.filled {
 			rows = append(rows, []string{"  " + f.Place, number(f.Is)})
 		}
 		return rows.write(w)

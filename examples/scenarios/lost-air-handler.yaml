@@ -1,4 +1,4 @@
-# One of three air handlers stops, and after 10 minutes somebody opens the cold aisle of row 3.
+# One of three air handlers stops, and after 10 minutes somebody opens the cold aisle of the rows 3 and 4.
 apiVersion: updraft/v1
 kind: Scenario
 lasts: 20m

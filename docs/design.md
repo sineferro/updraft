@@ -45,7 +45,7 @@ All of it is invented but the curve, a rack's [3].
 though a real breaker may hold for longer than either. A tool that sheds between the two times has no verdict.
 
 **Left out here:** a limit of shelf-2 itself, which is taken to give 13 kW. A real one may act first, and the rack is dark before
-the breaker opens; a plant file can give its supplies such a limit. A shelf's losses also rise with its load, where a platform
+the breaker opens; a plant can give its supplies such a limit. A shelf's losses also rise with its load, where a platform
 today has a fixed number: at an efficiency of 0.96 (invented) the load is 1.35 and the times are 57 s and 5m53s.
 
 **The second story**: a rack of 115 kW on a coolant loop loses its pumps, and its plates go from 70 to 90 C in 12 s. With one of
@@ -60,12 +60,12 @@ All that is physics or plant is here, and what embeds it is thin.
 | How a hall and a rack are built: where aisles, doors and manifolds are | parliament's site | it hands that over |
 | What hangs on which feed and loop; a feed's `capacity` | parliament's site file | updraft is told |
 | What a machine draws, and the air and coolant that it moves | the machine, in tyto, which may use `inside` for it | updraft is told, and tells it air, coolant and power |
-| The numbers of breakers, doors, aisles, air handlers and loops, each with where it comes from | the plant file | |
+| The numbers of breakers, doors, aisles, air handlers and loops, each with where it comes from | the plant in its roost | |
 | Breakers, PDUs with banks and outlets, transfer switches, generators, aisles, rooms, loops, chillers, doors, probes, what is dark; their state, their step and the acts on them | **updraft** | parliament drives it, and relays acts and status |
 | Throttling, shutdown for heat, and what its telemetry shows, which may go by the sensors that updraft works out | the machine, by its platform's data | updraft tells of a limit, and goes on |
 
 Updraft imports none of these programs, and none of them has an equation, a number or a curve of a plant. If it runs alone, the
-plant file says all of it, the inside of the machines too.
+roost says all of it, the inside of the machines too.
 
 **The loop between draw and temperature is settled by nobody**, on purpose. Updraft steps with the draw as last told and hands
 back temperatures; the machine takes them and draws what it draws. Trcka and others recommend this loose coupling with small steps
@@ -73,20 +73,21 @@ over iterating [1]. Part 4.5 says when it is stable.
 
 ## 4. How it works
 ### 4.1 Parts
-`breaker`, `overload`, `capping`, `backup`, `loss`, `feeds`, `inside`, `room`, `loop` and `exchanger` each hold the physics of
-one thing, and `edge` what crosses between a device and the rest. They know no name, file or clock. `plant` joins them: it knows
-names, takes a `plant.Plant`, and has the state, the step and the acts. `device` takes a machine's physics as
-[roost](https://github.com/sineferro/roost) has resolved it from a hardware file: `inside` works it out, and its signals are
-told, or, for a machine that works itself out, they say what crosses its edge. `plant/plantfile` reads a plant from a file, and
-`plant/fromroost` makes a `plant.Plant` of a plant that roost has resolved, whose names it keeps: a thing in a rack is
-`rack/slot`, and the open side of a row is the aisle `row/front` or `row/rear`. Of the pods of the roost it names those of rows
-at a cold aisle, each `hall/name`. It works out nothing that roost has and fills in nothing, and what only the equations can
-refuse it refuses at the place in the roost. A thing that faces the other way than most of its rack, or of which no file says
-what pressure stops its air, stands aside: in its rack, with the air of the open room. `internal/command` is the command
-line. Imports go down only, and a test holds them to a closed table. All that is named here before `device` takes the
-standard library and itself alone, and only `device` and what is above it may import roost.
+`breaker`, `overload`, `capping`, `backup`, `loss`, `feeds`, `inside`, `room`, `loop` and `exchanger` each hold the physics
+of one thing, and `edge` what crosses between a device and the rest. They know no name, file or clock. `plant` joins them: it
+knows names, takes a `plant.Plant`, and has the state, the step and the acts, and can cut a plant into a hall and pods
+(4.11). `device` takes a machine's physics as [roost](https://github.com/sineferro/roost) has resolved it from a hardware
+file: `inside` works it out, and its signals are told, or, for a machine that works itself out, they say what crosses its
+edge. `plant/fromroost` makes a `plant.Plant` of a plant that roost has resolved, whose names it keeps: a thing in a rack is
+`rack/slot`, and the open side of a row is the aisle `row/front` or `row/rear`. Of the pods of the roost it names those of
+rows at a cold aisle, each `hall/name`. It works out nothing that roost has and fills in nothing, and what only the equations
+can refuse it refuses at the place in the roost. A thing that faces the other way than most of its rack, or of which no file
+says what pressure stops its air, stands aside: in its rack, with the air of the open room. Of one without `stops` the check
+says so. `scenario` reads what is to happen to a plant, and `internal/command` is the command line. Imports go down only, and
+a test holds them to a closed table. All that is named here before `device` takes the standard library and itself alone, and
+only `device` and what is above it may import roost.
 
-**A plant is as easily built as read.** The file is the form of a Go struct, and all checks and defaults are in `plant.New`. So
+**A plant is as easily built as read.** A plant of a roost becomes a Go struct, and all checks of it are in `plant.New`. So
 a program that knows its hall from elsewhere builds a `plant.Plant`, and no file says it again.
 
 ### 4.2 Told or worked out
@@ -177,23 +178,25 @@ the tool under test, or an operator, turning something off. There lateness is wh
 overload up to 24 s late, of the 69 s that it has. A site has to say when its scale is too coarse for its fastest time constant,
 and a run beyond that has no verdict on the tool.
 
-### 4.6 The plant file
-[The reference](reference/plant-file.md) has all keys, and [hall.yaml](../examples/hall.yaml) is one. What was decided:
+### 4.6 The plant in a roost
+A plant is written in a [roost](https://github.com/sineferro/roost), whose
+[reference](https://github.com/sineferro/roost/blob/main/docs/reference/roost.md) has all keys, as a machine is written there
+once for all that simulate it. [examples/roost](../examples/roost) is one. What was decided:
 - **Kinds hold numbers, places name a kind.** A number is written once, however many machines have it.
-- **A number says where it comes from**, by `from` on its kind and `except` for single ones: `measured`, `data-sheet`,
-  `published`, `fitted`, `read-off-a-figure` or `invented`. One that says nothing is counted as such.
-- **What updraft fills in is told as invented**, each with its place. What cannot be guessed is refused if it is missing.
+- **A number says where it comes from**, by `from` on its block: `measured`, `data-sheet`, `published`, `fitted`,
+  `read-off-a-figure` or `invented`. One that says nothing is counted as such.
+- **What nobody states is told as invented**, each with its place. What cannot be guessed is refused if it is missing.
 - **Containment and doors are two choices that know nothing of each other.** Each aisle and each rack has its own.
-- **Names stand for places in the file and nothing else.** A name that is not there is refused, where it is used.
+- **roost refuses what is wrong in form, updraft what its equations cannot bear**, each with its place in the roost.
 
 ### 4.7 The command
-`updraft check FILE` refuses a wrong file, by its line or place, and lists what was filled in. `updraft rest FILE` prints the
-plant once nothing changes any more. `updraft run FILE SCENARIO` does acts at their times and prints what happened and when, or
-a series. [The reference](reference/cli.md) has the flags. No clock is in it: ten minutes of a plant take as long as their
-arithmetic.
+`updraft check --roost DIR PLANT` refuses a wrong plant, by its line or place, and lists what was filled in. `updraft rest`
+prints the plant once nothing changes any more. `updraft run --roost DIR PLANT SCENARIO` does acts at their times and prints
+what happened and when, or a series. [The reference](reference/cli.md) has the flags. No clock is in it: ten minutes of a plant
+take as long as their arithmetic.
 
-`updraft report FILE SCENARIO` writes a page of both for somebody who has neither, with what is invented and what the page is not
-to be used for.
+`updraft report --roost DIR PLANT SCENARIO` writes a page of both for somebody who has neither, with what is invented and what
+the page is not to be used for.
 
 Not built: one that scores a plant by itself, by the worst loss of one feed, by how much warmer the supply may be, and by
 how long each loop lasts without its pumps. Today each of these is a scenario.

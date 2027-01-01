@@ -1,8 +1,9 @@
 # A first plant
 
-Updraft reads a plant from a file and says what happens in it: which breaker opens and when, how warm air, coolant and parts get.
-This page goes through one hall and four stories. All its files are in [examples](../examples), and what is shown here is what
-they print, held by a test. `...` marks lines that are left out.
+Updraft reads a plant from a roost, a directory of files, and says what happens in it: which breaker opens and when, how warm
+air, coolant and parts get. This page goes through one hall and four stories. All its files are in [examples](../examples), and
+what is shown here is what they print, held by a test. `...` marks lines that are left out.
+[A plant of your own](guides/plant.md) builds one up step by step.
 
 **The hall is invented.** So is nearly every number in it. Take from this page how to ask, and not how long a real hall lasts.
 
@@ -13,54 +14,56 @@ You need Go 1.27. In a clone of this repository:
 
 ## The hall
 
-[examples/hall.yaml](../examples/hall.yaml) has six rows of four racks, and a rack on a loop of coolant.
+[The plant `hall`](../examples/roost/plants/hall.yaml) has six rows of four racks, and a rack on a loop of coolant.
 
 | Row | Aisles | Doors |
 |---|---|---|
 | 1, 2 | open | on row 2 |
-| 3, 4 | the cold one is contained | on row 4 |
-| 5, 6 | the hot one is contained | on row 6 |
+| 3, 4 | the cold one between them is contained | on row 4 |
+| 5, 6 | the hot one between them is contained | on row 6 |
 
 Doors take their water from the loop `chilled`, and the cold plates of the rack `liquid` from the loop `plates`. Three air
 handlers blow under one floor. Every machine has a cord on feed `a` and one on feed `b`. Fans, pumps and air handlers of the
 hall hang on a third feed that nothing happens to.
 
-The file has two halves. **Kinds** hold numbers: a kind of machine, of door, of breaker. **Places** name a kind and say what hangs
-on what. `row1-{1..4}` stands for four racks that are alike. [The plant file](reference/plant-file.md) has every key.
+The files are a roost, [examples/roost](../examples/roost). `devices/` has the machines, `racks/` what stands where in a rack,
+`halls/` where racks stand and the air around them, and `plants/` what feeds and cools them. `row1-{1..4}` stands for four
+racks that are alike. [roost's reference](https://github.com/sineferro/roost/blob/main/docs/reference/roost.md) has every key.
 
 ## Is it a plant, and whose numbers are these?
 
 ```console
-$ updraft check examples/hall.yaml
-examples/hall.yaml: feeds 3, rooms 1, devices 200, loops 2
-numbers in the file: 8 data-sheet, 1 fitted, 120 invented, 1 published, 11 read-off-a-figure. Filled in by updraft, all invented: 38
-  /kinds/airHandlers/unit/coil/exponent              0.7
-  /kinds/airHandlers/unit/coil/waterExponent         0.7
-  /kinds/airHandlers/unit/coil/waterPart             0.5
+$ updraft check --roost examples/roost hall
+hall: feeds 3, rooms 1, devices 200, loops 2
+numbers in the roost: 248 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 97
+  /halls/hall/airHandlers/unit-1/speed           1
+  /halls/hall/airHandlers/unit-2/speed           1
+  /halls/hall/airHandlers/unit-3/speed           1
 ...
 ```
 
-Every kind may say where its numbers come from, by `from`. What the file leaves out and a plant needs, updraft fills in, and
-`check` lists each: they are invented, by us. A file that is wrong is refused with its line or its place, and the command ends
-with 2.
+Each block of a file may say where its numbers come from, by `from`. What the plant, its halls and its racks leave out and a
+plant needs has a value all the same, and `check` lists each: they are invented, by us. Those of a file of a device or of a
+platform are listed once, not for each machine, with flows in m3/s.
+A file that is wrong is refused with its line or its place, and the command ends with 2.
 
 ## At rest
 
 ```console
-$ updraft rest examples/hall.yaml
+$ updraft rest --roost examples/roost hall
 FEED     kW     LOAD  OPENS EARLY  LATE
 a        159.7  65 %  never        never
 b        159.7  65 %  never        never
 cooling  15.9
 ...
 RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid            42.5  28.4            28.4               t1/gpu1       72.9
+liquid            42.5  27.8            27.8               t1/gpu1       72.9
 row1-1 to row1-4  11.5  23.3     100 %  34.8               n1/gpu1       57.1
-row2-1 to row2-4  11.5  22.4     98 %   34.2      12.0     n1/gpu1       56.5
-row3-1 to row3-4  11.5  22.0     100 %  33.4               n1/gpu1       55.8
-row4-1 to row4-4  11.5  22.6     98 %   34.4      12.2     n1/gpu1       56.6
-row5-1 to row5-4  11.5  22.2     99 %   33.8               n1/gpu1       56.1
-row6-1 to row6-4  11.5  22.6     97 %   34.4      12.1     n1/gpu1       56.7
+row2-1 to row2-4  11.5  22.3     98 %   34.1      12.0     n1/gpu1       56.4
+row3-1 to row3-4  11.5  22.8     98 %   34.6               n1/gpu1       56.9
+row4-1 to row4-4  11.5  22.8     96 %   34.9      12.1     n1/gpu1       57.2
+row5-1 to row5-4  11.5  22.6     97 %   34.4               n1/gpu1       56.8
+row6-1 to row6-4  11.5  22.8     95 %   34.9      12.0     n1/gpu1       57.3
 ...
 ```
 
@@ -69,10 +72,10 @@ with nothing in the way: a door takes some of it. `never` means that the breaker
 
 ## A feed is lost
 
-[lost-feed.yaml](../examples/lost-feed.yaml) turns feed `a` off after ten seconds, and nobody does anything.
+[lost-feed.yaml](../examples/scenarios/lost-feed.yaml) turns feed `a` off after ten seconds, and nobody does anything.
 
 ```console
-$ updraft run examples/hall.yaml examples/lost-feed.yaml
+$ updraft run --roost examples/roost hall examples/scenarios/lost-feed.yaml
 AT       WHAT            OF
 10s      > feed/off      a
 1m17.4s  breaker/opened  b
@@ -87,11 +90,11 @@ went dark.
 there are two readings of it. The file goes by the early one. With `runsOn: late` the same breaker holds for nearly seven minutes.
 A real one may open before the first or after the second. What holds under both is that it opens.
 
-In [lost-feed-shed.yaml](../examples/lost-feed-shed.yaml) somebody takes three rows down to a tenth of their load, 20 seconds
-after the feed went:
+In [lost-feed-shed.yaml](../examples/scenarios/lost-feed-shed.yaml) somebody takes three rows down to a tenth of their load, 20
+seconds after the feed went:
 
 ```console
-$ updraft run examples/hall.yaml examples/lost-feed-shed.yaml
+$ updraft run --roost examples/roost hall examples/scenarios/lost-feed-shed.yaml
 AT   WHAT        OF
 10s  > feed/off  a
 30s  > load      row{4..6}-{1..4}/n{1..8} to 0.1
@@ -106,47 +109,48 @@ The breaker stays closed, by both readings.
 
 ## An air handler is lost
 
-In [lost-air-handler.yaml](../examples/lost-air-handler.yaml) one of three stops. Ten minutes later somebody opens the contained
-cold aisle of row 3, to help.
+In [lost-air-handler.yaml](../examples/scenarios/lost-air-handler.yaml) one of three stops. Ten minutes later somebody opens the
+contained cold aisle of the rows 3 and 4, to help.
 
 ```console
-$ updraft run examples/hall.yaml examples/lost-air-handler.yaml
-AT      WHAT               OF
-1m      > airHandler/off   hall/unit-3
-1m8s    inlet/over-limit   row1-1/n1, row1-1/n2, row1-1/n3 and 29 more
-1m15s   inlet/over-limit   row6-1/n1, row6-1/n2, row6-1/n3 and 29 more
-1m22s   inlet/over-limit   row5-1/n1, row5-1/n2, row5-1/n3 and 29 more
-11m     > aisle/open       hall/cold-3
-11m8s   inlet/under-limit  row5-1/n1, row5-1/n2, row5-1/n3 and 29 more
-11m10s  inlet/over-limit   row3-1/n1, row3-1/n2, row3-1/n3 and 29 more
-11m15s  inlet/under-limit  row6-1/n1, row6-1/n2, row6-1/n3 and 29 more
-13m16s  inlet/over-limit   row6-1/n1, row6-1/n2, row6-1/n3 and 29 more
+$ updraft run --roost examples/roost hall examples/scenarios/lost-air-handler.yaml
+AT     WHAT               OF
+1m     > airHandler/off   hall/unit-3
+1m7s   inlet/over-limit   row1-1/n1, row1-1/n2, row1-1/n3 and 29 more
+1m38s  inlet/over-limit   row6-1/n1, row6-1/n2, row6-1/n3 and 29 more
+1m59s  inlet/over-limit   row5-1/n1, row5-1/n2, row5-1/n3 and 29 more
+11m    > aisle/open       hall/cold-3
+11m1s  inlet/over-limit   row3-1/n1, row3-1/n2, row3-1/n3 and 29 more
+11m1s  inlet/under-limit  row5-1/n1, row5-1/n2, row5-1/n3 and 61 more
+11m2s  inlet/under-limit  row1-1/n1, row1-1/n2, row1-1/n3 and 29 more
+11m3s  inlet/over-limit   row4-1/n1, row4-1/n2, row4-1/n3 and 29 more
 ...
 RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid            42.5  29.8            29.8               t1/gpu1       73.0
-row1-1 to row1-4  11.5  25.5     100 %  37.1               n1/gpu1       59.3
-row2-1 to row2-4  11.5  24.1     98 %   35.9      13.3     n1/gpu1       58.2
-row3-1 to row3-4  11.5  25.5     100 %  37.1               n1/gpu1       59.3
-row4-1 to row4-4  11.5  22.7     97 %   34.6      12.2     n1/gpu1       56.9
-row5-1 to row5-4  11.5  25.0     99 %   36.6               n1/gpu1       58.9
-row6-1 to row6-4  11.5  25.1     97 %   37.0      13.9     n1/gpu1       59.3
+liquid            42.5  29.9            29.3               t1/gpu1       73.0
+row1-1 to row1-4  11.5  24.0     100 %  35.5               n1/gpu1       57.8
+row2-1 to row2-4  11.5  22.6     98 %   34.4      12.1     n1/gpu1       56.7
+row3-1 to row3-4  11.5  27.8     100 %  39.3               n1/gpu1       61.5
+row4-1 to row4-4  11.5  26.0     98 %   37.8      14.7     n1/gpu1       60.1
+row5-1 to row5-4  11.5  23.5     97 %   35.4               n1/gpu1       57.7
+row6-1 to row6-4  11.5  23.5     95 %   35.7      12.5     n1/gpu1       58.0
 ...
 ```
 
 Do not plan by such times: a room that a run calls out of range has no answer at all, and in others they were off by
 many times against real rooms, see [the comparisons](math/room.md#compared-with-what-others-published).
 
-The open row 1 and the rows 5 and 6 pass the limit for their inlets, 25 C in this file, within half a minute. Row 2 has doors
-and stays below it. The rows 3 and 4 took what air was left, as fans of a contained aisle pull on the floor. To open that aisle
-gave the others a little back, and pushed row 3 over the limit. [When an air handler is lost](containment-and-doors.md) has more
+The open row 1 and the rows 5 and 6 pass the limit for their inlets, 25 C in this file, within a minute. Row 2 has doors and
+stays below it. The rows 3 and 4 take what air is left, as fans of a contained aisle pull on the floor. To open that aisle gives
+the others air back, and pushes the rows 3 and 4 over the limit. [When an air handler is lost](containment-and-doors.md) has more
 on what containment and doors do.
 
 ## The pumps are lost
 
-In [lost-pump.yaml](../examples/lost-pump.yaml) one of the two pumps of the cold plates stops, and a minute later the other.
+In [lost-pump.yaml](../examples/scenarios/lost-pump.yaml) one of the two pumps of the cold plates stops, and a minute later the
+other.
 
 ```console
-$ updraft run examples/hall.yaml examples/lost-pump.yaml
+$ updraft run --roost examples/roost hall examples/scenarios/lost-pump.yaml
 AT     WHAT             OF
 30s    > pumps/run      plates to 1
 1m30s  > pumps/run      plates to 0
@@ -160,20 +164,20 @@ slows down or turns itself off is the machine's own doing, and in a scenario you
 
 ## The chillers are lost
 
-In [chain.yaml](../examples/chain.yaml) all cooling is one chain. Two chillers cool a loop of facility water, and that goes to the
-air handlers of a room and to a CDU, whose loop serves cold plates. A loop says what cools it: `water` of a given flow and
-temperature, another `loop`, or the `chillers` of its kind. The chillers hang on a feed of their own, which
-[lost-chillers.yaml](../examples/lost-chillers.yaml) takes away for two minutes:
+In [the plant `chain`](../examples/roost/plants/chain.yaml) all cooling is one chain. Two chillers cool a loop of facility water,
+and that goes to the air handlers of a room and to a CDU, whose loop serves cold plates. A loop says what cools it: `water` of a
+given flow and temperature, another `loop`, or the `chillers` of its kind. The chillers hang on a feed of their own, which
+[lost-chillers.yaml](../examples/scenarios/lost-chillers.yaml) takes away for two minutes:
 
 ```console
-$ updraft run examples/chain.yaml examples/lost-chillers.yaml
+$ updraft run --roost examples/roost chain examples/scenarios/lost-chillers.yaml
 AT     WHAT               OF
 1m     > feed/off         mechanical
 1m     chiller/stopped    facility/1, facility/2
 3m     > feed/on          mechanical
-7m15s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
+7m8s   inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
 8m     chiller/runs       facility/1, facility/2
-8m44s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
+8m39s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
 ...
 ```
 
@@ -184,7 +188,8 @@ so a feed that was sized for the usual draw may open just then.
 
 ## The utility is lost
 
-In [generator.yaml](../examples/generator.yaml) the room hangs on a utility and on a generator, by a transfer switch:
+In [the plant `generator`](../examples/roost/plants/generator.yaml) the room hangs on a utility and on a generator, by a transfer
+switch:
 
 ```yaml
 feeds:
@@ -194,10 +199,10 @@ feeds:
   critical: {on: board, ups: battery}
 ```
 
-[lost-utility.yaml](../examples/lost-utility.yaml) turns the utility off for ten minutes, as it would any feed:
+[lost-utility.yaml](../examples/scenarios/lost-utility.yaml) turns the utility off for ten minutes, as it would any feed:
 
 ```console
-$ updraft run examples/generator.yaml examples/lost-utility.yaml
+$ updraft run --roost examples/roost generator examples/scenarios/lost-utility.yaml
 AT       WHAT              OF
 1m       > feed/off        utility
 1m       ups/on-battery    critical
@@ -229,21 +234,23 @@ have one generator as their other, and the other may be a second utility as well
 
 ## A PDU is lost
 
-A PDU has outlets, in banks behind a breaker each, or behind one for all. In [pdus.yaml](../examples/pdus.yaml) a rack has two:
+A PDU has outlets, in banks behind a breaker each, or behind one for all. In [the plant
+`pdus`](../examples/roost/plants/pdus.yaml) a rack has two:
 
 ```yaml
 pdus:
   r1-a: {kind: strip, on: row-1}
   r1-b: {kind: strip, on: row-2}
-racks:
-  r1: {room: room, devices: {"n{1..8}": {kind: server, feeds: [r1-a, r1-b], ru: 1}}}
+stands:
+  racks:
+    r1: {at: room/row/1, feeds: [r1-a, r1-b]}
 ```
 
 A cord that names the PDU gets a free outlet, from the bank with the most free ones. `r1-a/5` names one. In
-[lost-pdu.yaml](../examples/lost-pdu.yaml) A is lost, and B gets all of it:
+[lost-pdu.yaml](../examples/scenarios/lost-pdu.yaml) A is lost, and B gets all of it:
 
 ```console
-$ updraft run examples/pdus.yaml examples/lost-pdu.yaml
+$ updraft run --roost examples/roost pdus examples/scenarios/lost-pdu.yaml
 AT       WHAT            OF
 1m       > feed/off      r1-a
 3m27.8s  breaker/opened  r1-b/bank1, r1-b/bank2
@@ -296,11 +303,12 @@ the water on the other side with what comes back.
 Many supplies have a fan inside, which helps to cool the machine. Say which with `supply`, and it goes when the supply does:
 
 ```yaml
-fans:
-  fan{1..6}: {turning: 20}
-  inner{1..2}: {turning: 10, supply: "psu{}"}
+movers:
+  "fan{1..6}": {turning: 20}
+  "inner{1..2}": {turning: 10, in: "psu{1..2}"}
 air:
-  - {flow: 0.1, stages: [{past: ["fan{1..6}", "inner{1..2}"]}, {past: ["cpu{1..2}"]}]}
+  streams:
+    main: {full: 6, past: ["fan{1..6}", "inner{1..2}", "cpu{1..2}"]}
 ```
 
 A fan moves the air of the stream that has it in a stage. One that is in none only draws, and `updraft check` names it.
@@ -315,13 +323,13 @@ A probe reads one temperature, as those do that are plugged into a PDU. It names
 
 ```yaml
 probes:
-  r{1..4}-rear: {rack: "r{}", side: rear, ru: 18, offset: [0, 0.05, 0], feed: pdu, lag: 60}
-  under-floor: {room: room, side: floor, feed: pdu, lag: 60}
+  "r{1..4}-rear": {rack: "r{1..4}", side: rear, unit: 18, offset: [0, 50, 0], feed: pdu, lag: 60}
+  under-floor: {hall: small, side: floor, feed: pdu, lag: 60}
 ```
 
-- **At a rack** it has a side (`front`, `rear`, or `door` for behind a cooled door), a rack unit `ru`, and an `offset` in metres
-  from the middle of that unit: to the right, away from the rack, and up. Behind the rack it reads what the device at that height
-  blows out, so devices say their `ru`, and their kinds how many `units` they take.
+- **At a rack** it has a side (`front`, `rear`, or `door` for behind a cooled door), a rack unit `unit`, and an `offset` in
+  millimetres from the middle of that unit: to the right, away from the rack, and up. Behind the rack it reads what the device
+  at that height blows out, which the slots of a rack say.
 - **In front of a rack the height changes nothing**, and neither do the first two offsets anywhere. Updraft has one temperature
   there, though the top of a real rack is often some degrees off. If you know by how much, say it with `error`.
 - **Elsewhere:** in a room, its floor or its ceiling, in an aisle, at an air handler, or in a loop.
@@ -331,15 +339,15 @@ A scenario may take one away (`probe/off`), or have it show the same for ever (`
 
 ## A lost feed, and what saves the other
 
-[examples/power.yaml](../examples/power.yaml) has no rooms, but three small groups of devices on 25 kW breakers and one behind
-a UPS, with what decides once a feed is lost. A program holds each of the 25 kW breakers: it reads the mean draw of the last 7
-s, and caps the devices to 95 % of the rating once that is above 97 %. From there it takes 16 s until they draw less.
+[The plant `power`](../examples/roost/plants/power.yaml) has no rooms, but three small groups of devices on 25 kW breakers and one
+behind a UPS, with what decides once a feed is lost. A program holds each of the 25 kW breakers: it reads the mean draw of the
+last 7 s, and caps the devices to 95 % of the rating once that is above 97 %. From there it takes 16 s until they draw less.
 Everything hangs on that number, so the file has to say it.
 
-In [power-capped.yaml](../examples/power-capped.yaml) the first group loses a feed:
+In [power-capped.yaml](../examples/scenarios/power-capped.yaml) the first group loses a feed:
 
 ```console
-$ updraft run examples/power.yaml examples/power-capped.yaml
+$ updraft run --roost examples/roost power examples/scenarios/power-capped.yaml
 AT     WHAT          OF
 10s    > feed/off    a1
 29.9s  capping/caps  hold-b1
@@ -358,7 +366,7 @@ The second group is the same but for its supplies, which are smaller. Each may g
 more. That is quicker than the program:
 
 ```console
-$ updraft run examples/power.yaml examples/power-small-supplies.yaml
+$ updraft run --roost examples/roost power examples/scenarios/power-small-supplies.yaml
 AT     WHAT          OF
 10s    > feed/off    a2
 19.5s  supply/off    small1/b1, small1/b2, small1/b3 and 9 more
@@ -375,10 +383,10 @@ quick enough for the breaker may be too slow for the supplies, and it is the sho
 ## A UPS
 
 A feed with a `ups` goes on once the feed before it has no power, for as long as its battery lasts. In
-[power-battery.yaml](../examples/power-battery.yaml) the mains are gone for two minutes, and come back for five:
+[power-battery.yaml](../examples/scenarios/power-battery.yaml) the mains are gone for two minutes, and come back for five:
 
 ```console
-$ updraft run examples/power.yaml examples/power-battery.yaml
+$ updraft run --roost examples/roost power examples/scenarios/power-battery.yaml
 AT        WHAT            OF
 10s       > feed/off      utility
 10s       ups/on-battery  ups
@@ -402,10 +410,10 @@ it. A supply without `holdUp` would go dark.
 
 The five devices of the third group run one job: half of each second at full load, the other half at nearly none. A
 breaker is warmed by the mean of the square, so 12.1 kW that swing warm it like 14 kW that do not. The table says `48 % as 56 %`.
-In [power-swing.yaml](../examples/power-swing.yaml) a feed is lost:
+In [power-swing.yaml](../examples/scenarios/power-swing.yaml) a feed is lost:
 
 ```console
-$ updraft run examples/power.yaml examples/power-swing.yaml
+$ updraft run --roost examples/roost power examples/scenarios/power-swing.yaml
 AT       WHAT            OF
 10s      > feed/off      a3
 3m22.7s  breaker/opened  b3
@@ -414,10 +422,10 @@ AT       WHAT            OF
 ```
 
 The program `hold-b3` does nothing: the mean is 96.8 % of the rating, just below its 97 %, and it reads no more than
-that. [The same mean without a swing](../examples/power-steady.yaml) holds:
+that. [The same mean without a swing](../examples/scenarios/power-steady.yaml) holds:
 
 ```console
-$ updraft run examples/power.yaml examples/power-steady.yaml
+$ updraft run --roost examples/roost power examples/scenarios/power-steady.yaml
 AT   WHAT        OF
 0s   > job/stop  training
 0s   > load      train{1..5} to 0.525
@@ -435,7 +443,7 @@ played high and low, and one that is not goes by its mean and its mean square, a
 `updraft report` writes one page in Markdown: what the plant is like at rest and, with a scenario, what happened and how it
 ended. It says which numbers are invented and what the page is not to be used for, for a reader who has nothing but the page:
 
-    updraft report examples/power.yaml examples/power-small-supplies.yaml > lost-feed.md
+    updraft report --roost examples/roost power examples/scenarios/power-small-supplies.yaml > lost-feed.md
 
 It does not say when it was written, so the same files give the same page.
 
@@ -443,13 +451,13 @@ It does not say when it was written, so the same files give the same page.
 
 `--series csv` prints a line for each `every` of the scenario, with all feeds, rooms and loops, and the devices that you name:
 
-    updraft run examples/hall.yaml examples/lost-pump.yaml --series csv --of liquid/t1 > pump.csv
+    updraft run --roost examples/roost hall examples/scenarios/lost-pump.yaml --series csv --of liquid/t1 > pump.csv
 
 `--json` gives what happened and how it ended, for a program. [The scenario file](reference/scenario-file.md) lists every act.
 
 ## How long a step is
 
-A plant steps by 1 s, unless its file has another `step` or `run` is told `--step`. A breaker opens at its instant all the same,
+A plant steps by 1 s, unless `run` is told `--step`. A breaker opens at its instant all the same,
 as a step is cut there, and what hangs on it is dark from then on. So have batteries, supplies and programs that cap their
 instants. All else is off by an error that shrinks with the step. In a test with a rack of machines and a loop, steps of 1 s and
 of 0.1 s were apart after a minute by at most 0.1 K for an aisle and 0.2 K for a part or the coolant. A part that warms within a
@@ -457,7 +465,7 @@ second or two wants shorter steps.
 
 **If a coarse view is enough, take long steps**, up to an hour:
 
-    updraft run examples/power.yaml examples/power-battery.yaml --step 1m
+    updraft run --roost examples/roost power examples/scenarios/power-battery.yaml --step 1m
 
 Nothing swings by that, and what is at rest is the same. On the way there temperatures are off by more. In a test where an air
 handler slows down, against steps of 0.1 s:
@@ -473,12 +481,12 @@ handler slows down, against steps of 0.1 s:
   round, often after some seconds, or loop and devices would swing. So with a loop there is little to gain beyond that: the hall
   of the examples steps by at most 8.7 s, and that takes a third or so of the work of steps of 1 s.
 - **A chip on a cold plate is off by far more than the table while its pumps fail**, as it warms by some kelvin in a second. In
-  [lost-pump.yaml](../examples/lost-pump.yaml) it is off by up to 3.5 K by steps of 1 s, and by up to 15 K by 5 s and more.
-  Take 0.1 s to look at that.
+  [lost-pump.yaml](../examples/scenarios/lost-pump.yaml) it is off by up to 3.5 K by steps of 1 s, and by up to 15 K by 5 s and
+  more. Take 0.1 s to look at that.
 - **When air or a part passes a limit is told at the end of the step**, so up to a step late, and what comes and goes within a
   step is not told.
-- **A job whose period is no longer than the step goes by its mean.** A breaker still warms by its swings, and a program that caps
-  does not see them. So the same job may be capped by short steps and not by long ones.
+- **A job whose period is no longer than the step goes by its mean.** A breaker still warms by its swings, and a program that
+  caps does not see them. So the same job may be capped by short steps and not by long ones.
 - A line of a series between two steps costs a step too, so have `every` no shorter than the step.
 
 A Go program may change the length as it goes: a state of one `Step` goes on in a model of the same plant with another.
@@ -488,4 +496,4 @@ A job that is played by the one and not by the other begins its period there.
 
 - [The command line](reference/cli.md) and [its exit codes](reference/exit-codes.md).
 - [Stand-ins](stand-ins.md): what the model assumes because nobody has shown it.
-- A Go program builds the same plant as a `plant.Plant`, without a file, and steps it with `plant.New`, `Start`, `Act` and `Step`.
+- A Go program builds a plant as a `plant.Plant`, without a file, and steps it with `plant.New`, `Start`, `Act` and `Step`.

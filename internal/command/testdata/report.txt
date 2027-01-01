@@ -1,12 +1,12 @@
-# Report on `examples/power.yaml`
+# Report on the plant `power`
 
-Worked out by updraft, a small model of power and heat, from the numbers in that file.
+Worked out by updraft, a small model of power and heat, from the numbers of it in its roost.
 Nobody has compared it with this plant. It has 8 feeds, 0 rooms, 17 devices and 0 loops of coolant.
-**89 of its numbers are invented**, see [below](#what-is-invented).
+**307 of its numbers are invented**, see [below](#what-is-invented).
 
 ## What happened
 
-The scenario `examples/power-small-supplies.yaml`, which lasts 5m. A `>` marks what it did, and the rest followed.
+The scenario `examples/scenarios/power-small-supplies.yaml`, which lasts 5m. A `>` marks what it did, and the rest followed.
 
 | AT | WHAT | OF |
 |---|---|---|
@@ -96,30 +96,74 @@ The scenario `examples/power-small-supplies.yaml`, which lasts 5m. A `>` marks w
 
 ## What is invented
 
-The file says of its numbers where they come from:
+The roost says of its numbers where they come from:
 
-| In the file | Invented | Nobody said | From elsewhere |
+| In the plant | Invented | Nobody said | From elsewhere |
 |---|---|---|---|
 | `/kinds/breakers/row` |  |  | 11 read-off-a-figure |
-| `/kinds/devices/box` | 11 |  | 1 published |
-| `/kinds/devices/large` | 22 |  | 14 published |
-| `/kinds/devices/small` | 22 |  | 14 published |
-| `/kinds/ups/cabinet` | 11 |  | 3 fitted |
-| `/kinds/capping/rack` | 4 |  | 3 published |
-| `/feeds/a{1..3}` | 1 |  |  |
-| `/feeds/b{1..3}` | 1 |  |  |
+| `/kinds/devices/box` | 14 |  |  |
+| `/kinds/devices/large` | 102 |  |  |
+| `/kinds/devices/small` | 102 |  |  |
+| `/kinds/ups/cabinet` | 14 |  |  |
+| `/kinds/capping/rack` | 7 |  |  |
+| `/feeds/a1` | 1 |  |  |
+| `/feeds/a2` | 1 |  |  |
+| `/feeds/a3` | 1 |  |  |
+| `/feeds/b1` | 1 |  |  |
+| `/feeds/b2` | 1 |  |  |
+| `/feeds/b3` | 1 |  |  |
 | `/feeds/utility` | 1 |  |  |
+| `/capping/hold-a1` | 1 |  |  |
+| `/capping/hold-a2` | 1 |  |  |
+| `/capping/hold-a3` | 1 |  |  |
+| `/capping/hold-b1` | 1 |  |  |
+| `/capping/hold-b2` | 1 |  |  |
+| `/capping/hold-b3` | 1 |  |  |
 | `/jobs/training` | 4 |  |  |
 
-It leaves these out, and updraft filled them in. All of them are invented:
+It leaves these out, and they were filled in. All of them are invented:
 
-- `/devices/box{1..4}/`: air 22, load 1
-- `/devices/large{1..4}/`: air 22, load 1
-- `/devices/small{1..4}/`: air 22, load 1
-- `/devices/train{1..5}/`: air 22, load 1
-- `/kinds/devices/box/parts/all/`: clockExponent 2
-- `/kinds/devices/large/parts/all/`: clockExponent 2
-- `/kinds/devices/small/parts/all/`: clockExponent 2
+- `/stands/devices/box1/`: air 22
+- `/stands/devices/box2/`: air 22
+- `/stands/devices/box3/`: air 22
+- `/stands/devices/box4/`: air 22
+- `/stands/devices/large1/`: air 22
+- `/stands/devices/large2/`: air 22
+- `/stands/devices/large3/`: air 22
+- `/stands/devices/large4/`: air 22
+- `/stands/devices/small1/`: air 22
+- `/stands/devices/small2/`: air 22
+- `/stands/devices/small3/`: air 22
+- `/stands/devices/small4/`: air 22
+- `/stands/devices/train1/`: air 22
+- `/stands/devices/train2/`: air 22
+- `/stands/devices/train3/`: air 22
+- `/stands/devices/train4/`: air 22
+- `/stands/devices/train5/`: air 22
+- `/devices/box/air/`: line 0.6
+- `/devices/box/parts/all/`: clockExponent 2, leaks 0, lowest 0, within 0
+- `/devices/box/supplies/psu/`: stores 0
+- `/devices/box/feeds/1/`: share 1
+- `/devices/large/air/`: line 0.6
+- `/devices/large/parts/all/`: clockExponent 2, leaks 0, lowest 0, within 0
+- `/devices/large/supplies/a1/`: stores 0
+- `/devices/large/supplies/a2/`: stores 0
+- `/devices/large/supplies/a3/`: stores 0
+- `/devices/large/supplies/b1/`: stores 0
+- `/devices/large/supplies/b2/`: stores 0
+- `/devices/large/supplies/b3/`: stores 0
+- `/devices/large/feeds/1/`: share 0.5
+- `/devices/large/feeds/2/`: share 0.5
+- `/devices/small/air/`: line 0.6
+- `/devices/small/parts/all/`: clockExponent 2, leaks 0, lowest 0, within 0
+- `/devices/small/supplies/a1/`: stores 0
+- `/devices/small/supplies/a2/`: stores 0
+- `/devices/small/supplies/a3/`: stores 0
+- `/devices/small/supplies/b1/`: stores 0
+- `/devices/small/supplies/b2/`: stores 0
+- `/devices/small/supplies/b3/`: stores 0
+- `/devices/small/feeds/1/`: share 0.5
+- `/devices/small/feeds/2/`: share 0.5
 - `/`: step 1
 
 ## What this is not to be used for

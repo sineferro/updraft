@@ -1,0 +1,13 @@
+# Eight trays on a manifold, which a loop serves. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Rack
+from: invented
+size: [600, 2300, 1200]
+units: 48
+foot: 90
+inset: 100
+physics: {from: invented, leak: 0.96}
+slots:
+  "t{1..8}": {device: liquid-tray, unit: 1, units: 1, step: 1}
+manifolds:
+  main: {serves: ["t{1..8}"], drop: {flow: 48, drop: 15}}

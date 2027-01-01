@@ -34,4 +34,4 @@ box1 to box4      2.1  22.0                              all           55.3
 large1 to small4  7.8  22.0                              all           59.2
 train1 to train5  4.8  22.0                              all           45.1
 
-numbers in the file: 3 fitted, 77 invented, 32 published, 11 read-off-a-figure. Filled in by updraft, all invented: 12
+numbers in the roost: 256 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 51

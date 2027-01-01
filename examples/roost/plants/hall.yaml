@@ -1,0 +1,57 @@
+# A hall with every kind of row that updraft knows: open, with the cold aisle contained, with the hot aisle contained, each with
+# and without cooled doors, and a rack on a loop of coolant. Two feeds carry it, and either has to carry it alone if the other is
+# lost. It is no real hall. Its numbers are invented but for the trip curve and the doors.
+apiVersion: roost/v1
+kind: Plant
+kinds:
+  breakers:
+    main:
+      from: read-off-a-figure   # figure 3 of Wu and others, Dynamo, ISCA 2016. It does not say from what load it was tested
+      points: [[1.11, 1100], [1.2, 310], [1.395, 100], [1.55, 60], [1.8, 33]]
+      testedFrom: [0, 1]
+      runsOn: early
+  airHandlers:
+    unit: {from: invented, flow: 396, fan: 3500, coil: {watts: 120000, difference: 25, flow: 396, water: 300}}
+  loops:
+    plates:
+      from: invented
+      coolant: pg25
+      volume: 40
+      pumps: 2
+      pump: {head: 120, falls: 40, at: 60, watts: 400}
+      unit: {flow: 50, drop: 20}
+      common: {flow: 50, drop: 15}
+      exchanger: {watts: 55000, difference: 19, flow: 50, water: 80}
+    chilled:
+      from: invented
+      coolant: water
+      volume: 400
+      pumps: 2
+      pump: {head: 150, falls: 60, at: 500, watts: 2500}
+      unit: {flow: 500, drop: 30}
+      exchanger: {watts: 250000, difference: 18, flow: 500, water: 600}
+feeds:
+  a: {breaker: main, rating: 245000, from: invented}
+  b: {breaker: main, rating: 245000, from: invented}
+  cooling: {}                   # with a generator behind it, so it stays
+halls:
+  hall:
+    push: 200
+    dewPoint: 10
+    airHandlers:
+      "unit-{1..3}": {kind: unit, set: 22, feed: cooling, water: {temperature: 8, flow: 300}}
+loops:
+  plates: {kind: plates, water: {temperature: 30, flow: 80}, set: 36, hold: pressure, held: 60, feeds: [cooling, cooling]}
+  chilled: {kind: chilled, water: {temperature: 8, flow: 600}, set: 18, feeds: [cooling, cooling]}
+stands:
+  racks:
+    "row1-{1..4}": {at: "hall/row1/{1..4}", feeds: [a, b]}
+    "row2-{1..4}": {at: "hall/row2/{1..4}", feeds: [a, b]}
+    "row3-{1..4}": {at: "hall/row3/{1..4}", feeds: [a, b]}
+    "row4-{1..4}": {at: "hall/row4/{1..4}", feeds: [a, b]}
+    "row5-{1..4}": {at: "hall/row5/{1..4}", feeds: [a, b]}
+    "row6-{1..4}": {at: "hall/row6/{1..4}", feeds: [a, b]}
+    liquid: {at: hall/row7/1, feeds: [a, b]}
+  loops:
+    plates: {serves: [liquid/main]}
+    chilled: {serves: ["row2-{1..4}/door", "row4-{1..4}/door", "row6-{1..4}/door"]}

@@ -1,13 +1,13 @@
-AT      WHAT               OF
-1m      > airHandler/off   hall/unit-3
-1m8s    inlet/over-limit   row1-1/n1, row1-1/n2, row1-1/n3 and 29 more
-1m15s   inlet/over-limit   row6-1/n1, row6-1/n2, row6-1/n3 and 29 more
-1m22s   inlet/over-limit   row5-1/n1, row5-1/n2, row5-1/n3 and 29 more
-11m     > aisle/open       hall/cold-3
-11m8s   inlet/under-limit  row5-1/n1, row5-1/n2, row5-1/n3 and 29 more
-11m10s  inlet/over-limit   row3-1/n1, row3-1/n2, row3-1/n3 and 29 more
-11m15s  inlet/under-limit  row6-1/n1, row6-1/n2, row6-1/n3 and 29 more
-13m16s  inlet/over-limit   row6-1/n1, row6-1/n2, row6-1/n3 and 29 more
+AT     WHAT               OF
+1m     > airHandler/off   hall/unit-3
+1m7s   inlet/over-limit   row1-1/n1, row1-1/n2, row1-1/n3 and 29 more
+1m38s  inlet/over-limit   row6-1/n1, row6-1/n2, row6-1/n3 and 29 more
+1m59s  inlet/over-limit   row5-1/n1, row5-1/n2, row5-1/n3 and 29 more
+11m    > aisle/open       hall/cold-3
+11m1s  inlet/over-limit   row3-1/n1, row3-1/n2, row3-1/n3 and 29 more
+11m1s  inlet/under-limit  row5-1/n1, row5-1/n2, row5-1/n3 and 61 more
+11m2s  inlet/under-limit  row1-1/n1, row1-1/n2, row1-1/n3 and 29 more
+11m3s  inlet/over-limit   row4-1/n1, row4-1/n2, row4-1/n3 and 29 more
 
 Do not plan by the times in which air gets warm. They hang on leaks and stored heat that few halls know,
 and were off by many times against real rooms.
@@ -19,35 +19,35 @@ a        159.7  65 %  never        never
 b        159.7  65 %  never        never
 cooling  12.4
 
-ROOM      C  PUSH Pa  FLOW m3/s  RETURN C  kW
-hall      29.8
-  cold-1  24.3  0.0
-  cold-2  24.5  0.0
-  cold-3  24.3  0.0
-  cold-4  22.7  -1.1
-  cold-5  25.0  0.0
-  cold-6  25.1  0.0
-  hot-1   37.1  0.0
-  hot-2   21.1  0.0
-  hot-3   37.1  0.0
-  hot-4   20.8  0.0
-  hot-5   36.6  -2.0
-  hot-6   21.2  -1.8
-  unit-1  22.0    6.60  29.2  61.1
-  unit-2  22.0    6.60  29.2  61.1
-  unit-3  22.0    0.00  29.2  0.0
+ROOM          C  PUSH Pa  FLOW m3/s  RETURN C  kW
+hall          29.9
+  cold-3      26.5  0.0
+  hot-5       28.3  -7.6
+  row1/front  22.7  0.0
+  row1/rear   35.5  0.0
+  row2/front  22.8  0.0
+  row2/rear   20.8  0.0
+  row3/rear   39.3  0.0
+  row4/rear   21.4  0.0
+  row5/front  23.5  0.0
+  row6/front  23.5  0.0
+  row7/front  29.3  0.0
+  row7/rear   29.3  0.0
+  unit-1      22.0    6.60  29.0  59.1
+  unit-2      22.0    6.60  29.0  59.1
+  unit-3      22.0    0.00  29.0  0.0
 
 LOOP     SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
-chilled  18.0      21.0      757.9       115.5     100 %  157.7
+chilled  18.0      21.0      757.9       115.5     100 %  157.3
 plates   36.0      49.6      40.8        74.2      81 %   37.6
 
 RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid            42.5  29.8            29.8               t1/gpu1       73.0
-row1-1 to row1-4  11.5  25.5     100 %  37.1               n1/gpu1       59.3
-row2-1 to row2-4  11.5  24.1     98 %   35.9      13.3     n1/gpu1       58.2
-row3-1 to row3-4  11.5  25.5     100 %  37.1               n1/gpu1       59.3
-row4-1 to row4-4  11.5  22.7     97 %   34.6      12.2     n1/gpu1       56.9
-row5-1 to row5-4  11.5  25.0     99 %   36.6               n1/gpu1       58.9
-row6-1 to row6-4  11.5  25.1     97 %   37.0      13.9     n1/gpu1       59.3
+liquid            42.5  29.9            29.3               t1/gpu1       73.0
+row1-1 to row1-4  11.5  24.0     100 %  35.5               n1/gpu1       57.8
+row2-1 to row2-4  11.5  22.6     98 %   34.4      12.1     n1/gpu1       56.7
+row3-1 to row3-4  11.5  27.8     100 %  39.3               n1/gpu1       61.5
+row4-1 to row4-4  11.5  26.0     98 %   37.8      14.7     n1/gpu1       60.1
+row5-1 to row5-4  11.5  23.5     97 %   35.4               n1/gpu1       57.7
+row6-1 to row6-4  11.5  23.5     95 %   35.7      12.5     n1/gpu1       58.0
 
-numbers in the file: 8 data-sheet, 1 fitted, 120 invented, 1 published, 11 read-off-a-figure. Filled in by updraft, all invented: 38
+numbers in the roost: 248 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 97

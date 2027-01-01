@@ -1,0 +1,15 @@
+# A server of 1.2 kW on two supplies. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Device
+from: invented
+parts:
+  "cpu{1..2}": {idle: 80, busy: 350, stores: 600, within: 0.04, passes: 14, toAir: 0.5, limit: 90}
+  rest: {idle: 200, busy: 420}
+movers: {"fan{1..4}": {still: 2, turning: 18}}
+supplies:
+  psu1: {cord: 1, rated: 1600, efficiency: [[0.2, 0.94], [0.5, 0.96], [1, 0.91]]}
+  psu2: {cord: 2, rated: 1600, efficiency: [[0.2, 0.94], [0.5, 0.96], [1, 0.91]]}
+air:
+  stops: 200
+  streams:
+    main: {full: 6, chassis: 0.4, hole: 0.5, past: ["fan{1..4}", "cpu{1..2}"]}

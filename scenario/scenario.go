@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package plantfile reads a plant, and the scenarios that happen in it, from YAML files. An error says in which file, on which
-// line and at which place something is wrong. What a plant means, plant.New judges.
-package plantfile
+// Package scenario reads what is to happen to a plant from a YAML file. An error says in which file, on which line and at
+// which place something is wrong. Whether the plant has what an act names, package plant judges.
+package scenario
 
 import (
 	"errors"
 	"fmt"
-	"io"
 
 	"github.com/sineferro/libhootl/clock/duration"
 	"github.com/sineferro/libhootl/files/yamlfile"
@@ -24,12 +23,6 @@ const (
 
 // ErrForm means that a file is not a good one.
 var ErrForm = errors.New("not a good file")
-
-type plantFile struct {
-	APIVersion  string `yaml:"apiVersion"`
-	Kind        string `yaml:"kind"`
-	plant.Plant `yaml:",inline"`
-}
 
 // Scenario is what happens to a plant.
 type Scenario struct {
@@ -54,22 +47,8 @@ type Timed struct {
 	plant.Act `yaml:",inline"`
 }
 
-// Read reads a plant.
-func Read(r io.Reader) (plant.Plant, error) {
-	var f plantFile
-	err := yamlfile.Read(r, mostBytes, yamlfile.Head{Version: version, Kind: "Plant"}, ErrForm, &f)
-	return f.Plant, err
-}
-
-// ReadFile reads the plant in a file.
-func ReadFile(path string) (plant.Plant, error) {
-	var f plantFile
-	err := yamlfile.ReadFile(path, mostBytes, yamlfile.Head{Version: version, Kind: "Plant"}, ErrForm, &f)
-	return f.Plant, err
-}
-
-// ReadScenario reads the scenario in a file.
-func ReadScenario(path string) (Scenario, error) {
+// Read reads the scenario in a file.
+func Read(path string) (Scenario, error) {
 	var s Scenario
 	if err := yamlfile.ReadFile(path, mostBytes, yamlfile.Head{Version: version, Kind: "Scenario"}, ErrForm, &s); err != nil {
 		return s, err

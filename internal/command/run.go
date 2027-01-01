@@ -17,7 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/sineferro/updraft/plant"
-	"github.com/sineferro/updraft/plant/plantfile"
+	"github.com/sineferro/updraft/scenario"
 )
 
 func runCommand() *cobra.Command {
@@ -25,24 +25,27 @@ func runCommand() *cobra.Command {
 	var series string
 	var of []string
 	var step time.Duration
-	cmd := &cobra.Command{Use: "run FILE SCENARIO", Short: "Run a scenario on a plant, and print what happens and when",
-		Long: `Take the plant of a file to its rest, do what the scenario says at its times, and print what happens. A breaker has
+	var from source
+	cmd := &cobra.Command{Use: "run --roost DIR PLANT SCENARIO",
+		Short: "Run a scenario on a plant, and print what happens and when",
+		Long: `Take a plant of a roost to its rest, do what the scenario says at its times, and print what happens. A breaker has
 the instant in which it opens, as have a supply, a UPS, a transfer switch, a generator, a program that caps and a device that
 goes dark, and all else has the end of the step in which it was so. At the end comes a table as that of rest.
 A time in which air gets warm is worth little: see the line below what happened. From room/out-of-range to room/in-range
 there is no answer for that room.
 
-With --step the plant goes in longer or shorter steps than its file says. Longer ones, as 10s or 1m, take less work and are
+With --step the plant goes in longer or shorter steps than one second. Longer ones, as 10s or 1m, take less work and are
 coarser. A coolant loop may hold its plant to shorter ones.
 
 With --series a series is printed in place of that: a line for each time that the scenario names by every. It has all
 feeds with the banks of PDUs, programs that cap, rooms, loops and probes, and of each device that --of names its inlet,
-what the sensor there shows, its watts and what the sensors of its parts show. The units are those of the file.`,
+what the sensor there shows, its watts and what the sensors of its parts show. The units are those of the status of a plant.`,
 		Args: cobra.ExactArgs(2)}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print what happens, and how it ends, as JSON")
 	cmd.Flags().StringVar(&series, "series", "", "print a series, as csv or json, which has an object on each line")
 	cmd.Flags().StringSliceVar(&of, "of", nil, "a device to have in the series, as r1/n1")
 	cmd.Flags().DurationVar(&step, "step", 0, "the longest step, 1ms to 1h, in place of that of the plant")
+	from.flag(cmd)
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		w := cmd.OutOrStdout()
 		var length *float64
@@ -59,11 +62,12 @@ what the sensor there shows, its watts and what the sensors of its parts show. T
 		case length != nil && (step < time.Millisecond || step > time.Hour):
 			return exitcode.Usagef("--step is from 1ms to 1h")
 		}
-		m, err := readBy(args[0], length)
+		l, err := from.read(args[0], length)
 		if err != nil {
 			return err
 		}
-		scenario, err := plantfile.ReadScenario(args[1])
+		m := l.m
+		story, err := scenario.Read(args[1])
 		if err != nil {
 			return exitcode.Usage.Of(err)
 		}
@@ -72,7 +76,7 @@ what the sensor there shows, its watts and what the sensors of its parts show. T
 				return exitcode.Usagef("--of: there is no device %q", name)
 			}
 		}
-		r := runner{m: m, path: args[1], scenario: scenario}
+		r := runner{m: m, path: args[1], scenario: story}
 		if series != "" {
 			lines := &sampler{of: of, json: series == "json", to: w, csv: csv.NewWriter(w)}
 			if err := r.run(cmd, lines.line); err != nil {
@@ -91,9 +95,9 @@ what the sensor there shows, its watts and what the sensors of its parts show. T
 			}
 			return writeJSON(w, map[string]any{"happened": append([]happening{}, r.happened...), "status": st,
 				"numbers": m.Origins(),
-				"filled":  m.Filled()})
+				"filled":  l.filled})
 		}
-		return r.print(w)
+		return r.print(w, l)
 	}
 	return cmd
 }
@@ -108,7 +112,7 @@ type happening struct {
 type runner struct {
 	m        *plant.Model
 	path     string
-	scenario plantfile.Scenario
+	scenario scenario.Scenario
 	state    plant.State
 	out      plant.Output
 	happened []happening
@@ -255,7 +259,7 @@ func (r *runner) table() table {
 }
 
 // print writes what happened and how it ended.
-func (r *runner) print(w io.Writer) error {
+func (r *runner) print(w io.Writer, l loaded) error {
 	if err := r.table().write(w); err != nil {
 		return err
 	}
@@ -271,7 +275,7 @@ func (r *runner) print(w io.Writer) error {
 	if err := r.tell(func(st plant.Status) error { return status(w, st) }, r.state, r.out); err != nil {
 		return err
 	}
-	_, err := fmt.Fprintf(w, "\n%s\n", numbers(r.m))
+	_, err := fmt.Fprintf(w, "\n%s\n", numbers(l))
 	return err
 }
 

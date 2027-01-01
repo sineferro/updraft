@@ -1,0 +1,30 @@
+# Two open rows, two at a contained cold aisle, two at a contained hot one, and a rack on cold plates by itself. Every value is
+# invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Hall
+from: invented
+size: [5000, 3000, 18000]
+rows:
+  row1: {at: [1200, 1200], faces: north, racks: {"{1..4}": strips-rack}}
+  row2: {at: [1200, 3600], faces: south, racks: {"{1..4}": door-rack}}
+  row3: {at: [1200, 6000], faces: north, racks: {"{1..4}": strips-rack}}
+  row4: {at: [1200, 8400], faces: south, racks: {"{1..4}": door-rack}}
+  row5: {at: [1200, 10800], faces: south, racks: {"{1..4}": strips-rack}}
+  row6: {at: [1200, 13200], faces: north, racks: {"{1..4}": door-rack}}
+  row7: {at: [1200, 15600], faces: north, racks: {"1": pipes-rack}}
+aisles:
+  cold-3: {contains: cold, rows: [row3, row4]}
+  hot-5: {contains: hot, rows: [row5, row6]}
+physics:
+  from: invented
+  volume: 900
+  structure: {stores: 15000000, passes: 10000}
+  floor: {volume: 120, leak: 3}
+  ceiling: {volume: 200, leak: 300}
+  aisles:
+    cold-3: {leak: 1.8, opening: 120}
+    hot-5: {leak: 1.8, opening: 120}
+    "row{1..2}/front": {opening: 120}
+    "row{1..2}/rear": {opening: 120}
+    "row{3..4}/rear": {opening: 120}
+    "row{5..6}/front": {opening: 120}
