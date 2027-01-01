@@ -1,5 +1,7 @@
 # Updraft
 
+<img src="docs/updraft.svg" alt="" width="150" align="right">
+
 [![ci][ci badge]][ci] [![integration][integration badge]][integration] [![release][release badge]][releases]
 
 [ci badge]: https://github.com/sineferro/updraft/actions/workflows/ci.yml/badge.svg?branch=main
