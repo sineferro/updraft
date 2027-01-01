@@ -12,7 +12,8 @@ concurrency:
   # A push to a pull request ends the run before it. A run of main is ended by none.
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
-# The name of a job begins with its group: lint runs no program of the project, and unit has the Go tests.
+# The name of a job begins with its group: lint runs no program of the project, unit has the Go tests, and functional runs what
+# is built.
 jobs:
   lint:
     name: lint
@@ -33,6 +34,9 @@ jobs:
         run: make lint
       - if: ${{ !cancelled() }}
         run: make cross
+      - name: the script that says where latest goes
+        if: ${{ !cancelled() }}
+        run: make test-image-names
   unit:
     name: unit / tests
     runs-on: ubuntu-26.04
@@ -80,8 +84,27 @@ jobs:
         with:
           go-version-file: go.mod
       - run: make test COUNT=1
+  release:
+    name: functional / release
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            scripts/build-release.sh
+      - name: the programs of a release, with only allowlisted modules and the right version
+        if: ${{ !cancelled() }}
+        run: make dist
+      - if: ${{ !cancelled() }}
+        run: make test-image
   ci:
-    needs: [lint, unit, race, arm64]
+    needs: [lint, unit, race, arm64, release]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5

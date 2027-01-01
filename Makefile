@@ -1,5 +1,5 @@
-# What CI runs (.github/workflows), and more. `make check` runs all that CI does but the tests on arm64, and `make help` lists
-# all targets.
+# What CI runs (.github/workflows), and more. `make check` runs all that CI does but the tests on arm64 and of the image, and
+# `make help` lists all targets.
 
 SHELL    := bash
 GO       ?= go
@@ -8,17 +8,20 @@ FUZZTIME ?= 30s
 CROSS_OS ?= linux darwin freebsd netbsd openbsd
 # COUNT=1 runs every test again. Without it, Go keeps the result of a test whose package and inputs have not changed.
 COUNT    ?=
+# Empty where neither git nor the archive says it, which leaves the version to what Go knows.
+STAMP     = $(shell scripts/version.sh 2>/dev/null)
+CONTAINERS ?= $(shell command -v docker || command -v nerdctl)
 TESTFLAGS = $(if $(COUNT),-count=$(COUNT))
 # Every package but the root, which has the program and tests of the repository, and the service, which has no sums of its own.
 MODEL     = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/plantapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/podapi$$' -e '/internal/graph$$')
 # Those that a page in a browser can hold: all but the program, which reads files and takes signals.
 BROWSER   = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/internal/command$$' -e '/plantapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/podapi$$' -e '/internal/graph$$')
 
-.PHONY: build test bits race fuzz reference fmt lint cross check verdict help
+.PHONY: build test bits race fuzz reference fmt lint cross check dist test-image test-image-names verdict help
 
 ## build: the program, as ./updraft
 build:
-	$(GO) build -o updraft .
+	$(GO) build -ldflags '-X main.stamped=$(STAMP)' -o updraft .
 
 ## test: every test, those of the repository itself too
 test:
@@ -69,10 +72,25 @@ cross:
 	GOOS=linux GOARCH=arm64 $(GO) vet ./...
 	GOOS=js GOARCH=wasm $(GO) vet $(BROWSER)
 
-## check: all that CI runs but the tests on arm64, with no test result from the cache
+## check: all that CI runs but what needs another processor or a container, with no test result from the cache
 check: COUNT := 1
-check: lint cross test bits race
-	@echo 'check: passed. CI also runs the tests on arm64, and this did not.'
+check: lint cross test-image-names test bits race dist
+	@echo 'check: passed. CI also runs, and this did not:'
+	@echo '  make test             on arm64'
+	@echo '  make test-image       needs docker or nerdctl'
+
+## dist: the program for each system that a release has, and the licences, into local/dist
+dist:
+	scripts/build-release.sh local/dist
+
+## test-image: build the image and try it. It needs BuildKit, by docker or nerdctl
+test-image:
+	$(CONTAINERS) build --tag updraft:test .
+	CONTAINERS=$(CONTAINERS) scripts/test-image.sh updraft:test
+
+## test-image-names: the script that says which release the image tag latest is of
+test-image-names:
+	scripts/test-image-names.sh
 
 ## verdict: fail unless each word of RESULTS is success. The job "ci" judges the other jobs so
 verdict:

@@ -26,11 +26,29 @@ A pull request is complete: it includes the tests for what it changes, and CI pa
 ## Checks
 
 ```
-make check          # all that CI runs but the tests on arm64
+make check          # all that CI runs but the tests on arm64 and of the image
+make test-image     # the image: needs docker or nerdctl
 ```
 
 `make reference` writes [docs/reference](docs/reference) and what the examples print anew, from the comments and the program. If
 a change moves those numbers, say in it why. `make help` lists all targets. The job `ci` of the workflow is the one that has to
 pass.
+
+## Releases
+
+Go fetches a module by its tag, and Go's module proxy keeps what it has fetched for good. So a pushed tag is the release, and
+nothing can take it back.
+
+1. Wait until the workflow `ci` has passed on `main`.
+2. Tag that commit, and push that one tag by its name: `git push origin refs/tags/vX.Y.Z`. Never use `git push --tags`, which
+   publishes every tag that you have.
+3. `release.yml` makes a draft with the program for each system, an SBOM of each and their checksums, and tries the image.
+   Publish the draft by hand.
+4. Publishing it starts `container.yml`, which pushes the image to `ghcr.io` and moves `latest` to the latest release. It can be
+   run by hand for a release that is published.
+
+Never move or delete a tag. If a release is bad, name it in a `retract` line of `go.mod`, and make the next release.
+
+## Commits
 
 Commit messages say what changed and why, without pointing at an outside document, ticket or planning note.

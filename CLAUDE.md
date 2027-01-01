@@ -13,6 +13,7 @@ changing the model. Rules for this machine alone, if any, are in `CLAUDE.local.m
 - Comments are rare and say why. Doc comments state the contract of an exported item.
 - Every behaviour has a test that fails when it breaks, and that does not pass on a stub's zero values.
 - If a hash in `TestTheSameBitsEverywhere` or in a sweep changes, know why before you change the constant. Run `make bits` after.
-- Judge a check by its exit code. `make check` is all that CI runs but the tests on arm64.
+- Judge a check by its exit code. `make check` is all that CI runs but the tests on arm64 and of the
+  image, which is `make test-image`.
 - The repository is self-contained: no private documents, decision numbers, planning phases or PR numbers in code or commits.
 - Agents push or change a remote only when the user asks.

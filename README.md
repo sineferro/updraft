@@ -1,13 +1,19 @@
 # Updraft
 
+[![ci][ci badge]][ci] [![release][release badge]][releases]
+
+[ci badge]: https://github.com/sineferro/updraft/actions/workflows/ci.yml/badge.svg?branch=main
+[ci]: https://github.com/sineferro/updraft/actions/workflows/ci.yml?query=branch%3Amain
+[release badge]: https://img.shields.io/github/v/release/sineferro/updraft
+[releases]: https://github.com/sineferro/updraft/releases
+
 Updraft models the power and the heat of a room full of machines: which breaker opens and when, and how warm the air and the
 coolant get once a pump, an air handler or a feed is lost. **Do not take from it how long is left.** Of the air of a room,
 with stored heat fitted in one of two laboratories, its times were off by up to two thirds. Without such a fit, as the command
 has it, they were too short by many times. A contained aisle that loses all of its air has no answer. No measured time to a
 limit of a GPU tray was found, so a time for one is a computation and no promise.
 
-It reads a plant from a [roost](https://github.com/sineferro/roost), a directory of files, and runs a scenario on it. With Go
-1.27, `go install .` in a clone of this repository makes the command:
+It reads a plant from a [roost](https://github.com/sineferro/roost), a directory of files, and runs a scenario on it:
 
 ```console
 $ updraft run --roost examples/roost hall examples/scenarios/lost-feed.yaml
@@ -17,6 +23,19 @@ AT       WHAT            OF
 1m17.4s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
 ...
 ```
+
+## Install
+
+Updraft runs on Linux, macOS and FreeBSD. [A release](https://github.com/sineferro/updraft/releases) can be had in three
+ways, the first two from v0.2.0 on:
+
+- **The program** for your system, as `updraft-linux-amd64`: a plain file, which `chmod +x` lets you run. The release has
+  `LICENSES.txt`, the licences of what is in it, `SHA256SUMS`, and an SBOM for each program.
+  `gh attestation verify FILE --repo sineferro/updraft` says which workflow made one.
+- **The image** `ghcr.io/sineferro/updraft`, which serves a plant: [updraft in a container](docs/guides/container.md).
+- **With Go 1.27**: `go install github.com/sineferro/updraft@latest`.
+
+Before that, or for the newest state, `go install .` in a clone of this repository makes the command.
 
 [The guide](docs/guide.md) goes through this hall, with rows open and contained, cooled doors, and cold plates on a loop.
 
@@ -53,8 +72,8 @@ invented numbers, its answers are invented too.
 | `plantapi/fake` | A plant with that API that works out nothing, for the tests of what asks one |
 | `plantapi/planttest` | Holds a server of that API to what a caller may rely on |
 
-Down to `device` they have no clock, file or network in them. The length of a step is an argument, state
-goes in and comes out, and the same inputs are to give the same bits on every processor.
+Down to `device` they have no clock, file or network in them. The length of a step is an argument, state goes in and comes out,
+and the same inputs are to give the same bits on every processor.
 
 - [A plant of your own](docs/guides/plant.md), [the scenario file](docs/reference/scenario-file.md),
   [the command line](docs/reference/cli.md), [its exit codes](docs/reference/exit-codes.md),

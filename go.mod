@@ -2,6 +2,8 @@ module github.com/sineferro/updraft
 
 go 1.27
 
+toolchain go1.27.5
+
 require (
 	github.com/danielgtaylor/huma/v2 v2.41.0
 	github.com/sineferro/libhootl v0.3.0
@@ -17,3 +19,5 @@ require (
 	github.com/yuin/goldmark v1.8.8 // indirect
 	golang.org/x/net v0.65.0 // indirect
 )
+
+tool github.com/sineferro/libhootl/cmd/release
