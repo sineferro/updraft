@@ -1,0 +1,13 @@
+# A server of 1.3 kW, two units high. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Device
+from: invented
+parts:
+  "cpu{1..2}": {idle: 80, busy: 350, stores: 600, within: 0.04, passes: 14, toAir: 0.5, limit: 90}
+  rest: {idle: 200, busy: 500}
+movers: {"fan{1..4}": {still: 2, turning: 18}}
+air:
+  inletLimit: 24
+  stops: 200
+  streams:
+    main: {full: 6, chassis: 0.4, hole: 0.5, past: ["fan{1..4}", "cpu{1..2}"]}

@@ -19,5 +19,11 @@ func TestRepository(t *testing.T) {
 
 // make check runs every step of CI.
 func TestWorkflows(t *testing.T) {
-	repocheck.Open(t, ".").Workflows(t, repocheck.Workflows{RollUp: "verdict"})
+	repocheck.Open(t, ".").Workflows(t, repocheck.Workflows{
+		Skip: map[string]string{"release.yml": "it only publishes a release",
+			"container.yml":   "it only publishes the image of a release",
+			"integration.yml": "it needs the latest releases of other projects"},
+		Except: map[string]string{"make test-image": "it needs a container builder"},
+		RollUp: "verdict",
+	})
 }

@@ -1,0 +1,51 @@
+name: integration
+# The projects that are built on this module, tyto and parliament, each in its latest release, with the updraft at hand.
+# It runs on every pull request and at each push to main. A change may need another release of theirs on purpose, so branch
+# protection does not require it and no release waits for it. Red says what the next release of that project must change.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  integration:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [tyto, parliament]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: its latest release
+        id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROJECT: ${{ matrix.project }}
+        run: |
+          tag=$(gh release view -R "sineferro/$PROJECT" --json tagName --jq .tagName)
+          echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sineferro/${{ matrix.project }}
+          ref: refs/tags/${{ steps.latest.outputs.tag }}
+          path: ${{ matrix.project }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            go.sum
+            ${{ matrix.project }}/go.sum
+      - name: it builds, vets, and passes its tests of what imports updraft
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: scripts/check-$PROJECT.sh "$PROJECT"

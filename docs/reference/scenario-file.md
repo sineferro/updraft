@@ -2,7 +2,7 @@
 
 # The scenario file
 
-What happens to a plant, for `updraft run`. [examples/lost-pump.yaml](../../examples/lost-pump.yaml) is one.
+What happens to a plant, for `updraft run`. [examples/scenarios/lost-pump.yaml](../../examples/scenarios/lost-pump.yaml) is one.
 
 | Key | Value | |
 |---|---|---|
@@ -67,5 +67,7 @@ What is done at one time is done in the order of the file, and shows from the ne
 | `water/flow` | a loop or an air handler that has water of a facility | l/min |
 | `water/temperature` | a loop or an air handler that has water of a facility | C |
 
-The number is in the unit of the same thing in [the plant file](plant-file.md). `breaker/close` goes on from the heat
-that is left in the breaker, so it may open again at once. `door/open` lets the air pass the coil by.
+Names are those of the plant: what is in a rack is `rack/slot`, what is in a hall `hall/name`,
+and the open side of a row the aisle `hall/row/front` or `hall/row/rear`. The number is in the units of the status
+of a plant, as air in m3/s, where a roost has m3/min. `breaker/close` goes on from the heat that is left in the
+breaker, so it may open again at once. `door/open` lets the air pass the coil by.

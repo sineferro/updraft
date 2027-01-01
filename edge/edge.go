@@ -10,6 +10,10 @@ import "math"
 // AirPerDegree is what a cubic metre of air takes to warm by a degree, J/(m3 K), at 20 C or so. It falls by 1 % for each 3 K.
 const AirPerDegree = 1206
 
+// Still is the part of its full flow below which the air of a device hardly moves. No pressure is known so well that it would say
+// which way.
+const Still = 0.01
+
 // Air is the air that a device is given.
 type Air struct {
 	Temperature float64 // C, of what its parts breathe
@@ -97,11 +101,13 @@ type Face struct {
 func (f Face) Air(speed, pressure, cold, hot float64) (air Air, intake float64) {
 	intake, total := f.Intake.Flow(speed, pressure), f.Total.Flow(speed, pressure)
 	own := 0.0 // of what the parts breathe, the part that is from the cold side
-	switch {
-	case total > 0:
+	if total > 0 {
 		own = min(max(intake/total, 0), 1)
-	case total == 0 && intake >= 0:
-		own = 1
+	}
+	// What hardly moves stands in the air of its cold side, whichever way it goes. Without this the sign of next to nothing would
+	// put a device that stands into other air.
+	if moves := max(math.Abs(intake)/f.Intake.Full, math.Abs(total)/f.Total.Full) / Still; moves < 1 {
+		own += float64((1 - own) * (1 - moves))
 	}
 	wrong := 0.0
 	if stops := float64(f.Intake.Stops * float64(speed*speed)); pressure < 0 {

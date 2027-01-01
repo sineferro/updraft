@@ -1390,3 +1390,36 @@ func TestFansThatMoveNothing(t *testing.T) {
 		t.Errorf("%q, want %q", got, want)
 	}
 }
+
+// To work out the flows of air takes most of a step, so calls of a second at rest do it once, until something blows otherwise.
+func TestTheFlowsAreWorkedOutOnceForManyCalls(t *testing.T) {
+	p := aHall(2, "cold", "passive")
+	m := model(t, p)
+	s, _ := rest(t, m)
+	solved := func() int64 { return m.air[0].Solved() }
+	calls := func(n int) {
+		for range n {
+			s, _ = step(t, m, s, 1)
+		}
+	}
+	calls(100)
+	if got := solved(); got != 1 {
+		t.Errorf("100 calls solve them %d times", got)
+	}
+	s = act(t, m, s, Act{Do: AirHandlerOff, Of: "hall/crah1"})
+	calls(100)
+	if got := solved(); got != 2 {
+		t.Errorf("with an air handler off they are solved %d times in all", got)
+	}
+
+	// A state that was saved goes on in a model that has never stepped with the bits of the one that goes on here.
+	var read State
+	if err := json.Unmarshal([]byte(asJSON(t, s)), &read); err != nil {
+		t.Fatal(err)
+	}
+	here, out := step(t, m, s, 60)
+	there, theirs := step(t, model(t, p), read, 60)
+	if asJSON(t, here) != asJSON(t, there) || asJSON(t, out.Rooms) != asJSON(t, theirs.Rooms) {
+		t.Error("with flows that were kept it ends otherwise")
+	}
+}

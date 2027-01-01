@@ -1,0 +1,12 @@
+# Six trays that a loop serves. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Rack
+from: invented
+size: [600, 2300, 1200]
+units: 48
+foot: 90
+inset: 100
+slots:
+  "t{1..6}": {device: tray, unit: 8, units: 1, step: 1}
+manifolds:
+  main: {serves: ["t{1..6}"]}

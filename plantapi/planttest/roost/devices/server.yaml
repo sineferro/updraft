@@ -1,0 +1,10 @@
+# What the server works out. Every value is invented.
+apiVersion: roost/v1
+kind: Device
+from: invented
+parts:
+  cpu: {idle: 100, busy: 300, stores: 600, within: 0.04, passes: 14, toAir: 1, limit: 90}
+movers: {fan: {still: 2, turning: 18}}
+air:
+  stops: 200
+  streams: {main: {full: 6, past: [fan, cpu]}}

@@ -45,7 +45,7 @@ All of it is invented but the curve, a rack's [3].
 though a real breaker may hold for longer than either. A tool that sheds between the two times has no verdict.
 
 **Left out here:** a limit of shelf-2 itself, which is taken to give 13 kW. A real one may act first, and the rack is dark before
-the breaker opens; a plant file can give its supplies such a limit. A shelf's losses also rise with its load, where a platform
+the breaker opens; a plant can give its supplies such a limit. A shelf's losses also rise with its load, where a platform
 today has a fixed number: at an efficiency of 0.96 (invented) the load is 1.35 and the times are 57 s and 5m53s.
 
 **The second story**: a rack of 115 kW on a coolant loop loses its pumps, and its plates go from 70 to 90 C in 12 s. With one of
@@ -60,25 +60,39 @@ All that is physics or plant is here, and what embeds it is thin.
 | How a hall and a rack are built: where aisles, doors and manifolds are | parliament's site | it hands that over |
 | What hangs on which feed and loop; a feed's `capacity` | parliament's site file | updraft is told |
 | What a machine draws, and the air and coolant that it moves | the machine, in tyto, which may use `inside` for it | updraft is told, and tells it air, coolant and power |
-| The numbers of breakers, doors, aisles, air handlers and loops, each with where it comes from | the plant file | |
+| The numbers of breakers, doors, aisles, air handlers and loops, each with where it comes from | the plant in its roost | |
 | Breakers, PDUs with banks and outlets, transfer switches, generators, aisles, rooms, loops, chillers, doors, probes, what is dark; their state, their step and the acts on them | **updraft** | parliament drives it, and relays acts and status |
 | Throttling, shutdown for heat, and what its telemetry shows, which may go by the sensors that updraft works out | the machine, by its platform's data | updraft tells of a limit, and goes on |
 
 Updraft imports none of these programs, and none of them has an equation, a number or a curve of a plant. If it runs alone, the
-plant file says all of it, the inside of the machines too.
+roost says all of it, the inside of the machines too.
 
 **The loop between draw and temperature is settled by nobody**, on purpose. Updraft steps with the draw as last told and hands
 back temperatures; the machine takes them and draws what it draws. Trcka and others recommend this loose coupling with small steps
 over iterating [1]. Part 4.5 says when it is stable.
 
 ## 4. How it works
-### 4.1 Parts
-`breaker`, `overload`, `capping`, `backup`, `loss`, `feeds`, `inside`, `room`, `loop` and `exchanger` each hold the physics of
-one thing, and `edge` what crosses between a device and the rest. They know no name, file or clock. `plant` joins them: it knows
-names, takes a `plant.Plant`, and has the state, the step and the acts. `plant/plantfile` reads that plant from a file, and
-`internal/command` is the command line. Imports go down only, and a test holds them to a closed table. There is no server.
 
-**A plant is as easily built as read.** The file is the form of a Go struct, and all checks and defaults are in `plant.New`. So
+### 4.1 Parts
+
+`breaker`, `overload`, `capping`, `backup`, `loss`, `feeds`, `inside`, `room`, `loop` and `exchanger` each hold the
+physics of one thing, and `edge` what crosses between a device and the rest. They know no name, file or clock. `plant`
+joins them: it knows names, takes a `plant.Plant`, and has the state, the step and the acts, and can cut a plant into a
+hall and pods (4.11). `device` takes a machine's physics as [roost](https://github.com/sineferro/roost) has resolved it
+from a hardware file: `inside` works it out, and its signals are told, or, for a machine that works itself out, they say
+what crosses its edge. `plant/fromroost` makes a `plant.Plant` of a plant that roost has resolved, whose names it keeps:
+a thing in a rack is `rack/slot`, and the open side of a row is the aisle `row/front` or `row/rear`. Of the pods of the
+roost it names those of rows at a cold aisle, each `hall/name`. It works out nothing that roost has and fills in
+nothing, and what only the equations can refuse it refuses at the place in the roost. A thing that faces the other way
+than most of its rack, or of which no file says what pressure stops its air, stands aside: in its rack, with the air of
+the open room. Of one without `stops` the check and the answer to a load say so. `scenario` reads what is to happen to a
+plant, and `internal/command` is the command line. `updraft serve` is the service: `internal/host` runs one plant in
+time, `internal/api` serves its API, `internal/graph` answers GraphQL, and `plantapi` has the bodies and the client. A
+plant is sent to the service as roost resolves it, in JSON, and built there as here, so a sender and the service need
+share no files. Imports go down only, and a test holds them to a closed table. All that is named here before `device`
+takes the standard library and itself alone, and only `device` and what is above it may import roost.
+
+**A plant is as easily built as read.** A plant of a roost becomes a Go struct, and all checks of it are in `plant.New`. So
 a program that knows its hall from elsewhere builds a `plant.Plant`, and no file says it again.
 
 ### 4.2 Told or worked out
@@ -105,8 +119,9 @@ So what crosses between two of them is one step late, and no more. Each of them 
 any length. The one link that could swing is between a loop and what hangs on it: a loop cuts the step to the time in which an
 eighth of its volume goes round, and one that would need less than 0.01 s is refused.
 
-**Steps within one call share the flows of air** as long as fans, doors and aisles stay as they are, with the same bits as if each
-worked them out. That is most of the work of a room, and it makes the short steps that a loop asks for cheap.
+**Steps share the flows of air**, within one call and from one call to the next, as long as fans, doors and aisles stay as they
+are, with the same bits as if each worked them out. That is most of the work of a room. The model keeps the flows of each room
+with a copy of all that they are worked out from, and no state has them.
 
 **The error is of first order in the length.** Tests hold how far steps of 1 s, and of 5 s to 1 min, are from those of 0.1 s; [the
 guide](guide.md) has the numbers. Loads that swing within a step count in the breaker by their mean square, worked out exactly.
@@ -168,23 +183,25 @@ the tool under test, or an operator, turning something off. There lateness is wh
 overload up to 24 s late, of the 69 s that it has. A site has to say when its scale is too coarse for its fastest time constant,
 and a run beyond that has no verdict on the tool.
 
-### 4.6 The plant file
-[The reference](reference/plant-file.md) has all keys, and [hall.yaml](../examples/hall.yaml) is one. What was decided:
+### 4.6 The plant in a roost
+A plant is written in a [roost](https://github.com/sineferro/roost), whose
+[reference](https://github.com/sineferro/roost/blob/main/docs/reference/roost.md) has all keys, as a machine is written there
+once for all that simulate it. [examples/roost](../examples/roost) is one. What was decided:
 - **Kinds hold numbers, places name a kind.** A number is written once, however many machines have it.
-- **A number says where it comes from**, by `from` on its kind and `except` for single ones: `measured`, `data-sheet`,
-  `published`, `fitted`, `read-off-a-figure` or `invented`. One that says nothing is counted as such.
-- **What updraft fills in is told as invented**, each with its place. What cannot be guessed is refused if it is missing.
+- **A number says where it comes from**, by `from` on its block: `measured`, `data-sheet`, `published`, `fitted`,
+  `read-off-a-figure` or `invented`. One that says nothing is counted as such.
+- **What nobody states is told as invented**, each with its place. What cannot be guessed is refused if it is missing.
 - **Containment and doors are two choices that know nothing of each other.** Each aisle and each rack has its own.
-- **Names stand for places in the file and nothing else.** A name that is not there is refused, where it is used.
+- **roost refuses what is wrong in form, updraft what its equations cannot bear**, each with its place in the roost.
 
 ### 4.7 The command
-`updraft check FILE` refuses a wrong file, by its line or place, and lists what was filled in. `updraft rest FILE` prints the
-plant once nothing changes any more. `updraft run FILE SCENARIO` does acts at their times and prints what happened and when, or
-a series. [The reference](reference/cli.md) has the flags. No clock is in it: ten minutes of a plant take as long as their
-arithmetic.
+`updraft check --roost DIR PLANT` refuses a wrong plant, by its line or place, and lists what was filled in. `updraft rest`
+prints the plant once nothing changes any more. `updraft run --roost DIR PLANT SCENARIO` does acts at their times and prints
+what happened and when, or a series. [The reference](reference/cli.md) has the flags. No clock is in it: ten minutes of a plant
+take as long as their arithmetic.
 
-`updraft report FILE SCENARIO` writes a page of both for somebody who has neither, with what is invented and what the page is not
-to be used for.
+`updraft report --roost DIR PLANT SCENARIO` writes a page of both for somebody who has neither, with what is invented and what
+the page is not to be used for.
 
 Not built: one that scores a plant by itself, by the worst loss of one feed, by how much warmer the supply may be, and by
 how long each loop lasts without its pumps. Today each of these is a scenario.
@@ -197,7 +214,19 @@ in it, so one closed at once under the same load soon opens again.
 
 **The state is one value.** It holds what `room`, `loop`, `feeds` and `inside` keep, by position, and which acts are in force. It
 survives JSON to the last bit, so a snapshot is that value, and a run that goes on from it ends as the one that was not cut. It
-belongs to its plant: another one refuses it. **A start** is at one temperature or at rest.
+belongs to its plant: another one refuses it, and so does one with the same names that is wired another way, in which a place of
+a list stands for something else, as a breaker that a feed no longer has. A changed number, such as a rating, is no other
+wiring. **A start** is at one temperature or at rest.
+
+**A plant that changes while it runs** is another plant, and `Carry` takes the state over by name. `Names` says what the lists of
+a state go by, and of some things what they are: whether a feed has a breaker or a switch, the pumps of a loop and what cools it,
+the parts of a device. What is in both plants goes on as it was: temperatures, charges, the heat of breakers, what is off and
+what is set. So a default that the file changes for a thing that stays does not take effect. What is new, or something else now,
+is as in the state that is gone on in, which for `updraft serve` is the new plant at rest. The air of a
+device in no room is a number of the plant and not of the state: every step takes it from there.
+
+**The heat of what is gone leaves the plant with it**: that of its parts, its coolant or its air is dropped, and nothing else
+gets it. What is new brings the heat that it has at rest. So the plant's heat jumps at the change, and no balance holds across it.
 
 **Rating and capacity.** A breaker goes by the `rating`, which only the plant has. Parliament's `over` goes by a feed's
 `capacity`, which only the site has. A site that states none may take the rating.
@@ -214,12 +243,82 @@ to whoever works it out, and it shows in what is told of the next step. **The ti
 
 A cap is of the draw at the cords that the limit is of. If a device leans more on the held feed later, it may draw less in all.
 
+### 4.11 A plant in parts
+A plant may name pods, and `Model.Split` cuts it into parts and a hall: into the pods and rooms that it is given by name, as
+`Model.PartName` has them, or into all pods. Each part is a `plant.Model` of its own. `Hall.Step` steps the hall by the same
+code as a whole plant, and reaches the pods by an interface, `Far`, which takes and gives plain values. `updraft serve` has
+it over HTTP: `--pod` says which parts run apart, and the hall sends each the plant that it built, as JSON, with the parts
+that it has cut it into. Of the forms at hand this one needs nothing but the plant, where the roost's resolved JSON would
+have each pod build it again with the hall's `--step`, and could not hold a plant built in code. [A guide](guides/pods.md)
+says how to run one.
+
+**What crosses.** The hall tells a pod which feeds are live, its coolant and its caps. The pod tells what it draws, its heat
+to each loop, when one of its supplies or programs turns next, and the air of its aisle, as a curve of its push over the flow:
+[R9](math/room.md#r9-a-hall-and-its-pods).
+
+**A part is a rack, a row, a pod or a hall**, or several of a kind. What is in no part is the hall layer's.
+
+| Part | Named by | Its own | Trades |
+|---|---|---|---|
+| Racks on the open floor: one, or whole rows | `of` | Racks | Coolant, power, and the air of the room and of the open aisles beside it |
+| A pod | `aisle`, `of` | Racks, their cold aisle, and the hot ones that nobody shares | The same, and what comes through its tiles |
+| A hall | `room`, `of` | All that stands in the room, and its air | Coolant and power |
+
+Devices that stand in no room are a part too, which trades no air. An aisle that is not contained is the hall layer's
+wherever racks of two parts stand at it, or where it opens to a ceiling, and always beside racks on the open floor. The hall
+then says how warm it is, and the part what it draws there and what it blows.
+
+**A step has three messages**: `begin`, `reply` and `end`. A pod changes nothing for good before `end`. So where a breaker
+opens within the step, the hall sends another `begin` that is shorter, and the order of a cascade is the same as in one
+process. `reply` is sent again as long as it moves the push of the floor by more than 0.001 Pa, twice at most, and a
+third time where next to no push is left, less than 1 Pa (invented): where all fans stopped and devices outside took heat, two
+left inlets 0.74 K apart, and three 0.002 K. Where little changes, once is enough. What is still apart is paid back in
+the next step, so no heat is lost. A report has that debt apart from the heat of the step, and the hall takes it once.
+Supplies that turn within a millisecond turn at once, also where they are in different parts.
+
+**Each message says for whom it is**: the digest of the plant, the run of the hall, the pod, the number of the load that it
+goes by, and its own number. A pod refuses what is for another, and takes one hall at a time. So an answer is always that of
+the pod that was asked. A step that one of the pods cannot do is taken back in all by `undo`. A pod that does not hear that,
+or a load, goes on from what the hall has once it is back.
+
+**The promise:** at a step of 1 s the inlets are within 0.5 K of those of the whole plant, and breakers, limits and supplies
+turn at most one step apart. 2655 plants made by chance ran for 240 s whole and in parts, with one to three things done to each
+every 20 s: air handlers, feeds, fans, pumps, doors and aisles went and came back. They were with and without a raised floor, a
+ceiling, a second room, UPSes, limits, programs that cap, jobs and racks on the open floor. The farthest inlet was 0.09 K off, and
+of 2.2 million events each had its like within a step. 24 such plants are a test, with fixed seeds. Others hold it for an air
+handler, the pumps and a feed that are lost, all power at once, all air handlers at once without a raised floor, an aisle that is
+opened, one pod alone, a pod with its own room, fans that follow the heat, caps of the hall and of a pod, a UPS that runs out,
+supplies with limits, and jobs that start at once. They run for 30 s to 4 minutes with pods of 102 devices.
+
+Racks on the open floor and open aisles that are shared came within 0.0001 K, as no pressure hangs on them, for the loss of one
+or all air handlers, of the pumps and of a feed, for fans that all stop and for jobs that start at once. A site of two halls on
+one loop and one feed, cut at a rack, a row, a pod, a hall and all of them, had the same sums of watts, heat and flow at each
+of these levels, within a part in 100,000.
+
+Nor do they drift apart. Two halls with an air-cooled pod, an open row and liquid-cooled racks ran for 6 hours with 288 small
+changes of loads, fans and set points, whole and in parts. The inlets were never more than 0.000001 K apart, and no more so at
+the end than at the start.
+
+**Its limits:**
+- The bits are not those of the whole plant. Two runs in the same parts do have the same bits.
+- A contained aisle is a border only if it is a cold one, and then all racks at it are one pod. A contained hot aisle at a
+  part is refused, unless the part is the whole hall.
+- No row is known to the plant, and no pod to its status: [a caller](guides/pods.md#ask-by-level) sums those itself.
+- The hall works out the whole plant once, when it finds its rest and at each load. So it needs the memory for all of it.
+- A `begin` has the acts of before it. So an act costs no message, and a pod that missed a step is brought to now by what the
+  hall keeps: its own state or the last one seen, the time, the acts, and what was told of devices outside.
+- While a pod or a hall is lost nothing of this holds, and the status says so. A pod that is lost goes on with the heat of its
+  last step, but never with more than comes up in it. So where it is lost as all fans stop, the heat that was still in its
+  devices is missing in the hall until it is back.
+
 ## 5. Seams
 What a program that embeds updraft does for it:
 - It builds a `plant.Plant`, from a file or from what it knows, and steps it in its own time.
 - It relays acts and status, and takes the power from what hangs on a breaker that has opened.
 - Of a machine that it works out itself it tells the draw by feed, the heat and the pull of the fans, and gives it the air, the
   coolant and the power that come back.
+- A machine whose physics is in a roost goes through `device`: its `Edge` names the signals that are read for the former, and
+  those that take the latter.
 
 ## 6. What is left out
 On purpose, until somebody needs it:
@@ -227,7 +326,8 @@ On purpose, until somebody needs it:
   rating is in the file: an old one 1.33 for 10 s [8].
 - **Programs that cap in an order**, one group before another, or that know of each other. The lowest cap holds.
 - **Fans that follow heat, throttling, shutdown.** They are the machine's. In a plant that runs alone a scenario does them.
-- **An API over a network.** Parliament embeds the library.
+- **An API of the library.** The model stays on the standard library. `updraft serve` serves [one plant over
+  HTTP](reference/operator-api.json), and parliament may embed the library or ask such a service.
 - Floor plans, a matrix of who breathes whose air, networks of pipes, run-down of pumps, chillers with a curve, towers, weather,
   humidity, two phases, fitting to telemetry, cost.
 
@@ -240,6 +340,9 @@ On purpose, until somebody needs it:
   error. Every act changes what it names and nothing else. Every wrong number, name and list is refused at its place.
 - **the file:** what the reader lets through, `plant.New` refuses or steps, whatever is in it. A fuzz target holds that.
 - **the command:** what the examples print is held in full, and what the guide shows is part of it.
+- **the service:** `plantapi/planttest` holds any server of its API to what a caller may rely on: the real one, free and driven,
+  by steps and by lines, and `plantapi/fake`, which works out nothing, also where that answers late, in unknown words, and
+  refuses what it may.
 
 ### 7.2 Against what others published
 - **A room that loses its cooling** [9], figure 1, computed by its maker's mixed model. **Done once for this design, against a

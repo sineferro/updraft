@@ -1,0 +1,8 @@
+# A tray of 5 kW on cold plates. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Device
+from: invented
+parts:
+  "gpu{1..4}": {idle: 100, busy: 1200, stores: 300, within: 0.005, passes: 50, toAir: 0.7, limit: 85}
+coolant:
+  main: {full: 6, passes: 0.6, capacity: 4.053e6, past: ["gpu{1..4}"]}

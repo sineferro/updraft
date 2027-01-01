@@ -1,16 +1,26 @@
 # Updraft
 
+<img src="docs/updraft.svg" alt="" width="150" align="right">
+
+[![ci][ci badge]][ci] [![integration][integration badge]][integration] [![release][release badge]][releases]
+
+[ci badge]: https://github.com/sineferro/updraft/actions/workflows/ci.yml/badge.svg?branch=main
+[ci]: https://github.com/sineferro/updraft/actions/workflows/ci.yml?query=branch%3Amain
+[integration badge]: https://github.com/sineferro/updraft/actions/workflows/integration.yml/badge.svg?branch=main
+[integration]: https://github.com/sineferro/updraft/actions/workflows/integration.yml?query=branch%3Amain
+[release badge]: https://img.shields.io/github/v/release/sineferro/updraft
+[releases]: https://github.com/sineferro/updraft/releases
+
 Updraft models the power and the heat of a room full of machines: which breaker opens and when, and how warm the air and the
 coolant get once a pump, an air handler or a feed is lost. **Do not take from it how long is left.** Of the air of a room,
 with stored heat fitted in one of two laboratories, its times were off by up to two thirds. Without such a fit, as the command
 has it, they were too short by many times. A contained aisle that loses all of its air has no answer. No measured time to a
 limit of a GPU tray was found, so a time for one is a computation and no promise.
 
-It reads a plant from a file, and runs a scenario on it. With Go 1.27, `go install .` in a clone of this repository makes the
-command:
+It reads a plant from a [roost](https://github.com/sineferro/roost), a directory of files, and runs a scenario on it:
 
 ```console
-$ updraft run examples/hall.yaml examples/lost-feed.yaml
+$ updraft run --roost examples/roost hall examples/scenarios/lost-feed.yaml
 AT       WHAT            OF
 10s      > feed/off      a
 1m17.4s  breaker/opened  b
@@ -18,9 +28,22 @@ AT       WHAT            OF
 ...
 ```
 
+## Install
+
+Updraft runs on Linux, macOS and FreeBSD. [A release](https://github.com/sineferro/updraft/releases) can be had in three
+ways, the first two from v0.2.0 on:
+
+- **The program** for your system, as `updraft-linux-amd64`: a plain file, which `chmod +x` lets you run. The release has
+  `LICENSES.txt`, the licences of what is in it, `SHA256SUMS`, and an SBOM for each program.
+  `gh attestation verify FILE --repo sineferro/updraft` says which workflow made one.
+- **The image** `ghcr.io/sineferro/updraft`, which serves a plant: [updraft in a container](docs/guides/container.md).
+- **With Go 1.27**: `go install github.com/sineferro/updraft@latest`.
+
+Before that, or for the newest state, `go install .` in a clone of this repository makes the command.
+
 [The guide](docs/guide.md) goes through this hall, with rows open and contained, cooled doors, and cold plates on a loop.
 
-- **By itself** it answers from one file what fails, and in which order.
+- **By itself** it answers from the files of a roost what fails, and in which order.
 - **Inside other programs**: [parliament](https://github.com/sineferro/parliament) steps the plant of a site with it, and tyto
   the power and heat inside a simulated machine. So software that watches them can be tested against a lost feed or a stopped
   pump. parliament has it from v0.7.0 on, and tyto from v0.17.0 on.
@@ -46,18 +69,26 @@ invented numbers, its answers are invented too.
 | `exchanger` | What heat passes between two streams, by both flows |
 | `edge` | What crosses the edge of a device, and how its air follows the pressure |
 | `plant` | Joins them: a plant by names, its state, its step, and acts such as a feed that is turned off |
-| `plant/plantfile` | Reads a plant or a scenario from a file |
+| `device` | A machine as [roost](https://github.com/sineferro/roost) has it: worked out by `inside`, or heard at its edge |
+| `plant/fromroost` | Makes a plant of one that [roost](https://github.com/sineferro/roost) has resolved, with the roost's names |
+| `scenario` | Reads what is to happen to a plant from a file |
+| `plantapi` | The bodies of the API of `updraft serve`, and a client of it |
+| `plantapi/fake` | A plant with that API that works out nothing, for the tests of what asks one |
+| `plantapi/planttest` | Holds a server of that API to what a caller may rely on |
 
-But for the last they have no clock, file or network in them. The length of a step is an argument, state goes in and comes out,
+Down to `device` they have no clock, file or network in them. The length of a step is an argument, state goes in and comes out,
 and the same inputs are to give the same bits on every processor.
 
-- [The plant file](docs/reference/plant-file.md), [the scenario file](docs/reference/scenario-file.md),
-  [the command line](docs/reference/cli.md) and [its exit codes](docs/reference/exit-codes.md)
+- [A plant of your own](docs/guides/plant.md), [the scenario file](docs/reference/scenario-file.md),
+  [the command line](docs/reference/cli.md), [its exit codes](docs/reference/exit-codes.md),
+  [the operator API](docs/reference/operator-api.json) and [its limits](docs/reference/bounds.md)
 - The equations, with units, sources, how far off they are, and the function that has each: [power](docs/math/power.md),
   [caps, limits and batteries](docs/math/limits.md),
   [the heat inside a device](docs/math/inside.md), [rooms and cooled doors](docs/math/room.md), [loops](docs/math/loop.md). For
   the heat most numbers of a real device are not known, and are invented
 - [When an air handler is lost](docs/containment-and-doors.md): what containment and doors do, with numbers
+- [A plant in several processes](docs/guides/pods.md): a hall and its pods, and [what they ask of each
+  other](docs/reference/pod-api.json)
 - [Stand-ins](docs/stand-ins.md): what the model assumes because nobody has shown it
 - [Contributing](CONTRIBUTING.md)
 

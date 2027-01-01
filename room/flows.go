@@ -23,6 +23,7 @@ type flows struct {
 	racks          []rackFlow
 	machines       []float64
 	pushes         []float64 // over each machine
+	ports          []float64 // that each pod takes from the floor
 }
 
 type rackFlow struct {
@@ -83,6 +84,9 @@ func (m *Model) solver(in Input) *solver {
 		}
 	}
 	v.most += doors
+	for _, p := range in.Ports { // below all of these no pod takes anything
+		v.most = max(v.most, -p.still())
+	}
 	for a, aisle := range m.spec.Aisles {
 		v.escapes[a] = aisle.Leak > 0
 		for _, r := range m.atAisle[a] {
@@ -110,7 +114,13 @@ func (v *solver) solve() *flows {
 		}
 	}
 	var moved, passed float64
-	f.floor, f.ceiling, moved = v.plenums(wanted, standing)
+	if f.floor = v.in.floorPush; !v.m.pod {
+		f.floor, f.ceiling, moved = v.plenums(wanted, standing)
+	}
+	for _, p := range v.in.Ports {
+		takes, _ := p.takes(f.floor)
+		f.ports = append(f.ports, takes)
+	}
 	if standing > 0 {
 		passed, _ = gap(1, f.floor+f.ceiling)
 	}
@@ -202,6 +212,12 @@ func (v *solver) takes(hot bool, extra, push float64) (sum, slope float64) {
 		leak += v.m.spec.Floor.Leak
 	}
 	sum, slope = gap(leak, push)
+	if !hot {
+		for _, p := range v.in.Ports {
+			takes, by := p.takes(push)
+			sum, slope = sum+takes, slope+by
+		}
+	}
 	for a, aisle := range v.m.spec.Aisles {
 		if aisle.Hot == hot && aisle.Opening > 0 {
 			supplied, by := v.aisle(a, push)

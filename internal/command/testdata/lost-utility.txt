@@ -36,12 +36,13 @@ generator  stands
 UPS       kW    ON    CHARGE  BRIDGES
 critical  46.8  feed  100 %   6m48s
 
-ROOM     C  PUSH Pa  FLOW m3/s  RETURN C  kW
-room     29.4
-  cold   20.0  5.8
-  hot    25.8  0.0
-  crah1  20.0    1.80  29.4  20.9
-  crah2  20.0    1.80  29.4  20.9
+ROOM      C  PUSH Pa  FLOW m3/s  RETURN C  kW
+small     29.4
+  a/rear  25.8  0.0
+  b/rear  25.8  0.0
+  cold    20.0  5.8
+  crah1   20.0    1.80  29.4  20.9
+  crah2   20.0    1.80  29.4  20.9
 
 LOOP      SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
 facility  12.0      12.9      672.3       143.5     100 %  41.8
@@ -52,4 +53,4 @@ facility     2     10.5
 RACK      kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
 r1 to r4  10.2  20.0     102 %  25.8               n1/cpu1       61.3
 
-numbers in the file: 50 invented, 10 read-off-a-figure. Filled in by updraft, all invented: 21
+numbers in the roost: 83 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 38

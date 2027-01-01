@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/sineferro/updraft/edge"
@@ -277,6 +278,53 @@ func TestDarkMachinesLeak(t *testing.T) {
 	near(t, "what passes its gap", out.Racks[0].Flow, -0.02*math.Sqrt(-out.Machines[0].Push), 1e-9)
 }
 
+// What a search leaves of a flow where air stands says nothing by its sign: it carries no heat to either side. Air that moves
+// backwards takes all of it to the cold side.
+func TestNextToNoFlowCarriesNoHeat(t *testing.T) {
+	for name, door := range map[string]*Door{"no door": nil, "a door": &passive} {
+		spec, in := row(coldContained, 0, 0, door)
+		spec.Racks, spec.Machines = spec.Racks[:1], spec.Machines[:1]
+		in.Machines, in.Doors = in.Machines[:1], in.Doors[:1]
+		in.Machines[0].Speed = 0 // and its exhaust is of the step before
+		m := model(t, spec)
+		after := func(passes float64) State {
+			f := m.flows(in)
+			f.machines[0], f.racks[0].total = passes, passes
+			s, _ := m.heat(m.Start(22), in, f, 10)
+			return s
+		}
+		stands := after(0)
+		const warms = 10. * 12000 / (60 * edge.AirPerDegree)
+		near(t, name+": the hot aisle where air stands", stands.Aisles[1], 22+warms, 0.03*warms)
+		for _, passes := range []float64{-1e-5, -1e-9, 1e-9, 1e-5} {
+			if off := apart(after(passes), stands); off > 0.01 {
+				t.Errorf("%s: %v m3/s change a temperature by %v K", name, passes, off)
+			}
+		}
+		near(t, name+": the cold aisle with air that comes back", after(-0.02 * need).Aisles[0], 22+warms, 0.02*warms)
+		// A quarter goes with the machine's air, and of the rest a quarter with the air that came behind it.
+		near(t, name+": the same with half of the least", after(-0.005 * need).Aisles[0], 22+warms*7/16, 0.02*warms)
+	}
+}
+
+// An open aisle that no air passes comes to the temperature of the room by itself, in its time, and one that is closed does not.
+func TestAnAisleWithoutAir(t *testing.T) {
+	spec, in := row(coldContained, 0, 1, nil)
+	spec.Racks, spec.Machines = spec.Racks[:1], nil
+	in.Machines, in.Doors, in.Units[0].On = nil, in.Doors[:1], false
+	m := model(t, spec)
+	s := m.Start(22)
+	s.Room, s.Structure = 30, 30
+	for range 600 {
+		s, _ = m.Step(s, in, 1)
+	}
+	near(t, "an open aisle after the time in which its air changes", s.Aisles[1], 30-8*math.Exp(-1), 0.1)
+	near(t, "a closed one", s.Aisles[0], 22, 0)
+	if rested, _, rests := m.Rest(s, in); !rests || math.Abs(rested.Aisles[1]-rested.Room) > 1e-6 {
+		t.Errorf("at rest the open aisle has %v C, and the room %v", rested.Aisles[1], rested.Room)
+	}
+}
+
 // The air that lacks in a closed aisle comes through the leaks alone, so the air at the inlets hardly warms and machines get less
 // of it. Opening the containment turns that round.
 func TestOpeningAContainment(t *testing.T) {
@@ -535,7 +583,7 @@ func TestAnyAisleWithAnyDoor(t *testing.T) {
 
 // Everything in one hall, with anything failed, at steps of a hundredth of a second to a day.
 func TestAnyHallKeepsHeatAndAir(t *testing.T) {
-	const want = "7572f5535bd141e2"
+	const want = "67b22ea7f1a03b54"
 	var bits numtest.Bits
 	random := rand.New(rand.NewPCG(3, 1))
 	upTo := func(most float64) float64 { return float64(random.Float64() * most) }
@@ -771,7 +819,7 @@ func BenchmarkStep(b *testing.B) {
 }
 
 // Steps that share their flows end with the bits of steps that do not. The flows are worked out once while only heat and
-// temperatures change, and again when any of what they hang on does, also if the caller changes his list of open aisles in place.
+// temperatures change, and again when any of what they hang on does, also if the caller changes his lists in place.
 func TestStepsShareTheirFlows(t *testing.T) {
 	spec, in := combination(sealed)
 	m := model(t, spec)
@@ -797,22 +845,48 @@ func TestStepsShareTheirFlows(t *testing.T) {
 		{"the speed of a unit", func() { in.Units[0].Speed *= 0.5 }, true},
 		{"a unit that is off", func() { in.Units[0].On = false }, true},
 		{"an aisle", func() { in.Opened[0] = !in.Opened[0] }, true},
+		{"a speed in the list that was given", func() { in.Machines[1].Speed *= 0.5 }, true},
 		{"a door", func() { in.Doors[door].Open = !in.Doors[door].Open }, true},
 		{"the fans of a door", func() { in.Doors[door].Speed += 0.25 }, true},
 	} {
-		in.Machines, in.Units, in.Doors = slices.Clone(in.Machines), slices.Clone(in.Units), slices.Clone(in.Doors)
+		if c.name != "a speed in the list that was given" {
+			in.Machines, in.Units, in.Doors = slices.Clone(in.Machines), slices.Clone(in.Units), slices.Clone(in.Doors)
+		}
 		c.change()
-		was := last.flows
+		was := last.Solved()
 		want, wantOut := m.Step(s, in, 5)
 		got, out := m.StepOn(s, in, &last, 5)
 		if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(out, wantOut) {
 			t.Errorf("%s: it ends otherwise", c.name)
 		}
-		if again := last.flows != was; again != c.again {
+		if again := last.Solved() != was; again != c.again {
 			t.Errorf("%s: the flows were worked out again: %v", c.name, again)
 		}
 		s = got
 	}
+}
+
+// Flows that many use at once give each the bits that it has alone.
+func TestFlowsMayBeSharedAtOnce(t *testing.T) {
+	spec, in := combination(sealed)
+	m := model(t, spec)
+	var last Flows
+	var all sync.WaitGroup
+	for n := range 8 {
+		its := in
+		its.Units = slices.Clone(in.Units)
+		its.Units[0].Speed = []float64{1, 0.5}[n%2]
+		_, want := m.Step(m.Start(20), its, 5)
+		all.Go(func() {
+			for range 20 {
+				if _, got := m.StepOn(m.Start(20), its, &last, 5); !reflect.DeepEqual(got, want) {
+					t.Errorf("%d: it ends otherwise", n)
+					return
+				}
+			}
+		})
+	}
+	all.Wait()
 }
 
 // halls puts some rows into one hall, with eight machines in a rack that all turn a bit differently.

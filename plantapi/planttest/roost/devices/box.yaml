@@ -1,0 +1,12 @@
+# What is told from outside, once the plant says so. Every value is invented.
+apiVersion: roost/v1
+kind: Device
+from: invented
+parts:
+  chip: {idle: 0, busy: 1, stores: 600, within: 0.04, passes: 14, toAir: 1}
+movers: {fan: {still: 2, turning: 18}}
+supplies:
+  psu1: {cord: 1, rated: 5000, loss: [0, 0, 0], stores: 500, passes: 5, toAir: 0.3}
+air:
+  stops: 200
+  streams: {main: {full: 6, past: [fan, chip, "psu1"]}}

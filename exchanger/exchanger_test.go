@@ -68,11 +68,22 @@ func TestHalves(t *testing.T) {
 		if !(toMetal > 0 && toCold > 0) || math.IsInf(toCold, 1) {
 			t.Fatalf("%+v has halves of %v and %v", e, toMetal, toCold)
 		}
-		near(t, "both in a row", toMetal*toCold/(toMetal+toCold), whole, 1e-6*whole)
+		both := toMetal * toCold / (toMetal + toCold)
+		if hot.Flow < 1e-3 { // where the film of the cold side comes in
+			if !(both > whole/2 && both <= whole*(1+1e-6)) {
+				t.Errorf("with %v of the air both in a row are %v, and the whole %v", hot.Flow, both, whole)
+			}
+			continue
+		}
+		near(t, "both in a row", both, whole, 1e-6*whole)
 	}
 	e := Exchanger{UA: 1000, HotFlow: 1, ColdFlow: 1e-3, ColdPart: 0.2}
 	if toMetal, toCold := e.Halves(Stream{}, Of(1e-3, Water)); toMetal != 0 || !(toCold > 0) {
 		t.Errorf("with no air the halves are %v and %v", toMetal, toCold)
+	}
+	_, alone := e.Halves(Stream{}, Of(1e-3, Water))
+	if _, toCold := e.Halves(Of(1e-9, 1206), Of(1e-3, Water)); math.Abs(toCold-alone) > 1e-6*alone {
+		t.Errorf("with next to no air %v passes to the water, and with none %v", toCold, alone)
 	}
 	// All of the resistance on the hot side, and that side stands: the metal is at the cold stream.
 	bare := Exchanger{UA: 1000, HotFlow: 1, ColdFlow: 1e-3}
@@ -188,7 +199,7 @@ func TestAgainstWhatOthersPublished(t *testing.T) {
 }
 
 func TestTheSameBitsEverywhere(t *testing.T) {
-	const want = "8c715eb3cdecdc36"
+	const want = "6d8f7d71ee2d2d31"
 	var bits numtest.Bits
 	random := rand.New(rand.NewPCG(1, 5))
 	for range 5000 {

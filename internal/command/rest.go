@@ -17,19 +17,22 @@ const begins = 22 // C
 
 func restCommand() *cobra.Command {
 	var asJSON bool
-	cmd := &cobra.Command{Use: "rest FILE", Short: "Print a plant as it is once nothing changes any more",
-		Long: `Take the plant of a file to its rest, and print what its feeds, rooms and loops do then. Each rack has one line,
+	var from source
+	cmd := &cobra.Command{Use: "rest --roost DIR PLANT", Short: "Print a plant as it is once nothing changes any more",
+		Long: `Take a plant of a roost to its rest, and print what its feeds, rooms and loops do then. Each rack has one line,
 with the warmest inlet of its devices, the least flow of air as a part of what the fans move with nothing in the way,
 and the hottest part. A breaker has two times, by the two readings of its curve: they are two assumptions, and no bounds.
 A load "as" another goes up and down, and warms the breaker as much as the steady other one. BRIDGES is how long a UPS goes on if
 its feed is lost now.`,
 		Args: cobra.ExactArgs(1)}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print JSON, with every device and part")
+	from.flag(cmd)
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		m, err := read(args[0])
+		l, err := from.read(args[0], nil)
 		if err != nil {
 			return err
 		}
+		m := l.m
 		s, out, err := rest(m)
 		if err != nil {
 			return err
@@ -40,9 +43,9 @@ its feed is lost now.`,
 		}
 		w := cmd.OutOrStdout()
 		if asJSON {
-			err = writeJSON(w, map[string]any{"status": st, "numbers": m.Origins(), "filled": m.Filled()})
+			err = writeJSON(w, map[string]any{"status": st, "numbers": m.Origins(), "filled": l.filled})
 		} else if err = status(w, st); err == nil {
-			_, err = fmt.Fprintf(w, "\n%s\n", numbers(m))
+			_, err = fmt.Fprintf(w, "\n%s\n", numbers(l))
 		}
 		if err != nil {
 			return err

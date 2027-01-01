@@ -3,10 +3,20 @@
 package main
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sineferro/libhootl/testing/repocheck"
 )
+
+// knowsRoost are the packages that may import the roost: what puts its files before the model, and what is above that.
+var knowsRoost = []string{"device", "plant/fromroost", "plantapi", "plantapi/fake", "plantapi/planttest", "internal/host",
+	"internal/command"}
+
+// model are the packages that a program may embed with nothing but the standard library beside them.
+var model = []string{"internal/num", "internal/root", "internal/window", "edge", "capping", "overload", "backup", "breaker",
+	"loss", "feeds", "inside", "exchanger", "room", "loop", "plant"}
 
 // layers has what each package may import of this module and of others, from the lowest up. The model runs inside other programs,
 // so its packages speak to nothing: no file, no network, no clock. Nothing here imports a program that has updraft inside, or
@@ -31,10 +41,38 @@ var layers = repocheck.Layers{
 		"loop":                 {"exchanger", "internal/num", "internal/root"},
 		"plant": {"backup", "breaker", "capping", "edge", "exchanger", "feeds", "inside", "internal/num", "internal/window",
 			"loop", "loss", "overload", "room"},
+		// What puts a hardware file of the roost before the model.
+		"device": {"edge", "inside", "loss", "github.com/sineferro/roost/platform/physics"},
+		// What makes a plant of one that the roost has resolved.
+		"plant/fromroost": {"device", "plant", "github.com/sineferro/roost/format/layoutfile",
+			"github.com/sineferro/roost/format/plantfile", "github.com/sineferro/roost/platform/physics"},
 		// From here on it is a program, and may read files.
-		"plant/plantfile": {"plant", "github.com/sineferro/libhootl/clock/duration",
-			"github.com/sineferro/libhootl/files/yamlfile"},
-		"internal/command": {"plant", "plant/plantfile", "github.com/sineferro/libhootl/cli/exitcode",
+		"scenario": {"plant", "github.com/sineferro/libhootl/clock/duration", "github.com/sineferro/libhootl/files/yamlfile"},
+		// A plant.Plant as the text that the service takes.
+		"plantapi": {"github.com/sineferro/libhootl/api/driven", "github.com/sineferro/roost/format/plantfile",
+			"edge", "plant", "github.com/sineferro/libhootl/api/client", "net/http", "time"},
+		"plantapi/planttest": {"plant", "plantapi", "testing", "time", "os", "github.com/sineferro/libhootl/clock",
+			"github.com/sineferro/roost/format/plantfile",
+			"github.com/sineferro/roost/format/roostdir", "github.com/sineferro/roost/platform/physics"},
+		"plantapi/fake": {"github.com/sineferro/libhootl/api/driven",
+			"plant", "plantapi", "github.com/sineferro/libhootl/api/eventlog",
+			"github.com/sineferro/libhootl/clock", "github.com/sineferro/roost/format/plantfile", "time"},
+		"internal/podapi": {"github.com/sineferro/libhootl/api/client", "net/http", "time"},
+		"internal/graph":  {"plant", "github.com/sineferro/libhootl/api/gqlguard"},
+		"internal/host": {"github.com/sineferro/libhootl/api/driven",
+			"plant", "plant/fromroost", "plantapi", "internal/podapi", "room",
+			"github.com/sineferro/roost/format/plantfile", "github.com/sineferro/libhootl/api/eventlog",
+			"github.com/sineferro/libhootl/api/validity", "github.com/sineferro/libhootl/clock", "log/slog", "time"},
+		"internal/api": {"internal/graph", "internal/host", "internal/podapi", "plant", "plantapi",
+			"github.com/sineferro/libhootl/api/endpoint",
+			"github.com/sineferro/libhootl/api/gqlcall", "github.com/sineferro/libhootl/api/gqlguard",
+			"github.com/sineferro/libhootl/api/eventlog", "github.com/sineferro/libhootl/api/operator",
+			"github.com/danielgtaylor/huma/v2", "log/slog", "net/http", "time"},
+		"internal/command": {"plant", "plant/fromroost", "internal/api", "internal/host", "internal/podapi",
+			"scenario", "github.com/sineferro/roost/format/roostdir",
+			"github.com/sineferro/libhootl/api/endpoint", "github.com/sineferro/libhootl/clock",
+			"github.com/sineferro/libhootl/files/secret", "log/slog",
+			"github.com/sineferro/libhootl/net/tlscert", "github.com/sineferro/libhootl/cli/exitcode",
 			"github.com/sineferro/libhootl/cli/program", "github.com/sineferro/libhootl/clock/duration", "github.com/spf13/cobra",
 			"time"},
 		".": {"internal/command", "os"},
@@ -45,4 +83,23 @@ var layers = repocheck.Layers{
 
 func TestLayers(t *testing.T) {
 	repocheck.Open(t, ".").Layers(t, layers)
+}
+
+// The table above is what TestLayers holds the code to, and this holds the table.
+func TestTheModelStandsAlone(t *testing.T) {
+	for name, may := range layers.May {
+		for _, imported := range may {
+			if strings.HasPrefix(imported, "github.com/sineferro/roost") && !slices.Contains(knowsRoost, name) {
+				t.Errorf("%s may import %s", name, imported)
+			}
+			if slices.Contains(model, name) && !slices.Contains(model, imported) {
+				t.Errorf("%s, of the model, may import %s", name, imported)
+			}
+		}
+	}
+	for _, name := range model {
+		if _, is := layers.May[name]; !is {
+			t.Errorf("the model has %s, which has no layer", name)
+		}
+	}
 }

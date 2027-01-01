@@ -1,0 +1,10 @@
+# One machine. Every value is invented.
+apiVersion: roost/v1
+kind: Rack
+from: invented
+size: [600, 1200, 1100]
+units: 24
+foot: 90
+inset: 100
+slots:
+  n: {device: told, unit: 2, units: 2}

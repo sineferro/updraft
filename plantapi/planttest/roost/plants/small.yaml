@@ -1,0 +1,8 @@
+# Two machines on two feeds: one that the server works out, and one told from outside.
+apiVersion: roost/v1
+kind: Plant
+feeds: {a: {}, b: {}}
+stands:
+  devices:
+    own: {device: server, feeds: [a], air: 22}
+    ext: {device: box, feeds: [b], air: 22}

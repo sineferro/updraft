@@ -33,7 +33,10 @@ has shown what it does, updraft assumes something. This page lists that for what
 | How much air passes the parts | What `Share` says. Without it all of it does, and rear parts get too little of the front ones' heat |
 | Which parts lose their air with a fan | Those that the machine says are behind it, by `Walls`. Invented, and results behind a dead fan hang on it |
 | Where the air of a dead fan goes | Past the parts. No other part gains or loses any, though both were seen |
-| What a stopped fan lets through | `Hole` and `Chassis`, both invented |
+| What a stopped fan lets through | `Hole` and `Chassis`, both invented. Where a file leaves out `walls`, `chassis` or `hole` they are 0: no part is behind one fan alone, and one that is out takes its share of the air and no more |
+| Where the air is that no pressure is known to stop | A device without `stops` takes that of the open room, and not of its aisle. `updraft check` and the answer to a load name it |
+| What moves heat where air hardly does | Nothing. Below 1 % of the full flow exhaust stays on the hot side, and a device stands in the air of its cold side. Invented |
+| How an open aisle that nothing passes changes its air | With the room, in 10 minutes. Invented |
 | When a fan inside a supply turns | While that is plugged in and works. An overload that takes the supply off leaves it on. So a specification asks for: Open Rack V3 HPR V2 12kW PSU, revision 1.0.0, source 5 of [limits](math/limits.md), page 33. That it stands without the feed is our reading: another may live off the other supplies |
 | What a valve in a loose circuit does | Without a `Chassis` for that stream it has nothing to work against, and lets all through at 1 % open |
 | How streams of one device share the air that a room gives it | By one pressure on all. None flows against the others |
@@ -89,4 +92,4 @@ has shown what it does, updraft assumes something. This page lists that for what
 | What fans, pumps and air handlers do about heat | Nothing. They keep the speed that they were given |
 | What a machine does when it is too hot | Nothing. A limit that is passed is told |
 | Where the losses of a feed go | Into no room |
-| What updraft fills in where a plant file says nothing | One number for each key, by our choice, and `updraft check` lists it |
+| What updraft fills in where a plant says nothing | One number for each key, by our choice, and `updraft check` lists it |

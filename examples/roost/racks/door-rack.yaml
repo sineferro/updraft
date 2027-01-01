@@ -1,0 +1,18 @@
+# Eight servers and a passive cooled door. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Rack
+from: invented
+size: [600, 2300, 1200]
+units: 48
+foot: 90
+inset: 100
+physics: {from: invented, leak: 0.96, gap: 0.18, hotShare: 0.1}      # leak is published
+door:                          # the coil is a maker's sheet, as fitted in updraft's docs/math/room.md
+  depth: 130
+  from: invented
+  coil: {ua: 1925, flow: 66.66, water: 40, exponent: 0.45, waterExponent: 0.8, waterPart: 0.22}
+  stores: 50000
+  drag: [2.539, 6.766]
+  passes: 6
+slots:
+  "n{1..8}": {device: node, unit: 1, units: 4, step: 4}

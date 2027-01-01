@@ -1,0 +1,6 @@
+# The controls of a unit that sends coolant round. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Device
+from: invented
+parts:
+  controls: {idle: 60, busy: 60}

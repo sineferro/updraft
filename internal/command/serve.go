@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package command
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/sineferro/libhootl/api/endpoint"
+	"github.com/sineferro/libhootl/cli/exitcode"
+	"github.com/sineferro/libhootl/cli/program"
+	libclock "github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/files/secret"
+	"github.com/sineferro/libhootl/net/tlscert"
+	"github.com/spf13/cobra"
+
+	"github.com/sineferro/updraft/internal/api"
+	"github.com/sineferro/updraft/internal/host"
+	"github.com/sineferro/updraft/internal/podapi"
+)
+
+type serveConfig struct {
+	from          source
+	endpoint      endpoint.Config
+	driven        bool
+	graphql       bool
+	parentTimeout time.Duration
+	asPod         bool
+	pods          map[string]string // addresses by name
+	podToken      string            // file
+	podCA         string            // file
+	podTimeout    time.Duration
+}
+
+func serveCommand() *cobra.Command {
+	var c serveConfig
+	cmd := &cobra.Command{Use: "serve [--roost DIR PLANT]", Short: "Run a plant, with an API that drives it",
+		Args: cobra.MaximumNArgs(1),
+		Long: `Run a plant of a roost, and serve an operator API that tells what goes on in it and does what can be done to it,
+until SIGINT, SIGTERM or SIGHUP. The plant begins at rest. By default it is free and goes by the computer's clock. With
+--driven a parent says the time: by its steps, or by a line that it goes by until the next step.
+
+Without --roost and a plant it waits for one, which the call plant/load brings, and its status has the reason no-plant
+until then. The call takes the JSON that "roost plant NAME --json" prints.
+
+A plant that names pods can be worked out by several processes. Start one with --as-pod and no file for each pod, and then the
+hall, with the plant and --pod NAME=ADDRESS for each. Without --pod the plant is worked out here, whole.
+
+It prints one line of JSON on stdout once it serves: api is the URL of the API, and tokenFile the file of its token, or
+token the token that was made for this run.`}
+	e, fl := &c.endpoint, cmd.Flags()
+	c.from.flag(cmd)
+	fl.StringVar(&e.Address, "listen", "127.0.0.1:0", "the address of the API: IP:PORT, or unix:/path for a socket of "+
+		"mode 0600. "+
+		"Without a certificate IP is of loopback, as the API is in plain text then")
+	fl.StringVar(&e.TokenFile, "token-file", "", "the file of the token, mode 0600, which is made if it is not there. "+
+		"Without it a token is made for this run")
+	fl.StringVar(&e.ReadTokenFile, "read-token-file", "", "a file of tokens that may only read")
+	fl.StringVar(&e.Cert, "cert", "", "the file of the certificate of the API, PEM, with those that lead to its root")
+	fl.StringVar(&e.Key, "key", "", "the file of the certificate's key, PEM")
+	fl.StringVar(&e.ClientCA, "client-ca", "", "the file of the CA that signs the clients' certificates, PEM")
+	fl.BoolVar(&e.InsecureFiles, "insecure-files", false,
+		"take the files of tokens and keys even if their group or others can read or write them")
+	fl.BoolVar(&c.driven, "driven", false, "move only by the steps and lines of a parent")
+	fl.DurationVar(&c.parentTimeout, "parent-timeout", 10*time.Second,
+		"how long a driven plant hears nothing before it says that it has no parent")
+	fl.BoolVar(&c.asPod, "as-pod", false, "be a pod, empty until a hall says which. It takes no plant")
+	fl.StringToStringVar(&c.pods, "pod", nil,
+		"where a pod or hall of the plant is worked out, as `NAME=ADDRESS`, with the address that the pod prints as api. "+
+			"It may be given again")
+	fl.StringVar(&c.podToken, "pod-token-file", "", "the file of the token that all pods take, mode 0600")
+	fl.StringVar(&c.podCA, "pod-ca", "", "the file of the CA that signs the certificates of pods at https addresses, PEM. "+
+		"Without it those are trusted that the system trusts")
+	fl.DurationVar(&c.podTimeout, "pod-timeout", 5*time.Second, "how long a pod may take to answer before it counts as lost")
+	fl.BoolVar(&c.graphql, "graphql", true, "answer questions in GraphQL about what hangs on what")
+	cmd.MarkFlagsRequiredTogether("cert", "key")
+	cmd.MarkFlagsRequiredTogether("pod", "pod-token-file")
+	for _, other := range []string{"pod", "pod-ca", "driven"} {
+		cmd.MarkFlagsMutuallyExclusive("as-pod", other)
+	}
+	cmd.MarkFlagsMutuallyExclusive("as-pod", "roost")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		if c.asPod && len(args) == 1 || len(args) == 0 && c.from.roost != "" {
+			return exitcode.Usagef("it takes --roost and a plant, or neither, and --as-pod takes neither")
+		}
+		return serve(cmd.Context(), c, args, cmd.OutOrStdout(), cmd.ErrOrStderr())
+	}
+	return cmd
+}
+
+func serve(ctx context.Context, c serveConfig, names []string, stdout, stderr io.Writer) error {
+	program.OutliveReaders()
+	if c.parentTimeout <= 0 || c.podTimeout <= 0 {
+		return exitcode.Usagef("--parent-timeout and --pod-timeout are more than 0")
+	}
+	log := slog.New(slog.NewTextHandler(stderr, nil))
+	of := host.Config{Base: libclock.Real(), Driven: c.driven, ParentTimeout: c.parentTimeout, PodTimeout: c.podTimeout, Log: log}
+	run, answer := (func(context.Context))(nil), (func(context.Context, *endpoint.Server) error)(nil)
+	if c.asPod {
+		p := host.NewPod(of)
+		run, answer = p.Run, func(ctx context.Context, at *endpoint.Server) error { return api.ServePod(ctx, at, p, log) }
+	} else {
+		h, err := plantOf(ctx, c, of, names)
+		if err != nil {
+			return err
+		}
+		run, answer = h.Run, func(ctx context.Context, at *endpoint.Server) error {
+			return api.Serve(ctx, at, h, log, c.graphql)
+		}
+	}
+	c.endpoint.Log = log
+	server, err := endpoint.Open(c.endpoint)
+	if errors.Is(err, secret.ErrOpen) {
+		return fmt.Errorf("%w, or give --insecure-files", err)
+	} else if err != nil {
+		return err
+	}
+	defer server.Close()
+	ctx, cancel := context.WithCancel(ctx)
+	stepped := make(chan struct{})
+	defer func() { cancel(); <-stepped }()
+	go func() {
+		defer close(stepped)
+		run(ctx)
+	}()
+	json.NewEncoder(stdout).Encode(server.Ready()) //nolint:errcheck,gosec // it serves on without a reader
+	return answer(ctx, server)
+}
+
+// podCA is what to trust of pods, or nil for what the system trusts.
+func podCA(c serveConfig) (*tls.Config, error) {
+	if c.podCA == "" {
+		return nil, nil
+	}
+	_, signers, err := tlscert.Read(c.podCA, libclock.Real().Now())
+	if err != nil {
+		return nil, fmt.Errorf("--pod-ca: %w", err)
+	}
+	config := &tls.Config{RootCAs: x509.NewCertPool(), MinVersion: tls.VersionTLS12}
+	for _, signer := range signers {
+		config.RootCAs.AddCert(signer)
+	}
+	for _, address := range c.pods {
+		if strings.HasPrefix(address, "https:") {
+			return config, nil
+		}
+	}
+	return nil, errors.New("--pod-ca: no pod has an https address")
+}
+
+// plantOf is a host of the plant that names has, or of none.
+func plantOf(ctx context.Context, c serveConfig, of host.Config, names []string) (*host.Host, error) {
+	name := "no plant"
+	if len(names) == 1 {
+		name = names[0]
+		l, err := c.from.read(name, nil)
+		if err != nil {
+			return nil, err
+		}
+		of.Plant = &l.built.Plant
+		of.Filled = l.filled
+	}
+	if len(c.pods) > 0 {
+		of.Pods = map[string]host.PodServer{}
+		token, err := secret.Files{TakeOpen: c.endpoint.InsecureFiles}.Token(c.podToken)
+		if err != nil {
+			return nil, err
+		}
+		trusted, err := podCA(c)
+		if err != nil {
+			return nil, exitcode.Usage.Of(err)
+		}
+		at := map[string]string{}
+		for name, address := range c.pods {
+			if other, is := at[address]; is {
+				return nil, exitcode.Usagef("--pod: %s and %s have the same address, and a process is one pod", min(name, other),
+					max(name, other))
+			}
+			at[address] = name
+			var config *tls.Config
+			if strings.HasPrefix(address, "https:") {
+				config = trusted
+			}
+			if of.Pods[name], err = podapi.Dial(address, func() string { return token }, config); err != nil {
+				return nil, exitcode.Usage.Of(fmt.Errorf("--pod %s: %w", name, err))
+			}
+		}
+	}
+	h, err := host.New(of)
+	// A hall that was killed has its pods until they miss it. It may have been this one.
+	until := of.Base.Now().Add(c.parentTimeout + 2*time.Second)
+	for errors.Is(err, host.ErrTaken) && of.Base.Now().Before(until) {
+		of.Log.Warn("waits for a pod", "error", err)
+		select {
+		case <-of.Base.After(time.Second):
+			h, err = host.New(of)
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	if err != nil {
+		return nil, exitcode.Usage.Of(fmt.Errorf("%s: %w", name, err))
+	}
+	return h, nil
+}

@@ -4,8 +4,8 @@
 // on each other step by step. A Plant says what there is, by names. New makes a Model of it, Rest and Step say what becomes of
 // it, and Act changes something: a feed is lost, a pump stops.
 //
-// Like all of the model it has no clock, file or network: a State goes in and another comes out. Package plantfile reads a Plant
-// from a file, and a program may as well build one.
+// Like all of the model it has no clock, file or network: a State goes in and another comes out. Package fromroost makes a
+// Plant of one that a roost has, and a program may as well build one.
 //
 // Units of a Plant, of acts and of a Status are those of data sheets: C, W, Pa and m3/s for air, l/min and kPa for coolant and
 // water, J/K, seconds. What goes to and from a device that is outside, in Told and Next, and what is in an Output are in the
@@ -14,10 +14,12 @@ package plant
 
 // Plant says what there is. Kinds hold the numbers of things that come many times, and the others name a kind and a place.
 //
-// A name may hold one range: r{1..20} stands for r1 to r20, all alike. In what such an entry says, {} is the number of the one in
-// question, so that r{1..20} may hang on whip-{}. In a rack it is the number of the rack, also for the devices in it.
+// A name may hold one range: r{1..20} stands for r1 to r20, all alike. In what such an entry says, {} is the number of the one
+// in question, so that r{1..20} may hang on whip-{}. In a rack it is the number of the rack, also for the devices in it.
 //
 // A number that is left out is one that New refuses to go without, or one that it fills in: see Model.Filled.
+//
+// As YAML it is read back as it was, but that an empty map or list is read back as none.
 type Plant struct {
 	// The longest step in seconds, 0.001 to 3600. 1 if it is left out. Longer ones take less work and are coarser: breakers,
 	// batteries and caps still act at their instants, and temperatures lag. A coolant loop has its plant step at least
@@ -26,49 +28,52 @@ type Plant struct {
 	// The numbers of what the others name.
 	Kinds Kinds `yaml:"kinds"`
 	// By name, what carries power.
-	Feeds map[string]Feed `yaml:"feeds"`
+	Feeds map[string]Feed `yaml:"feeds,omitempty"`
 	// By name, the PDUs. A cord of a device, a pump and a chiller are plugged into one by naming it in place of a feed: each
 	// then gets an outlet that is free, from the bank with the most free ones. `r1-a/5` is one outlet of r1-a. An air handler,
 	// a door, another feed and another PDU have to name one so.
-	PDUs map[string]PDU `yaml:"pdus"`
+	PDUs map[string]PDU `yaml:"pdus,omitempty"`
 	// By name, the rooms with their aisles and air handlers.
-	Rooms map[string]Room `yaml:"rooms"`
+	Rooms map[string]Room `yaml:"rooms,omitempty"`
 	// By name, the racks with their doors and devices.
-	Racks map[string]Rack `yaml:"racks"`
+	Racks map[string]Rack `yaml:"racks,omitempty"`
 	// By name, the devices that stand in no rack.
-	Devices map[string]Device `yaml:"devices"`
+	Devices map[string]Device `yaml:"devices,omitempty"`
 	// By name, the loops of coolant.
-	Loops map[string]Loop `yaml:"loops"`
+	Loops map[string]Loop `yaml:"loops,omitempty"`
 	// By name, the probes that read a temperature somewhere, as those that are plugged into a PDU.
-	Probes map[string]Probe `yaml:"probes"`
+	Probes map[string]Probe `yaml:"probes,omitempty"`
 	// By name, the programs that hold a group of devices under a limit by capping them.
-	Capping map[string]Capping `yaml:"capping"`
+	Capping map[string]Capping `yaml:"capping,omitempty"`
 	// By name, the jobs whose load goes up and down on many devices at once.
-	Jobs map[string]Job `yaml:"jobs"`
+	Jobs map[string]Job `yaml:"jobs,omitempty"`
+	// By name, the pods that may be worked out in processes of their own. They change nothing in a plant that is worked out
+	// whole.
+	Pods map[string]Pod `yaml:"pods,omitempty" json:",omitempty"`
 }
 
 // Kinds are numbers by the name that places have for them.
 type Kinds struct {
 	// Trip curves.
-	Breakers map[string]BreakerKind `yaml:"breakers"`
+	Breakers map[string]BreakerKind `yaml:"breakers,omitempty"`
 	// Outlets, and the breakers before them.
-	PDUs map[string]PDUKind `yaml:"pdus"`
+	PDUs map[string]PDUKind `yaml:"pdus,omitempty"`
 	// What draws power and gives off heat.
-	Devices map[string]DeviceKind `yaml:"devices"`
+	Devices map[string]DeviceKind `yaml:"devices,omitempty"`
 	// How racks are built.
-	Racks map[string]RackKind `yaml:"racks"`
+	Racks map[string]RackKind `yaml:"racks,omitempty"`
 	// Cooled doors at the back of racks.
-	Doors map[string]DoorKind `yaml:"doors"`
+	Doors map[string]DoorKind `yaml:"doors,omitempty"`
 	// How the space between two rows is closed off.
-	Aisles map[string]AisleKind `yaml:"aisles"`
+	Aisles map[string]AisleKind `yaml:"aisles,omitempty"`
 	// What cools the air of a room.
-	AirHandlers map[string]AirHandlerKind `yaml:"airHandlers"`
+	AirHandlers map[string]AirHandlerKind `yaml:"airHandlers,omitempty"`
 	// Pumps, coolant and exchanger of a loop.
-	Loops map[string]LoopKind `yaml:"loops"`
+	Loops map[string]LoopKind `yaml:"loops,omitempty"`
 	// Batteries that go on once a feed is lost.
-	UPS map[string]UPSKind `yaml:"ups"`
+	UPS map[string]UPSKind `yaml:"ups,omitempty"`
 	// When a program caps devices and lets them go, and how long that takes.
-	Capping map[string]CappingKind `yaml:"capping"`
+	Capping map[string]CappingKind `yaml:"capping,omitempty"`
 }
 
 // From says where a number comes from.
@@ -92,14 +97,14 @@ type Origin struct {
 	// or `invented`.
 	From From `yaml:"from"`
 	// The same for single ones, by their key, as `stores`, or by the end of their place, as `parts/gpu{1..8}/stores`.
-	Except map[string]From `yaml:"except"`
+	Except map[string]From `yaml:"except,omitempty"`
 }
 
 // BreakerKind is a trip curve.
 type BreakerKind struct {
 	Origin `yaml:",inline"`
 	// Pairs of a load, as a part of the rating, and the seconds after which it opens the breaker.
-	Points [][2]float64 `yaml:"points"`
+	Points [][2]float64 `yaml:"points,omitempty"`
 	// The least and the most steady load before the maker's tests, as parts of the rating. `[0, 1]` if it is left out.
 	TestedFrom *[2]float64 `yaml:"testedFrom"`
 	// Which of the two readings of the curve opens it, `early` or `late`. Early if it is left out.
@@ -113,16 +118,19 @@ type Feed struct {
 	On string `yaml:"on"`
 	// The kind of its breaker. None if it is left out, and then it never opens.
 	Breaker string `yaml:"breaker"`
-	// W, the load at which the curve of its breaker has 1. If it has three lines, that of all three together when they are alike:
-	// each may carry the current of a third, and the first that is too hot opens all. On one line or two it is the load itself.
+	// W, the load at which the curve of its breaker has 1. If it has three lines, that of all three together when they are
+	// alike: each may carry the current of a third, and the first that is too hot opens all. On one line or two it is the load
+	// itself.
 	Rating float64 `yaml:"rating"`
-	// The line that it is on, of those of the feed that it hangs on: `L1`, `L2` or `L3` for one and neutral, and `L1-L2`, `L2-L3`
-	// or `L3-L1` for two. If it is left out it has all that the other has, and what draws from three lines draws from each alike.
+	// The line that it is on, of those of the feed that it hangs on: `L1`, `L2` or `L3` for one and neutral, and `L1-L2`,
+	// `L2-L3` or `L3-L1` for two. If it is left out it has all that the other has, and what draws from three lines draws from
+	// each alike.
 	Line string `yaml:"line"`
 	// What a transformer in it loses. Nothing if it is left out.
 	Loss *Loss `yaml:"loss"`
 	// The kind of UPS that it is. What hangs on it goes on for a while once the feed that it is `on` has no power. It has
-	// neither a breaker nor a loss: they go to the feed before it, to those behind it, and into its kind. None if it is left out.
+	// neither a breaker nor a loss: they go to the feed before it, to those behind it, and into its kind. None if it is left
+	// out.
 	UPS string `yaml:"ups"`
 	// It is behind a transfer switch, which turns it to another feed once the one that it is `on` is dark. None if it is left
 	// out.
@@ -135,7 +143,8 @@ type Feed struct {
 type Transfer struct {
 	// The feed that it turns to, as that of a generator or of a second utility.
 	Other string `yaml:"other"`
-	// s that the first feed has to be dark until it calls for the generator behind the other. It turns once the other has power.
+	// s that the first feed has to be dark until it calls for the generator behind the other. It turns once the other has
+	// power.
 	Waits *float64 `yaml:"waits"`
 	// s that it gives nothing when it turns, and when it turns back. 0 for one that never lets go of both.
 	Gap *float64 `yaml:"gap"`
@@ -156,13 +165,13 @@ type PDUKind struct {
 	Breaker string `yaml:"breaker"`
 	// W, of that breaker.
 	Rating float64 `yaml:"rating"`
-	// V between a line and neutral, for the amperes in its status. None are told if it is left out. A PDU that has them names its
-	// line, or its banks do, as amperes hang on that.
+	// V between a line and neutral, for the amperes in its status. None are told if it is left out. A PDU that has them names
+	// its line, or its banks do, as amperes hang on that.
 	Volts float64 `yaml:"volts"`
 	// How many outlets it has, if they are in no banks.
 	Outlets int `yaml:"outlets"`
 	// Its banks. Outlets are numbered from 1, bank by bank.
-	Banks []Bank `yaml:"banks"`
+	Banks []Bank `yaml:"banks,omitempty"`
 }
 
 // Bank is some outlets behind one breaker.
@@ -193,7 +202,7 @@ type Loss struct {
 	// W that it can give.
 	Rated float64 `yaml:"rated"`
 	// Three or more pairs of a load, as a part of that, and the efficiency there, 0 to 1.
-	Efficiency [][2]float64 `yaml:"efficiency"`
+	Efficiency [][2]float64 `yaml:"efficiency,omitempty"`
 }
 
 // DeviceKind is a device by its parts, or one that somebody else works out.
@@ -206,17 +215,17 @@ type DeviceKind struct {
 	// How many loops it hangs on, if it is outside. Else its streams say it.
 	Circuits int `yaml:"circuits"`
 	// By name, what draws power and warms.
-	Parts map[string]Part `yaml:"parts"`
+	Parts map[string]Part `yaml:"parts,omitempty"`
 	// By name, what moves its air and its coolant.
-	Fans map[string]Fan `yaml:"fans"`
+	Fans map[string]Fan `yaml:"fans,omitempty"`
 	// By name, what turns the power of a feed into that of the parts. If there is none it draws from one feed without loss.
-	Supplies map[string]Supply `yaml:"supplies"`
+	Supplies map[string]Supply `yaml:"supplies,omitempty"`
 	// What each cord gives while all work, in any unit. By the ratings of the supplies if it is left out.
-	Shares []float64 `yaml:"shares"`
+	Shares []float64 `yaml:"shares,omitempty"`
 	// The streams of air through it, side by side.
-	Air []Stream `yaml:"air"`
+	Air []Stream `yaml:"air,omitempty"`
 	// Its circuits of coolant.
-	Coolant []Stream `yaml:"coolant"`
+	Coolant []Stream `yaml:"coolant,omitempty"`
 	// m3/s of air at full speed with nothing in the way. Only of a device that is outside: else its streams say it.
 	Flow float64 `yaml:"flow"`
 	// Pa against it that stop that flow at full speed. Any device needs it that has air and stands in a rack.
@@ -273,8 +282,8 @@ type Fan struct {
 	Still float64 `yaml:"still"`
 	// W more at full speed.
 	Turning float64 `yaml:"turning"`
-	// The supply that it is in. It stands while that has failed or has no feed, and turns on if a limit took that off. None if it
-	// is left out.
+	// The supply that it is in. It stands while that has failed or has no feed, and turns on if a limit took that off. None if
+	// it is left out.
 	Supply string `yaml:"supply"`
 }
 
@@ -285,10 +294,12 @@ type Supply struct {
 	// W that it can give.
 	Rated float64 `yaml:"rated"`
 	// Three or more pairs of a load, as a part of that, and the efficiency there, 0 to 1. No loss if it is left out.
-	Efficiency [][2]float64 `yaml:"efficiency"`
+	Efficiency [][2]float64 `yaml:"efficiency,omitempty"`
+	// In place of `efficiency`, what it loses as a part of what it can give: at no load, and by the load and by its square.
+	Loss *[3]float64 `yaml:"loss,omitempty" json:",omitempty"`
 	// Pairs of a load, as a part of what it can give, and seconds: it goes off once its mean load over so many seconds is above
 	// that. Its load goes to the others. It never does if they are left out.
-	Limits [][2]float64 `yaml:"limits"`
+	Limits [][2]float64 `yaml:"limits,omitempty"`
 	// How often it comes on again by itself, -1 for always. It stays off if it is left out.
 	Retries int `yaml:"retries"`
 	// s that it is off before that.
@@ -314,7 +325,7 @@ type Stream struct {
 	// l/min that a circuit of coolant lets pass at 1 kPa.
 	Passes float64 `yaml:"passes"`
 	// What it passes, from the inlet to the outlet.
-	Stages []Stage `yaml:"stages"`
+	Stages []Stage `yaml:"stages,omitempty"`
 	// That of the flow in what a part passes to it, 0 to 1. 0.33 for air and 0 for coolant if it is left out.
 	Exponent *float64 `yaml:"exponent"`
 	// How far a part lives by the fans that it is `behind`, 0 to 1. 0.7 if it is left out.
@@ -328,11 +339,11 @@ type Stream struct {
 // Stage is what stands side by side in a stream.
 type Stage struct {
 	// The names of fans, parts and supplies. Each may hold a range.
-	Past []string `yaml:"past"`
+	Past []string `yaml:"past,omitempty"`
 	// By name, the part of the stream that passes a part. Evenly if it is left out.
-	Share map[string]float64 `yaml:"share"`
+	Share map[string]float64 `yaml:"share,omitempty"`
 	// By name, the fans that a part gets its flow from first. All if it is left out.
-	Behind map[string][]string `yaml:"behind"`
+	Behind map[string][]string `yaml:"behind,omitempty"`
 	// How far all of it mixes before the next stage: 0 for a duct, 1 for all.
 	Mixes float64 `yaml:"mixes"`
 }
@@ -492,9 +503,9 @@ type Room struct {
 	// C below which water forms on what is cold. Loops keep 2 K above that of the rooms that they serve. 10 if it is left out.
 	DewPoint *float64 `yaml:"dewPoint"`
 	// By name, the spaces between rows.
-	Aisles map[string]Aisle `yaml:"aisles"`
+	Aisles map[string]Aisle `yaml:"aisles,omitempty"`
 	// By name.
-	AirHandlers map[string]AirHandler `yaml:"airHandlers"`
+	AirHandlers map[string]AirHandler `yaml:"airHandlers,omitempty"`
 }
 
 // Structure is what warms and cools with the air of a room.
@@ -568,7 +579,7 @@ type Rack struct {
 	// The feed of the fans of the door. The mains if it is left out.
 	DoorFeed string `yaml:"doorFeed"`
 	// By name, what stands in it. The device n1 of the rack r1 is r1/n1.
-	Devices map[string]Device `yaml:"devices"`
+	Devices map[string]Device `yaml:"devices,omitempty"`
 }
 
 // Device is one of a kind in its place.
@@ -580,26 +591,28 @@ type Device struct {
 	// C, for a device in no room. 22 if it is left out.
 	Air *float64 `yaml:"air"`
 	// The feeds that it hangs on, by cord.
-	Feeds []string `yaml:"feeds"`
+	Feeds []string `yaml:"feeds,omitempty"`
 	// The loops that it hangs on, by circuit.
-	Loops []string `yaml:"loops"`
+	Loops []string `yaml:"loops,omitempty"`
 	// Of each part, 0 to 1. 1 if it is left out.
 	Load *float64 `yaml:"load"`
 	// By name of a part, where that differs. W for a part with an `idle` of 0 and a `busy` of 1.
-	Loads map[string]float64 `yaml:"loads"`
+	Loads map[string]float64 `yaml:"loads,omitempty"`
 	// Of its fans, 0 to 1. 1 if it is left out. No fan here follows a temperature.
 	Speed *float64 `yaml:"speed"`
 	// The lowest rack unit that it takes, from 1 at the bottom. Each next one of a range stands on the one before. Only a probe
 	// behind the rack asks for it.
 	RU int `yaml:"ru"`
+	// It stands in its rack, but breathes from the open room and blows into it, as what faces the other way than the rest.
+	Aside bool `yaml:"aside,omitempty" json:",omitempty"`
 }
 
 // Probe reads a temperature: at a rack, or else in a room, in an aisle, at an air handler or in a loop. It names one of them.
 type Probe struct {
 	// The rack that it hangs at.
 	Rack string `yaml:"rack"`
-	// The rack unit at whose middle it hangs, from 1 at the bottom. Behind a rack it reads what the device there blows out. If it
-	// is left out it reads the mean of the rack.
+	// The rack unit at whose middle it hangs, from 1 at the bottom. Behind a rack it reads what the device there blows out. If
+	// it is left out it reads the mean of the rack.
 	RU int `yaml:"ru"`
 	// m from there: to the right as one looks at the front of the rack, away from the rack, and up. Up is what may bring it to
 	// another device. The others change nothing, as there is one temperature in front of a rack and one for an aisle.
@@ -612,11 +625,11 @@ type Probe struct {
 	AirHandler string `yaml:"airHandler"`
 	// The loop.
 	Loop string `yaml:"loop"`
-	// Of a rack: `front`, `rear`, or `door` for behind its cooled door. Of a room: `floor` or `ceiling` for a plenum, or nothing.
-	// Of an air handler or a loop: `supply` or `return`.
+	// Of a rack: `front`, `rear`, or `door` for behind its cooled door. Of a room: `floor` or `ceiling` for a plenum, or
+	// nothing. Of an air handler or a loop: `supply` or `return`.
 	Side string `yaml:"side"`
-	// The feed without which it reads nothing, as that of the PDU that it is plugged into. It draws nothing itself. The mains if
-	// it is left out.
+	// The feed without which it reads nothing, as that of the PDU that it is plugged into. It draws nothing itself. The mains
+	// if it is left out.
 	Feed string `yaml:"feed"`
 	// s by which it trails what is around it: after that time it has gone 63 % of the way. None if it is left out.
 	Lag float64 `yaml:"lag"`
@@ -634,16 +647,19 @@ type Loop struct {
 	Loop string `yaml:"loop"`
 	// C that it gives its coolant, if it can.
 	Set float64 `yaml:"set"`
-	// What the pumps hold: `speed` as a part of the full one, `pressure` in kPa or `flow` in l/min. The speed if it is left out.
+	// What the pumps hold: `speed` as a part of the full one, `pressure` in kPa or `flow` in l/min. The speed if it is left
+	// out.
 	Hold string `yaml:"hold"`
 	// How much of that. The full speed if it is left out.
 	Held *float64 `yaml:"held"`
 	// How many pumps are to run. The others wait, and take over from one that stands or has no power. All if it is left out.
 	Running *int `yaml:"running"`
 	// The feed of each pump. The mains if it is left out.
-	Feeds []string `yaml:"feeds"`
+	Feeds []string `yaml:"feeds,omitempty"`
+	// The devices that its pumps stand in, as `rack/name`. An outlet that one of them is plugged into serves its pumps too.
+	From []string `yaml:"from,omitempty" json:",omitempty"`
 	// The feed of each chiller. The mains if it is left out.
-	ChillerFeeds []string `yaml:"chillerFeeds"`
+	ChillerFeeds []string `yaml:"chillerFeeds,omitempty"`
 }
 
 // UPSKind is a UPS, or a shelf of batteries, that gives power for a while without its feed.
@@ -653,9 +669,9 @@ type UPSKind struct {
 	Rated float64 `yaml:"rated"`
 	// Three or more pairs of a load, as a part of that, and the efficiency there, 0 to 1, while its feed has power. No loss if
 	// it is left out.
-	Efficiency [][2]float64 `yaml:"efficiency"`
+	Efficiency [][2]float64 `yaml:"efficiency,omitempty"`
 	// Pairs of a load and the seconds that a full battery lasts at it. Two or more are fitted. One is enough with `exponent`.
-	Runtimes [][2]float64 `yaml:"runtimes"`
+	Runtimes [][2]float64 `yaml:"runtimes,omitempty"`
 	// By which power of the load a battery with one runtime lasts shorter, 1 to 2. 1.24 if it is left out.
 	Exponent *float64 `yaml:"exponent"`
 	// s that it gives nothing when it goes to its battery, and when it goes back. 0 if it is left out, as of one that always
@@ -664,9 +680,9 @@ type UPSKind struct {
 	// How its battery is filled.
 	Charge Charge `yaml:"charge"`
 	// Pairs of a load and seconds, as of a supply, while its feed has power. What goes off so is dark until `ups/reset`.
-	Limits [][2]float64 `yaml:"limits"`
+	Limits [][2]float64 `yaml:"limits,omitempty"`
 	// The same while it is on its battery.
-	BatteryLimits [][2]float64 `yaml:"batteryLimits"`
+	BatteryLimits [][2]float64 `yaml:"batteryLimits,omitempty"`
 }
 
 // Charge says how a battery is filled.
@@ -708,22 +724,36 @@ type Capping struct {
 	Feed string `yaml:"feed"`
 	// W. The rating of the breaker of that feed if it is left out.
 	Limit float64 `yaml:"limit"`
-	// The devices that it caps: racks for all in them, as `r{1..4}`, or devices, as `r1/n{1..8}`. All that hang on the feed if it
-	// is left out.
-	Of []string `yaml:"of"`
+	// The devices that it caps: racks for all in them, as `r{1..4}`, or devices, as `r1/n{1..8}`. All that hang on the feed if
+	// it is left out.
+	Of []string `yaml:"of,omitempty"`
 	// W below which no device of it is capped, at the cords that the limit is of. If it is left out, what one draws with its
 	// parts as low as they go, or 0 for one that is outside.
 	Floor *float64 `yaml:"floor"`
-	// W that a device draws at most, for those that are outside. It has to be said if there is one. Of the others it is what they
-	// draw with all of their load.
+	// W that a device draws at most, for those that are outside. It has to be said if there is one. Of the others it is what
+	// they draw with all of their load.
 	Most *float64 `yaml:"most"`
+}
+
+// Pod is a part of a plant that can be worked out by itself. With an aisle it is the racks that share its air, mostly two rows
+// that face each other. With a room it is all that stands there. With neither it is racks on the open floor: one alone, or whole
+// rows.
+type Pod struct {
+	// The cold aisle, as `hall/c1`. All racks that breathe from it are in the pod. Floor, air handlers and room are not its
+	// own.
+	Aisle string `yaml:"aisle"`
+	// The room, if it shares that with nobody. Its air handlers are the pod's too.
+	Room string `yaml:"room"`
+	// Its racks, as `r{1..8}`, with all in them, and devices that stand in the room, or in none, without a rack. Racks on the
+	// open floor are at no aisle that is contained, and all of them are in one room.
+	Of []string `yaml:"of,omitempty"`
 }
 
 // Job is a load that goes up and down on many devices at once. While it runs, it takes the place of their own load.
 type Job struct {
 	Origin `yaml:",inline"`
 	// The devices that it runs on, as `r1/n{1..8}`, or parts of them, as `r1/n1/gpu{1..4}`. A device has one job at most.
-	Of []string `yaml:"of"`
+	Of []string `yaml:"of,omitempty"`
 	// The load while it is high, as that of a device. Of a device that is outside: a part of its draw, in proportion to `low`.
 	High float64 `yaml:"high"`
 	// The load while it is low.

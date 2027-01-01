@@ -96,3 +96,14 @@ func TestFace(t *testing.T) {
 	dark, _ := one.Air(0, 0, 20, 40)
 	near(t, "so does a dark one", dark.Temperature, 20, 0)
 }
+
+// A device that stands has the air of its cold side around it, whichever way next to nothing goes.
+func TestStillAirIsOfTheColdSide(t *testing.T) {
+	f := Face{Intake: Passage{Full: 0.05, Stops: 100, Line: 0.6}, Total: Passage{Full: 0.06, Stops: 100, Line: 0.6}}
+	for _, pressure := range []float64{-1e-9, 0, 1e-9} {
+		air, _ := f.Air(0, pressure, 20, 40)
+		near(t, "the air of one that stands", air.Temperature, 20, 0.01)
+	}
+	blown, _ := f.Air(0, -10, 20, 40)
+	near(t, "the air of one that is blown through backwards", blown.Temperature, 40, 1e-9)
+}

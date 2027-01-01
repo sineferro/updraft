@@ -1,0 +1,34 @@
+# updraft's example power in the form of the roost. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Plant
+kinds:
+  breakers:
+    row: {from: read-off-a-figure, points: [[1.11, 1100], [1.2, 310], [1.395, 100], [1.55, 60], [1.8, 33]], testedFrom: [0, 1]}
+  ups:
+    cabinet:
+      from: invented
+      rated: 10000
+      efficiency: [[0.25, 0.95], [0.5, 0.965], [1, 0.96]]
+      runtimes: [[1, 300]]
+      exponent: 1.24
+      transfer: 0.008
+      charge: {watts: 1500, seconds: 1533, knee: 0.217}
+  capping:
+    # cut and target are published; the rest is invented.
+    rack: {from: invented, cut: 0.97, target: 0.95, release: 0.9, window: 7, delay: 16, hold: 30, raise: 0.05}
+feeds:
+  "a{1..3}": {breaker: row, rating: 25000, from: invented}
+  "b{1..3}": {breaker: row, rating: 25000, from: invented}
+  utility: {breaker: row, rating: 16000, from: invented}
+  ups: {on: utility, ups: cabinet}
+capping:
+  "hold-a{1..3}": {kind: rack, feed: "a{1..3}", from: invented}
+  "hold-b{1..3}": {kind: rack, feed: "b{1..3}", from: invented}
+jobs:
+  training: {of: ["train{1..5}"], high: 1, low: 0.05, period: 1, share: 0.5, from: invented}
+stands:
+  devices:
+    "large{1..4}": {device: large, feeds: [a1, b1]}
+    "small{1..4}": {device: small, feeds: [a2, b2]}
+    "train{1..5}": {device: large, feeds: [a3, b3]}
+    "box{1..4}": {device: box, feeds: [ups]}

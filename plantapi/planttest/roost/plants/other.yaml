@@ -1,0 +1,7 @@
+# None of the names of suite.
+apiVersion: roost/v1
+kind: Plant
+feeds: {z: {}}
+stands:
+  devices:
+    box: {device: box, feeds: [z], air: 22}

@@ -112,7 +112,18 @@ func (m *Model) Step(s State, told Told, seconds float64) (State, Output, error)
 		return State{}, Output{}, err
 	}
 	out := Output{of: m.digest}
-	air := make([]room.Flows, len(m.rooms))
+	if err := m.steps(&next, seconds, &out, nil); err != nil {
+		return State{}, Output{}, err
+	}
+	if err := m.check(&next); err != nil { // nothing is to go on from a number that is none
+		return State{}, Output{}, err
+	}
+	next.Pods = nil // what they owed each other is no more, as all is worked out at once
+	return next, out, nil
+}
+
+// steps lets some seconds pass. x is for a hall whose pods are worked out elsewhere, and nil for a whole plant.
+func (m *Model) steps(next *State, seconds float64, out *Output, x *exchange) error {
 	for left := seconds; left >= instant; {
 		h := min(left, m.step-next.Into)
 		if m.step-next.Into < instant {
@@ -122,18 +133,18 @@ func (m *Model) Step(s State, told Told, seconds float64) (State, Output, error)
 		for i := range m.loops {
 			// A longer step than a loop can bear would swing between it and its devices.
 			most := m.loops[i].longest(next.Loops[i].Flows)
-			if math.IsInf(most, 1) && len(m.pumps(&next, i, live)) > 0 { // they start, and how much they move is not known yet
+			if math.IsInf(most, 1) && len(m.pumps(next, i, live)) > 0 { // they start, and how much they move is not known yet
 				most = m.loops[i].least
 			}
 			h = min(h, most)
 		}
-		went, err := m.advance(&next, h, air, &out)
+		went, err := m.advance(next, h, out, x)
 		if err != nil {
-			return State{}, Output{}, err
+			return err
 		}
 		left -= went
 	}
-	return next, out, nil
+	return nil
 }
 
 // longest is loop.Output.Longest for the flows that a loop has now.
@@ -148,12 +159,20 @@ func (l *circuit) longest(flows []float64) float64 {
 	return l.spec.Volume / 8 / sum
 }
 
+// Tell returns the state with what devices outside do, without that any time passes. Nothing that is given is changed.
+func (m *Model) Tell(s State, told Told) (State, error) { return m.take(s, told) }
+
 // take returns a copy of a state that may be changed but for the lists of its devices, with what was told in it.
 func (m *Model) take(s State, told Told) (State, error) {
 	if err := m.check(&s); err != nil {
 		return State{}, err
 	}
 	s = s.copied()
+	for i := range m.devices { // a state of before the file said other air would keep it for ever
+		if d := &m.devices[i]; d.room == none {
+			s.Devices[i].Air.Temperature, s.Devices[i].Air.Sensor = d.air, d.air
+		}
+	}
 	if s.Step != m.step {
 		s.Since, s.Step, s.Steps, s.Into = m.Seconds(s), m.step, 0, 0
 		for i := range s.Jobs { // one may be played by this step that went by its mean, or the other way round
@@ -196,18 +215,22 @@ func (s State) copied() State {
 const soonest = 1e-6
 
 // advance takes one step of at most h seconds, and returns how long it was: less if something happens to the power before.
-func (m *Model) advance(s *State, h float64, air []room.Flows, out *Output) (float64, error) {
+func (m *Model) advance(s *State, h float64, out *Output, x *exchange) (float64, error) {
 	began, live := m.Seconds(*s), m.tree.Live(s.Feeds, s.On)
 	h = min(h, m.jobTurns(s), m.chillerTurns(s, live))
 	bodies, err := m.runDevices(s, live, h, out)
+	if err == nil {
+		err = x.begin(s, live, h, out)
+	}
 	if err != nil {
 		return 0, err
 	}
 	// What a device draws goes by its temperatures at the start, so this is the same for a shorter step.
 	in := feeds.Input{On: s.On, Drawn: m.drawn(s, live, out), Swings: m.swings(out)}
+	x.draws(&in, live)
 	next, now, took := m.tree.Step(s.Feeds, in, h)
-	turns := m.beginCapping(s, now, out)
-	turns = max(min(turns, m.supplyTurns(s, live, out, min(turns, took))), soonest)
+	turns := min(m.beginCapping(s, now, out), x.turns())
+	turns = max(min(turns, x.supplies(m.supplyTurns(s, live, out, min(turns, took)))), soonest)
 	if turns < took {
 		next, now, took = m.tree.Step(s.Feeds, in, turns)
 	}
@@ -219,17 +242,17 @@ func (m *Model) advance(s *State, h float64, air []room.Flows, out *Output) (flo
 	}
 	if took < h {
 		h = took
-		if bodies, err = m.runDevices(s, live, h, out); err != nil {
+		if bodies, err = m.runDevices(s, live, h, out); err == nil {
+			err = x.begin(s, live, h, out)
+		}
+		if err != nil {
 			return 0, err
 		}
 	}
 	for i := range bodies {
 		s.Devices[i].Inside = bodies[i]
 	}
-	s.Into += h
-	if m.step-s.Into < instant {
-		s.Steps, s.Into = s.Steps+1, 0
-	}
+	m.pass(s, h)
 	m.turnFeeds(s.Feeds, next, began, out)
 	m.darken(s, began, out)
 	m.stopChillers(s, live, began, out)
@@ -245,11 +268,18 @@ func (m *Model) advance(s *State, h float64, air []room.Flows, out *Output) (flo
 		rooms[i] = m.roomInput(s, i, live, out)
 	}
 	out.Rooms = make([]room.Output, len(m.rooms))
+	if err := x.air(s, rooms, h, out); err != nil {
+		return 0, err
+	}
 	for i := range m.rooms {
-		s.Rooms[i].Air, out.Rooms[i] = m.rooms[i].model.StepOn(s.Rooms[i].Air, rooms[i], &air[i], h)
+		s.Rooms[i].Air, out.Rooms[i] = m.rooms[i].model.StepOn(s.Rooms[i].Air, rooms[i], &m.air[i], h)
+	}
+	if err := x.end(s, out); err != nil {
+		return 0, err
 	}
 	out.Loops = make([]loop.Output, len(m.loops))
 	inputs := m.loopInputs(s, live, out)
+	x.branches(inputs, h)
 	for _, i := range m.coolest {
 		l := &s.Loops[i]
 		l.Coolant, out.Loops[i] = m.loops[i].model.Step(l.Coolant, inputs[i], h)
@@ -261,6 +291,14 @@ func (m *Model) advance(s *State, h float64, air []room.Flows, out *Output) (flo
 	m.settleProbes(s, h, out)
 	m.mark(s, out)
 	return h, nil
+}
+
+// pass moves a state on by some seconds of its grid.
+func (m *Model) pass(s *State, h float64) {
+	s.Into += h
+	if m.step-s.Into < instant {
+		s.Steps, s.Into = s.Steps+1, 0
+	}
 }
 
 // runDevices works out what each device does in h seconds. It returns their insides after them, and changes no state.
@@ -291,7 +329,7 @@ func (m *Model) runDevices(s *State, live []bool, h float64, out *Output) ([]ins
 				in.Load = use.at(state, d, job.high)
 			}
 		}
-		if bounds := m.bounds(d, caps); len(bounds) > 0 {
+		if bounds := m.bounds(d, state, caps); len(bounds) > 0 {
 			err = d.kind.held(state.Inside, &in, bounds)
 		}
 		if err == nil {
@@ -649,7 +687,7 @@ func (m *Model) mark(s *State, out *Output) {
 			state.Marks.Parts = nil
 		}
 	}
-	for i := range m.loops {
+	for i := range out.Loops { // a pod has none
 		turn(&s.Loops[i].Wet, out.Loops[i].Wet, LoopWet, LoopDry, m.loops[i].name)
 	}
 }

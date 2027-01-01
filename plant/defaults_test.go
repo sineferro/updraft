@@ -50,7 +50,7 @@ func bare() Plant {
 	}
 }
 
-// The page of the plant file is made of comments, and they name the numbers that New fills in. Each is what New takes.
+// The comments of a Plant name the numbers that New fills in. Each is what New takes.
 func TestCommentsNameWhatIsFilledIn(t *testing.T) {
 	comments := commentsOf(t, "spec.go")
 	type words struct{ of, are string }

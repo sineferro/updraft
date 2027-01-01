@@ -24,7 +24,8 @@ const none = -1
 // shortest is the shortest step that a loop may ask for, in seconds.
 const shortest = 0.01
 
-// Model is a plant that is ready to step. It does not change, and may be used by many at once.
+// Model is a plant that is ready to step. What it is of does not change, and it may be used by many at once. It keeps the flows
+// of air of the last step of each room, which makes no difference to what comes of a step.
 type Model struct {
 	step     float64
 	tree     *feeds.Tree
@@ -46,11 +47,13 @@ type Model struct {
 	byCapper index
 	byJob    index
 	byProbe  index
+	pods     []pod
 	filled   []Filled
 	origins  map[From]int
 	stated   []Stated
 	unmoving []string
-	digest   string // of names
+	digest   string       // see wired
+	air      []room.Flows // by room, kept from one Step to the next
 }
 
 type feed struct {
@@ -61,6 +64,7 @@ type feed struct {
 	other   int         // the feed that its switch turns to, or none
 	ups     *backup.UPS // nil if it is none
 	standby *feeds.Generator
+	turns   bool // it has a transfer switch
 	pdu     int  // that it is a part of, or none
 	within  bool // that, as a bank or an outlet
 }
@@ -159,6 +163,8 @@ type compiler struct {
 	kinds map[string]*deviceKind // by name and coolants
 	m     *Model
 	cords []plug // that have no outlet yet
+	// The devices that the pumps of a loop stand in, by its name.
+	pumpsIn map[string][]string
 }
 
 // New returns the model of a plant. An error says in which place of the plant what is wrong.
@@ -168,18 +174,18 @@ func New(p Plant) (*Model, error) {
 		return nil, err
 	}
 	c := compiler{filler: filler{map[string]float64{}}, plant: p, kinds: map[string]*deviceKind{},
-		m: &Model{origins: counted, stated: groups}}
+		m: &Model{origins: counted, stated: groups}, pumpsIn: map[string][]string{}}
 	c.m.step = c.or("/step", p.Step, 1)
 	if !(c.m.step >= 0.001 && c.m.step <= 3600) {
 		return nil, errors.New("/step: from 0.001 to 3600 seconds")
 	}
 	for _, part := range []func() error{c.kindsAlone, c.feeds, c.loops, c.rooms, c.racks, c.devices, c.plugIn, c.probes, c.jobs,
-		c.cappings, c.finish} {
+		c.cappings, c.pods, c.finish} {
 		if err := part(); err != nil {
 			return nil, err
 		}
 	}
-	c.m.filled, c.m.digest = c.list(), c.m.names()
+	c.m.filled, c.m.digest, c.m.air = c.list(), c.m.wired(), make([]room.Flows, len(c.m.rooms))
 	return c.m, nil
 }
 
@@ -375,7 +381,8 @@ func (c *compiler) feeds() error {
 			specs[i].Generator = &feeds.Generator{Starts: *g.Starts}
 		}
 		c.m.feeds = append(c.m.feeds, feed{name: f.name, breaker: specs[i].Breaker, rating: f.spec.Rating, on: on, other: other,
-			ups: specs[i].UPS, standby: specs[i].Generator, pdu: none, within: strings.Contains(f.name, "/")})
+			ups: specs[i].UPS, standby: specs[i].Generator, turns: specs[i].Switch != nil, pdu: none,
+			within: strings.Contains(f.name, "/")})
 	}
 	for i, p := range c.m.pdus {
 		c.m.feeds[p.inlet].pdu = i
@@ -499,6 +506,9 @@ func (c *compiler) loops() error {
 		}
 		if made.chillOn, err = c.onFeeds(allNumbered(l.spec.ChillerFeeds, l.number), l.name); err != nil {
 			return fmt.Errorf("%s/chillerFeeds: %w", at, err)
+		}
+		if len(l.spec.From) > 0 {
+			c.pumpsIn[l.name] = allNumbered(l.spec.From, l.number)
 		}
 		if n := len(l.spec.Feeds); n != 0 && n != kind.Pumps {
 			return fmt.Errorf("%s/feeds: one for each of its %d pumps, or none", at, kind.Pumps)
@@ -684,7 +694,8 @@ func (c *compiler) rooms() error {
 		if r.spec.Structure == (Structure{}) {
 			c.or(at+"/structure/stores", nil, 0)
 		}
-		if h.aisles, err = each(at+"/aisles", r.spec.Aisles); err != nil {
+		// The open side of a row is an aisle, as row-1/front.
+		if h.aisles, err = eachWithout("{} ", at+"/aisles", r.spec.Aisles); err != nil {
 			return err
 		}
 		h.byAisle = indexOf(h.aisles)
@@ -880,6 +891,13 @@ func (c *compiler) devices() error {
 	for i, d := range c.m.devices {
 		c.m.byDevice[d.name] = i
 	}
+	for i := range c.m.loops {
+		for _, name := range c.pumpsIn[c.m.loops[i].name] {
+			if _, err := c.m.byDevice.find("device", name); err != nil {
+				return fmt.Errorf("/loops/%s/from: %w", c.m.loops[i].name, err)
+			}
+		}
+	}
 	return nil
 }
 
@@ -889,6 +907,9 @@ func (c *compiler) device(d entry[Device], in *rack) error {
 	}
 	made := device{name: d.name, written: d.written, room: none, machine: none, load: 1, loads: d.spec.Loads, speed: 1,
 		job: none, rack: none}
+	if d.spec.Aside && in == nil {
+		return errors.New("aside: it stands in no rack")
+	}
 	var err error
 	coolants := make([]float64, len(d.spec.Loops))
 	for i, name := range allNumbered(d.spec.Loops, d.number) {
@@ -944,7 +965,7 @@ func (c *compiler) device(d entry[Device], in *rack) error {
 	if err := c.settings(&made, d.spec); err != nil {
 		return err
 	}
-	c.stand(&made, in)
+	c.stand(&made, in, d.spec.Aside)
 	c.m.devices = append(c.m.devices, made)
 	return nil
 }
@@ -1015,12 +1036,12 @@ func (k *deviceKind) loadFits(part int, load float64) error {
 }
 
 // stand puts a device into its room.
-func (c *compiler) stand(made *device, in *rack) {
+func (c *compiler) stand(made *device, in *rack, aside bool) {
 	if made.room == none {
 		return
 	}
 	h, number := &c.m.rooms[made.room], len(c.m.devices)
-	if in == nil || made.kind.face.Total.Full == 0 {
+	if in == nil || aside || made.kind.face.Total.Full == 0 {
 		h.loose = append(h.loose, number)
 		return
 	}

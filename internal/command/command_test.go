@@ -58,36 +58,84 @@ func TestReference(t *testing.T) {
 	}
 }
 
+// The roost of the examples, and two of its plants.
 const (
-	hall  = "examples/hall.yaml"
-	power = "examples/power.yaml"
+	roost = "examples/roost"
+	hall  = "hall"
+	power = "power"
 )
+
+// on is a command on a plant of the examples.
+func on(command, plant string, more ...string) []string {
+	return append([]string{command, "--roost", roost, plant}, more...)
+}
+
+// story is the file of a scenario of the examples.
+func story(name string) string { return "examples/scenarios/" + name + ".yaml" }
+
+// changed is the roost of the examples with a text of one of its files replaced.
+func changed(t *testing.T, file, old, by string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(roost)); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, file)
+	text, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(text), old) {
+		t.Fatalf("%s has no %q: %v", file, old, err)
+	}
+	if err := os.WriteFile(path, []byte(strings.Replace(string(text), old, by, 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// tiny is a roost with a plant p, and a device box with one part, which part says from its busy watts on.
+func tiny(t *testing.T, part, plant string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for file, text := range map[string]string{
+		"roost.yaml":       "apiVersion: roost/v1\nkind: Roost\n",
+		"devices/box.yaml": "apiVersion: roost/v1\nkind: Device\nfrom: invented\nparts: {all: {busy: " + part + "}}\n",
+		"plants/p.yaml":    "apiVersion: roost/v1\nkind: Plant\n" + plant,
+	} {
+		path := filepath.Join(dir, file)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
 
 // What the examples print is held in full. After a change that is meant, make reference writes it anew: read the difference.
 func TestStories(t *testing.T) {
 	for name, args := range map[string][]string{
-		"check":                {"check", hall},
-		"rest":                 {"rest", hall},
-		"lost-feed":            {"run", hall, "examples/lost-feed.yaml"},
-		"lost-feed-shed":       {"run", hall, "examples/lost-feed-shed.yaml"},
-		"lost-air-handler":     {"run", hall, "examples/lost-air-handler.yaml"},
-		"lost-pump":            {"run", hall, "examples/lost-pump.yaml"},
-		"power-capped":         {"run", power, "examples/power-capped.yaml"},
-		"power-small-supplies": {"run", power, "examples/power-small-supplies.yaml"},
-		"power-battery":        {"run", power, "examples/power-battery.yaml"},
-		"power-swing":          {"run", power, "examples/power-swing.yaml"},
-		"power-steady":         {"run", power, "examples/power-steady.yaml"},
-		"chain-rest":           {"rest", "examples/chain.yaml"},
-		"lost-chillers":        {"run", "examples/chain.yaml", "examples/lost-chillers.yaml"},
-		"lost-chillers-series": {"run", "examples/chain.yaml", "examples/lost-chillers.yaml", "--series", "csv"},
-		"lost-utility":         {"run", "examples/generator.yaml", "examples/lost-utility.yaml"},
-		"lost-utility-series":  {"run", "examples/generator.yaml", "examples/lost-utility.yaml", "--series", "csv"},
-		"lost-pdu":             {"run", "examples/pdus.yaml", "examples/lost-pdu.yaml"},
-		"lost-pdu-series":      {"run", "examples/pdus.yaml", "examples/lost-pdu.yaml", "--series", "csv"},
-		"check-pdus":           {"check", "examples/pdus.yaml"},
-		"report":               {"report", power, "examples/power-small-supplies.yaml"},
-		"power-rest":           {"rest", power},
-		"lost-pump-series":     {"run", hall, "examples/lost-pump.yaml", "--series", "csv", "--of", "liquid/t1"},
+		"check":                on("check", hall),
+		"rest":                 on("rest", hall),
+		"lost-feed":            on("run", hall, story("lost-feed")),
+		"lost-feed-shed":       on("run", hall, story("lost-feed-shed")),
+		"lost-air-handler":     on("run", hall, story("lost-air-handler")),
+		"lost-pump":            on("run", hall, story("lost-pump")),
+		"power-capped":         on("run", power, story("power-capped")),
+		"power-small-supplies": on("run", power, story("power-small-supplies")),
+		"power-battery":        on("run", power, story("power-battery")),
+		"power-swing":          on("run", power, story("power-swing")),
+		"power-steady":         on("run", power, story("power-steady")),
+		"chain-rest":           on("rest", "chain"),
+		"lost-chillers":        on("run", "chain", story("lost-chillers")),
+		"lost-chillers-series": on("run", "chain", story("lost-chillers"), "--series", "csv"),
+		"lost-utility":         on("run", "generator", story("lost-utility")),
+		"lost-utility-series":  on("run", "generator", story("lost-utility"), "--series", "csv"),
+		"lost-pdu":             on("run", "pdus", story("lost-pdu")),
+		"lost-pdu-series":      on("run", "pdus", story("lost-pdu"), "--series", "csv"),
+		"check-pdus":           on("check", "pdus"),
+		"report":               on("report", power, story("power-small-supplies")),
+		"power-rest":           on("rest", power),
+		"lost-pump-series":     on("run", hall, story("lost-pump"), "--series", "csv", "--of", "liquid/t1"),
 	} {
 		got, _ := run(t, exitcode.Done, args...)
 		path := filepath.Join("internal/command/testdata", name+".txt")
@@ -107,22 +155,38 @@ func TestStories(t *testing.T) {
 	}
 }
 
-// The guide and the README show parts of what the examples print, as they are.
+// The guides and the README show parts of what is printed, as it is. A yaml block whose first line is a comment with a path
+// below my-site is a file, which the commands after it on that page go by.
 func TestThePagesShowWhatIsPrinted(t *testing.T) {
 	shown := 0
-	for _, page := range []string{"README.md", "docs/guide.md"} {
+	for _, page := range []string{"README.md", "docs/guide.md", "docs/guides/plant.md"} {
 		text, err := os.ReadFile(page)
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, block := range strings.Split(string(text), "```console\n")[1:] {
-			block, _, _ = strings.Cut(block, "```")
+		site := t.TempDir()
+		for at, block := range strings.Split(string(text), "```") {
+			kind, block, _ := strings.Cut(block, "\n")
 			first, rest, _ := strings.Cut(block, "\n")
-			args := strings.Fields(strings.TrimPrefix(first, "$ updraft "))
-			got, _ := run(t, exitcode.Done, args...)
-			for _, piece := range strings.Split(rest, "...\n") {
-				if shown++; !strings.Contains(got, piece) {
-					t.Errorf("%s: %v does not print this:\n%s", page, args, piece)
+			switch file, isFile := strings.CutPrefix(first, "# my-site/"); {
+			case at%2 == 1 && kind == "yaml" && isFile:
+				path := filepath.Join(site, file)
+				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, []byte(block), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			case at%2 == 1 && kind == "console":
+				args := strings.Fields(strings.TrimPrefix(first, "$ updraft "))
+				for i := range args {
+					args[i] = strings.Replace(args[i], "my-site", site, 1)
+				}
+				got, _ := run(t, exitcode.Done, args...)
+				for _, piece := range strings.Split(rest, "...\n") {
+					if shown++; !strings.Contains(got, piece) {
+						t.Errorf("%s: %v does not print this:\n%s", page, args, piece)
+					}
 				}
 			}
 		}
@@ -135,38 +199,38 @@ func TestThePagesShowWhatIsPrinted(t *testing.T) {
 // While a room has no answer the end of a run says so, in words, in JSON and in a series. With air it says nothing of the kind.
 func TestARoomWithoutAnAnswerIsNamed(t *testing.T) {
 	const header = "apiVersion: updraft/v1\nkind: Scenario\nlasts: 1m\nevery: 30s\nacts:\n"
-	const words = "hall is out of range"
-	// With all cold aisles shut no air of the room comes into the floor by an open one.
-	text, err := os.ReadFile(hall)
-	if err != nil {
-		t.Fatal(err)
+	const words = "small is out of range"
+	// With no leak in its floor or its cold aisle, which is closed, and no tiles beside that, the aisle gets no air once the air
+	// handlers are off.
+	shut := changed(t, "halls/small.yaml", "floor: {volume: 60, leak: 1.2}\n  aisles:\n    cold: {leak: 3, opening: 120}",
+		"floor: {volume: 60}\n  aisles:\n    cold: {opening: 120}")
+	onShut := func(command string, more ...string) []string {
+		return append([]string{command, "--roost", shut, "chain"}, more...)
 	}
-	shut := write(t, strings.NewReplacer("side: cold, volume: 14}", "side: cold, volume: 14, contained: true}",
-		"side: hot, volume: 14, contained: true}", "side: hot, volume: 14}").Replace(string(text)))
-	out := write(t, header+"  - {at: 10s, do: airHandler/off, of: \"hall/unit-{1..3}\"}\n")
-	printed, _ := run(t, exitcode.Done, "run", shut, out)
+	out := write(t, header+"  - {at: 10s, do: airHandler/off, of: \"small/crah{1..2}\"}\n")
+	printed, _ := run(t, exitcode.Done, onShut("run", out)...)
 	if !strings.Contains(printed, "room/out-of-range") || !strings.Contains(printed, words) {
 		t.Errorf("without air this is printed:\n%s", printed)
 	}
-	if page, _ := run(t, exitcode.Done, "report", shut, out); !strings.Contains(page, words) {
+	if page, _ := run(t, exitcode.Done, onShut("report", out)...); !strings.Contains(page, words) {
 		t.Error("the report does not say it")
 	}
-	if printed, _ = run(t, exitcode.Done, "run", shut, out, "--json"); !strings.Contains(printed, `"outOfRange":true`) {
+	if printed, _ = run(t, exitcode.Done, onShut("run", out, "--json")...); !strings.Contains(printed, `"outOfRange":true`) {
 		t.Error("the JSON does not have it")
 	}
-	printed, _ = run(t, exitcode.Done, "run", shut, out, "--series", "json")
+	printed, _ = run(t, exitcode.Done, onShut("run", out, "--series", "json")...)
 	var marks []float64
 	for line := range strings.Lines(printed) {
 		var at map[string]float64
 		if err := json.Unmarshal([]byte(line), &at); err != nil {
 			t.Fatal(err)
 		}
-		marks = append(marks, at["rooms/hall/outOfRange"])
+		marks = append(marks, at["rooms/small/outOfRange"])
 	}
 	if !slices.Equal(marks, []float64{0, 1, 1}) {
 		t.Errorf("the series has the marks %v", marks)
 	}
-	if printed, _ = run(t, exitcode.Done, "rest", shut); strings.Contains(printed, words) {
+	if printed, _ = run(t, exitcode.Done, onShut("rest")...); strings.Contains(printed, words) {
 		t.Error("it is said of a hall with air")
 	}
 }
@@ -186,7 +250,7 @@ func TestJSON(t *testing.T) {
 		Numbers map[string]int
 		Filled  []struct{ Place string }
 	}
-	text, _ := run(t, exitcode.Done, "run", hall, "examples/lost-feed.yaml", "--json")
+	text, _ := run(t, exitcode.Done, on("run", hall, story("lost-feed"), "--json")...)
 	if err := json.Unmarshal([]byte(text), &ended); err != nil {
 		t.Fatal(err)
 	}
@@ -199,23 +263,24 @@ func TestJSON(t *testing.T) {
 		st.Devices["row1-1/n1"].Live || ended.Numbers["invented"] == 0 || len(ended.Filled) == 0 {
 		t.Errorf("it ended as %.300s", text)
 	}
-	text, _ = run(t, exitcode.Done, "rest", hall, "--json")
+	text, _ = run(t, exitcode.Done, on("rest", hall, "--json")...)
 	if !strings.Contains(text, `"rooms":{"hall":{"temperature":`) || !strings.Contains(text, `"filled":[`) {
 		t.Errorf("rest prints %.200s", text)
 	}
-	text, _ = run(t, exitcode.Done, "check", hall, "--json")
-	if !strings.Contains(text, `"devices":200`) || !strings.Contains(text, `"place":"/kinds/devices/node/line","is":0.6`) {
+	text, _ = run(t, exitcode.Done, on("check", hall, "--json")...)
+	const filled = `"place":"/halls/hall/physics/aisles/row1/front/depth","is":1200`
+	if !strings.Contains(text, `"devices":200`) || !strings.Contains(text, filled) {
 		t.Errorf("check prints %.200s", text)
 	}
 }
 
 func TestSeries(t *testing.T) {
-	text, _ := run(t, exitcode.Done, "run", hall, "examples/lost-pump.yaml", "--series", "csv", "--of", "liquid/t1")
+	text, _ := run(t, exitcode.Done, on("run", hall, story("lost-pump"), "--series", "csv", "--of", "liquid/t1")...)
 	rows, err := csv.NewReader(strings.NewReader(text)).ReadAll()
 	if err != nil || len(rows) != 1+110/5+1 || rows[0][0] != "seconds" || rows[len(rows)-1][0] != "110" {
 		t.Fatalf("%d rows, %v", len(rows), err)
 	}
-	text, _ = run(t, exitcode.Done, "run", hall, "examples/lost-pump.yaml", "--series", "json", "--of", "liquid/t1")
+	text, _ = run(t, exitcode.Done, on("run", hall, story("lost-pump"), "--series", "json", "--of", "liquid/t1")...)
 	lines := strings.Split(strings.TrimSpace(text), "\n")
 	var last map[string]float64
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &last); err != nil {
@@ -232,8 +297,8 @@ func TestSeries(t *testing.T) {
 		}
 	}
 	// A run that starts at a temperature has no line for its start, as nothing went on before.
-	story := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 3s\nevery: 1s\nstartsAt: 25\n")
-	text, _ = run(t, exitcode.Done, "run", hall, story, "--series", "json")
+	at := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 3s\nevery: 1s\nstartsAt: 25\n")
+	text, _ = run(t, exitcode.Done, on("run", hall, at, "--series", "json")...)
 	if lines := strings.Count(text, "\n"); lines != 3 || !strings.Contains(text, `"seconds":1}`) {
 		t.Errorf("%d lines: %.300s", lines, text)
 	}
@@ -241,12 +306,11 @@ func TestSeries(t *testing.T) {
 
 // An act has its own time, whatever the times of the series are, and what is wrong at rest already is told at 0.
 func TestWhenThingsHappen(t *testing.T) {
-	plant := write(t, "apiVersion: updraft/v1\nkind: Plant\nfeeds: {a: {}}\n"+
-		"kinds: {devices: {box: {parts: {all: {busy: 1, stores: 100, toAir: 1, limit: 50}}}}}\n"+
-		"devices: {b: {kind: box, feeds: [a], loads: {all: 40}, air: 25}}\n")
-	story := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 20s\nevery: 10s\n"+
+	dir := tiny(t, "40, stores: 100, toAir: 1, limit: 50",
+		"feeds: {a: {}}\nstands: {devices: {b: {device: box, feeds: [a], air: 25}}}\n")
+	acts := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 20s\nevery: 10s\n"+
 		"acts: [{at: 12500ms, do: feed/off, of: a}]\n")
-	text, _ := run(t, exitcode.Done, "run", plant, story)
+	text, _ := run(t, exitcode.Done, "run", "--roost", dir, "p", acts)
 	want := `AT     WHAT             OF
 0s     part/over-limit  b/all
 12.5s  > feed/off       a
@@ -258,12 +322,12 @@ func TestWhenThingsHappen(t *testing.T) {
 
 // How far the lines of a series are apart changes nothing but the lines: not what happens, and no line that two series share.
 func TestLinesOfASeriesChangeNothing(t *testing.T) {
-	story := func(every string) string {
+	acts := func(every string) string {
 		return write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 42s\n"+every+
 			"acts: [{at: 3500ms, do: pumps/run, of: plates, to: 0}, {at: 20s, do: pumps/run, of: plates, to: 2}]\n")
 	}
 	lines := func(every string) (at []float64, by map[float64]string) {
-		text, _ := run(t, exitcode.Done, "run", hall, story("every: "+every+"\n"), "--series", "json", "--of", "liquid/t1")
+		text, _ := run(t, exitcode.Done, on("run", hall, acts("every: "+every+"\n"), "--series", "json", "--of", "liquid/t1")...)
 		by = map[float64]string{}
 		for line := range strings.Lines(text) {
 			var is struct {
@@ -276,13 +340,13 @@ func TestLinesOfASeriesChangeNothing(t *testing.T) {
 		}
 		return at, by
 	}
-	want, _ := run(t, exitcode.Done, "run", hall, story(""), "--json")
+	want, _ := run(t, exitcode.Done, on("run", hall, acts(""), "--json")...)
 	_, fine := lines("250ms")
 	for _, c := range []struct {
 		every  string
 		number int
 	}{{"250ms", 169}, {"1s", 43}, {"3500ms", 13}, {"7s", 7}} {
-		if got, _ := run(t, exitcode.Done, "run", hall, story("every: "+c.every+"\n"), "--json"); got != want {
+		if got, _ := run(t, exitcode.Done, on("run", hall, acts("every: "+c.every+"\n"), "--json")...); got != want {
 			t.Errorf("with every %s it ends otherwise than without", c.every)
 		}
 		at, by := lines(c.every)
@@ -299,9 +363,9 @@ func TestLinesOfASeriesChangeNothing(t *testing.T) {
 
 // The line of a rack is that of its worst device, and racks share a line only if they are alike.
 func TestARackIsAsBadAsItsWorstDevice(t *testing.T) {
-	story := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 30s\n"+
+	acts := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 30s\n"+
 		"acts: [{at: 1s, do: fan/off, of: \"row2-1/n1/fan{1..3}\"}]\n")
-	text, _ := run(t, exitcode.Done, "run", hall, story)
+	text, _ := run(t, exitcode.Done, on("run", hall, acts)...)
 	for _, line := range []string{"\nrow2-1            11.5  22.3     63 % ", "\nrow2-2 to row2-4  11.5  22.3     98 % "} {
 		if !strings.Contains(text, line) {
 			t.Errorf("%q is not in\n%s", line, text)
@@ -311,40 +375,39 @@ func TestARackIsAsBadAsItsWorstDevice(t *testing.T) {
 
 // A probe that reads nothing has an empty field in the one kind of series, and is not in the other.
 func TestASeriesOfAProbeThatIsDark(t *testing.T) {
-	story := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 2s\nevery: 1s\nacts: [{at: 1s, do: feed/off, of: pdu}]\n")
-	text, _ := run(t, exitcode.Done, "run", "examples/chain.yaml", story, "--series", "csv")
+	acts := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 2s\nevery: 1s\nacts: [{at: 1s, do: feed/off, of: pdu}]\n")
+	text, _ := run(t, exitcode.Done, on("run", "chain", acts, "--series", "csv")...)
 	rows, err := csv.NewReader(strings.NewReader(text)).ReadAll()
 	at := slices.Index(rows[0], "probes/r1-front")
 	if err != nil || at < 0 || rows[1][at] == "" || rows[len(rows)-1][at] != "" {
 		t.Errorf("%v: column %d of %v", err, at, rows)
 	}
-	text, _ = run(t, exitcode.Done, "run", "examples/chain.yaml", story, "--series", "json")
+	text, _ = run(t, exitcode.Done, on("run", "chain", acts, "--series", "json")...)
 	lines := strings.Split(strings.TrimSpace(text), "\n")
 	if !strings.Contains(lines[0], `"probes/r1-front":`) || strings.Contains(lines[len(lines)-1], "probes/") {
 		t.Errorf("%s", text)
 	}
-	if text, _ = run(t, exitcode.Done, "run", "examples/chain.yaml", story); !strings.Contains(text, "r1-front     none") {
+	if text, _ = run(t, exitcode.Done, on("run", "chain", acts)...); !strings.Contains(text, "r1-front     none") {
 		t.Errorf("%s", text)
 	}
 }
 
-// --step is the same as another step in the file, and what the power does has the same times by it.
-func TestStepInPlaceOfThatOfTheFile(t *testing.T) {
-	const plant = "examples/power.yaml"
-	file, err := os.ReadFile(plant)
-	if err != nil {
-		t.Fatal(err)
+// --step makes the series another, and what the power does has the same times by it.
+func TestStepInPlaceOfThatOfThePlant(t *testing.T) {
+	battery := func(more ...string) string {
+		text, _ := run(t, exitcode.Done, on("run", power, append([]string{story("power-battery")}, more...)...)...)
+		return text
 	}
-	coarse := write(t, strings.Replace(string(file), "kind: Plant\n", "kind: Plant\nstep: 60\n", 1))
-	want, _ := run(t, exitcode.Done, "run", coarse, "examples/power-battery.yaml", "--series", "json")
-	got, _ := run(t, exitcode.Done, "run", plant, "examples/power-battery.yaml", "--series", "json", "--step", "1m")
-	fine, _ := run(t, exitcode.Done, "run", plant, "examples/power-battery.yaml", "--series", "json")
-	if got != want || got == fine {
-		t.Error("by --step 1m it is not as with a step of 60 in the file")
+	// The step is then said, and no longer filled in.
+	const filled = `"place":"/step"`
+	if !strings.Contains(battery("--json"), filled) || strings.Contains(battery("--json", "--step", "1m"), filled) {
+		t.Error("the step is not told as filled in exactly where nothing says it")
+	}
+	if battery("--series", "json", "--step", "1m") == battery("--series", "json") {
+		t.Error("by --step 1m it is as with a step of 1 s")
 	}
 	happened := func(args ...string) string {
-		text, _ := run(t, exitcode.Done, append([]string{"run", plant, "examples/power-battery.yaml"}, args...)...)
-		text, _, _ = strings.Cut(text, "\n\n")
+		text, _, _ := strings.Cut(battery(args...), "\n\n")
 		return text
 	}
 	if a, b := happened(), happened("--step", "1m"); a != b || !strings.Contains(a, "device/dark") {
@@ -353,37 +416,40 @@ func TestStepInPlaceOfThatOfTheFile(t *testing.T) {
 }
 
 func TestExitCodes(t *testing.T) {
-	const head = "apiVersion: updraft/v1\nkind: Plant\n"
 	draws := func(watts, more string) string {
-		return write(t, head+"feeds: {a: {breaker: c, rating: 100}}\nkinds:\n  breakers: {c: {points: [[1.2, 100], [2, 10]]}}\n"+
-			"  devices: {box: {parts: {all: {busy: 1"+more+"}}}}\n"+
-			"devices: {b: {kind: box, feeds: [a], loads: {all: "+watts+"}}}\n")
+		return tiny(t, watts+more, "kinds: {breakers: {c: {from: invented, points: [[1.2, 100], [2, 10]]}}}\n"+
+			"feeds: {a: {breaker: c, rating: 100, from: invented}}\n"+
+			"stands: {devices: {b: {device: box, feeds: [a], air: 22}}}\n")
 	}
-	box := func(more string) string { return draws("150", more) }
-	story := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 1m\nacts: [{at: 1s, do: feed/off, of: x}]\n")
+	p := func(command, dir string, more ...string) []string {
+		return append([]string{command, "--roost", dir, "p"}, more...)
+	}
+	acts := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 1m\nacts: [{at: 1s, do: feed/off, of: x}]\n")
 	for _, c := range []struct {
 		code exitcode.Code
 		says string
 		args []string
 	}{
-		{exitcode.Usage, "no such file", []string{"check", "nowhere.yaml"}},
-		{exitcode.Usage, "unknown field: line 3: /things", []string{"rest", write(t, head+"things: 1\n")}},
-		{exitcode.Usage, `/feeds/a/on: there is no feed "b"`, []string{"check", write(t, head+"feeds: {a: {on: b}}\n")}},
-		{exitcode.Findings, "the breaker of a opens under what it carries", []string{"rest", box("")}},
-		{exitcode.Done, "", []string{"rest", draws("100", "")}},
-		{exitcode.Findings, "says nothing of what a carries", []string{"rest", draws("105", "")}},
-		{exitcode.Findings, "says nothing of what a carries", []string{"rest", draws("250", "")}},
-		{exitcode.Findings, "comes to no rest", []string{"rest", box(", stores: 5")}},
-		{exitcode.Findings, "comes to no rest", []string{"run", box(", stores: 5"), write(t,
-			"apiVersion: updraft/v1\nkind: Scenario\nlasts: 1m\n")}},
-		{exitcode.Usage, `/acts/0: feed/off of "x": there is no feed "x"`, []string{"run", hall, story}},
-		{exitcode.Usage, "has the wrong kind", []string{"run", hall, hall}},
-		{exitcode.Usage, "--series is csv or json", []string{"run", hall, story, "--series", "xml"}},
-		{exitcode.Usage, "exclude each other", []string{"run", hall, story, "--series", "csv", "--json"}},
-		{exitcode.Usage, "--of is for a --series", []string{"run", hall, story, "--of", "liquid/t1"}},
-		{exitcode.Usage, "--step is from 1ms to 1h", []string{"run", hall, story, "--step", "0s"}},
-		{exitcode.Usage, "--step is from 1ms to 1h", []string{"run", hall, story, "--step", "2h"}},
-		{exitcode.Usage, `there is no device "x"`, []string{"run", hall, story, "--series", "csv", "--of", "x"}},
+		{exitcode.Usage, "the directory is not there", []string{"check", "--roost", "nowhere", "p"}},
+		{exitcode.Usage, "--roost says where the plant is", []string{"check", "p"}},
+		{exitcode.Usage, "nowhere", on("check", "nowhere")},
+		{exitcode.Usage, "/things", p("rest", tiny(t, "1", "things: 1\n"))},
+		{exitcode.Usage, "/feeds/a/on: no feed or PDU", p("check", tiny(t, "1", "feeds: {a: {on: b}}\n"))},
+		{exitcode.Findings, "the breaker of a opens under what it carries", p("rest", draws("150", ""))},
+		{exitcode.Done, "", p("rest", draws("100", ""))},
+		{exitcode.Findings, "says nothing of what a carries", p("rest", draws("105", ""))},
+		{exitcode.Findings, "says nothing of what a carries", p("rest", draws("250", ""))},
+		{exitcode.Findings, "comes to no rest", p("rest", draws("150", ", stores: 5"))},
+		{exitcode.Findings, "comes to no rest", p("run", draws("150", ", stores: 5"), write(t,
+			"apiVersion: updraft/v1\nkind: Scenario\nlasts: 1m\n"))},
+		{exitcode.Usage, `/acts/0: feed/off of "x": there is no feed "x"`, on("run", hall, acts)},
+		{exitcode.Usage, "unknown version", on("run", hall, roost+"/plants/hall.yaml")},
+		{exitcode.Usage, "--series is csv or json", on("run", hall, acts, "--series", "xml")},
+		{exitcode.Usage, "exclude each other", on("run", hall, acts, "--series", "csv", "--json")},
+		{exitcode.Usage, "--of is for a --series", on("run", hall, acts, "--of", "liquid/t1")},
+		{exitcode.Usage, "--step is from 1ms to 1h", on("run", hall, acts, "--step", "0s")},
+		{exitcode.Usage, "--step is from 1ms to 1h", on("run", hall, acts, "--step", "2h")},
+		{exitcode.Usage, `there is no device "x"`, on("run", hall, acts, "--series", "csv", "--of", "x")},
 		{exitcode.Usage, "accepts 1 arg", []string{"check"}},
 	} {
 		if _, says := run(t, c.code, c.args...); !strings.Contains(says, c.says) {
@@ -392,33 +458,54 @@ func TestExitCodes(t *testing.T) {
 	}
 }
 
+// A check says what no loop can cool.
+func TestCheckSaysWhatIsPairedAndUncooled(t *testing.T) {
+	dir := changed(t, "plants/chain.yaml", "serves: [liquid/main]", "serves: [liquid/main, r1/n1]")
+	text, _ := run(t, exitcode.Done, "check", "--roost", dir, "chain")
+	if !strings.Contains(text, "plates takes no heat from the device server, which has no circuit of coolant (units: 1)\n") {
+		t.Errorf("it says:\n%.600s", text)
+	}
+	text, _ = run(t, exitcode.Done, "check", "--roost", dir, "chain", "--json")
+	if !strings.Contains(strings.Join(strings.Fields(text), ""), `coolant","units":1}]`) {
+		t.Errorf("as JSON it says:\n%s", text)
+	}
+}
+
+// Nor does it put a device aside without a word: in a rack one without `stops` can only take the free flow.
+func TestCheckSaysWhatStandsAside(t *testing.T) {
+	const says = "the device server has no `stops`, the pressure that stops its air"
+	dir := changed(t, "devices/server.yaml", "stops: 200", "")
+	if text, _ := run(t, exitcode.Done, "check", "--roost", dir, "chain"); strings.Count(text, says) != 1 {
+		t.Errorf("it says:\n%s", text)
+	}
+	if text, _ := run(t, exitcode.Done, "check", "--roost", roost, "chain"); strings.Contains(text, "of its aisle") {
+		t.Errorf("of a plant whose devices all have it:\n%s", text)
+	}
+}
+
 // One plant has rooms and says so of its times, and a page without a scenario has no outcome.
 func TestReport(t *testing.T) {
-	text, _ := run(t, exitcode.Done, "report", hall)
+	text, _ := run(t, exitcode.Done, on("report", hall)...)
 	if !strings.Contains(text, "How fast the air of a room warms") || strings.Contains(text, "What happened") ||
 		strings.Contains(text, "%!") {
 		t.Errorf("a plant alone:\n%s", text)
 	}
-	text, _ = run(t, exitcode.Done, "report", hall, "examples/lost-feed.yaml")
+	text, _ = run(t, exitcode.Done, on("report", hall, story("lost-feed"))...)
 	for _, want := range []string{"Open breakers at the end: `b`.", "200 of 200 devices are dark at the end."} {
 		if !strings.Contains(text, want) {
 			t.Errorf("it does not say %q", want)
 		}
 	}
-	run(t, exitcode.Usage, "report", hall, "examples/none.yaml")
+	run(t, exitcode.Usage, on("report", hall, story("none"))...)
 }
 
 // The verdicts count the breakers of banks too, and a page counts no outlet as a feed.
 func TestBanksCountInAVerdict(t *testing.T) {
-	text, err := os.ReadFile("examples/pdus.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	heavy := write(t, strings.Replace(string(text), "busy: 420", "busy: 3000", 1))
-	if _, says := run(t, exitcode.Findings, "rest", heavy); !strings.Contains(says, "r1-a/bank1") {
+	heavy := changed(t, "devices/pdu-server.yaml", "busy: 420", "busy: 3000")
+	if _, says := run(t, exitcode.Findings, "rest", "--roost", heavy, "pdus"); !strings.Contains(says, "r1-a/bank1") {
 		t.Errorf("it says %q", says)
 	}
-	page, _ := run(t, exitcode.Done, "report", "examples/pdus.yaml", "examples/lost-pdu.yaml")
+	page, _ := run(t, exitcode.Done, on("report", "pdus", story("lost-pdu"))...)
 	for _, want := range []string{"Open breakers at the end: `r1-b/bank1`, `r1-b/bank2`.", "It has 2 feeds,"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page does not say %q", want)
@@ -428,7 +515,7 @@ func TestBanksCountInAVerdict(t *testing.T) {
 
 func TestShortAndEmptyScenarios(t *testing.T) {
 	const head = "apiVersion: updraft/v1\nkind: Scenario\nlasts: "
-	got, _ := run(t, exitcode.Done, "run", "examples/pdus.yaml", write(t, head+"1ms\n"), "--json")
+	got, _ := run(t, exitcode.Done, on("run", "pdus", write(t, head+"1ms\n"), "--json")...)
 	if !strings.Contains(strings.ReplaceAll(got, " ", ""), `"happened":[]`) {
 		t.Errorf("nothing happened, and it says %.200s", got)
 	}
@@ -469,12 +556,16 @@ func TestCellsOfTables(t *testing.T) {
 
 // A part may have the name of another column.
 func TestAPartCalledFlow(t *testing.T) {
-	text, err := os.ReadFile("examples/pdus.yaml")
+	dir := changed(t, "devices/pdu-server.yaml", "cpu{1..2}\": {", "watts\": {")
+	path := filepath.Join(dir, "devices/pdu-server.yaml")
+	text, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	plant := write(t, strings.ReplaceAll(string(text), "cpu{1..2}", "watts"))
-	got, _ := run(t, exitcode.Done, "run", plant, "examples/lost-pdu.yaml", "--series", "csv", "--of", "r1/n1")
+	if err := os.WriteFile(path, []byte(strings.ReplaceAll(string(text), "cpu{1..2}", "watts")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := run(t, exitcode.Done, "run", "--roost", dir, "pdus", story("lost-pdu"), "--series", "csv", "--of", "r1/n1")
 	header, _, _ := strings.Cut(got, "\n")
 	for _, want := range []string{"r1/n1/watts", "r1/n1/parts/watts"} {
 		if !slices.Contains(strings.Split(header, ","), want) {
@@ -485,13 +576,13 @@ func TestAPartCalledFlow(t *testing.T) {
 
 // A signal ends a run within the time between two samples.
 func TestARunThatIsStopped(t *testing.T) {
-	m, err := read("examples/pdus.yaml")
+	l, err := (&source{roost}).read("pdus", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, stop := context.WithCancel(t.Context())
 	stop()
-	r := runner{m: m, state: m.Start(20)}
+	r := runner{m: l.m, state: l.m.Start(20)}
 	if err := r.forward(ctx, 7200, true); !errors.Is(err, context.Canceled) {
 		t.Errorf("it ends with %v", err)
 	}

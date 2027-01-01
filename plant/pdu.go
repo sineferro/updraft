@@ -5,6 +5,7 @@ package plant
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 )
 
@@ -112,6 +113,12 @@ func (c *compiler) plugs(feed int, of string) error {
 	p := &c.m.pdus[c.m.feeds[feed].pdu]
 	for i := range p.outlets {
 		if o := &p.outlets[i]; o.feed == feed {
+			if o.of != "" && c.together(o.of, of) {
+				if _, loop := c.pumpsIn[o.of]; loop { // it is the device that is plugged in
+					o.of = of
+				}
+				return nil
+			}
 			if o.of != "" {
 				return fmt.Errorf("%s is plugged into %s already", o.of, c.m.feeds[feed].name)
 			}
@@ -120,6 +127,20 @@ func (c *compiler) plugs(feed int, of string) error {
 		}
 	}
 	return fmt.Errorf("%s is no outlet: it has to name one, as %s/1", c.m.feeds[feed].name, c.m.feeds[p.inlet].name)
+}
+
+// together tells whether two are in one device, as its pumps are: these have no cord of their own.
+func (c *compiler) together(a, b string) bool {
+	in := func(name string) []string {
+		if devices, loop := c.pumpsIn[name]; loop {
+			return devices
+		}
+		return []string{name}
+	}
+	if c.pumpsIn[a] == nil && c.pumpsIn[b] == nil {
+		return false
+	}
+	return slices.ContainsFunc(in(a), func(device string) bool { return slices.Contains(in(b), device) })
 }
 
 // plugIn gives an outlet to each cord that names none.
