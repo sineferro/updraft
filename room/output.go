@@ -69,11 +69,13 @@ func (m *Model) closed(in Input, a int) bool {
 // breathe then.
 func (m *Model) starved(out *Output, in Input) bool {
 	moved, runs := make([]float64, len(m.spec.Aisles)), make([]bool, len(m.spec.Aisles))
+	least := make([]float64, len(m.spec.Aisles)) // of less than that no search says where it comes from
 	for i, machine := range out.Machines {
 		rack := m.spec.Racks[m.spec.Machines[i].Rack]
 		for _, a := range []int{rack.Cold, rack.Hot} {
 			if a != Open && in.Machines[i].In && in.Machines[i].Speed > 0 {
 				moved[a] += max(machine.Intake, 0)
+				least[a] += float64(edge.Still * float64(in.Machines[i].Speed*m.spec.Machines[i].Face.Intake.Full))
 				runs[a] = true
 			}
 		}
@@ -84,7 +86,7 @@ func (m *Model) starved(out *Output, in Input) bool {
 			others = -others
 		}
 		others = max(others, 0) + max(aisle.Supplied, 0)
-		if runs[a] && m.closed(in, a) && !(others > moved[a]/2) {
+		if runs[a] && m.closed(in, a) && !(others > max(moved[a]/2, least[a])) {
 			return true
 		}
 	}

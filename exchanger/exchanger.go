@@ -90,25 +90,36 @@ func (e Exchanger) Passes(hot, cold Stream) float64 {
 
 // Halves returns what passes from the hot stream to the metal between the streams, and from the metal to the cold one, for each
 // degree. In series they are what Passes has. A side that stands passes nothing. If only the hot side stands, the metal goes to
-// the temperature of the cold stream by the film of that side.
+// the temperature of the cold stream by the film of that side. A hot side that hardly flows comes to that without a jump.
 func (e Exchanger) Halves(hot, cold Stream) (toMetal, toCold float64) {
 	if hot.Flow > 0 {
 		film := (1 - e.ColdPart) / float64(e.UA*num.Pow(hot.Flow/e.HotFlow, e.HotPower))
 		toMetal = through(hot.Heat, film)
 	}
-	switch {
-	case !(cold.Flow > 0):
+	if !(cold.Flow > 0) {
 		return toMetal, 0
-	case !(hot.Flow > 0):
-		if e.ColdPart == 0 {
-			return 0, cold.Heat
+	}
+	moves, alone := hot.Flow/float64(still*e.HotFlow), 0.0
+	if moves < 1 {
+		if alone = cold.Heat; e.ColdPart > 0 {
+			alone = through(cold.Heat, e.ColdPart/float64(e.UA*num.Pow(cold.Flow/e.ColdFlow, e.ColdPower)))
 		}
-		return 0, through(cold.Heat, e.ColdPart/float64(e.UA*num.Pow(cold.Flow/e.ColdFlow, e.ColdPower)))
+		if !(hot.Flow > 0) {
+			return 0, alone
+		}
 	}
 	// Where the hot stream is thin the two resistances are alike but for rounding: the metal then has the cold one's temperature.
 	rest := 1/e.Passes(hot, cold) - 1/toMetal
-	return toMetal, 1 / max(rest, 1e-9/toMetal)
+	least := 1e-9 / toMetal
+	if moves < 1 { // and then no more passes from the metal than with none
+		square := float64(moves * moves)
+		least = float64(square*least) + (1-square)/alone
+	}
+	return toMetal, 1 / max(rest, least)
 }
+
+// still is the part of HotFlow below which the hot side hardly flows.
+const still = 0.001
 
 // through is what a stream gives a wall of one temperature behind a film, for each degree.
 func through(heat, film float64) float64 {

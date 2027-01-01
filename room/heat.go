@@ -265,15 +265,20 @@ func (m *Model) racks(b *balance, s State, in Input, f *flows, seconds float64) 
 		// First the air that comes to the space behind the machines, which is mixed and too small to store heat.
 		comes, sum := 0.0, mix{}
 		take := func(passes float64, m mix) { comes, sum = comes+passes, sum.add(m.times(passes)) }
-		heat := 0.0
+		heat, full := 0.0, 0.0
 		for _, i := range m.inRack[r] {
 			if passes := f.machines[i]; passes > 0 {
 				take(passes, inlet)
 				b.gains[cold] -= float64(passes * inlet.cold)
 				b.gains[hot] -= float64(passes * inlet.hot)
 			}
-			if in.Machines[i].In && f.machines[i] >= 0 {
-				heat += in.Machines[i].Exhaust
+			if its := in.Machines[i]; its.In {
+				full += m.spec.Machines[i].Face.Intake.Full
+				if f.machines[i] >= 0 {
+					heat += its.Exhaust
+				} else {
+					heat += its.Exhaust - m.backwards(i, in, f)
+				}
 			}
 		}
 		if leak := f.racks[r].leak; leak > 0 {
@@ -295,15 +300,19 @@ func (m *Model) racks(b *balance, s State, in Input, f *flows, seconds float64) 
 			continue
 		}
 		air.passes = true
+		with := carried(heat, comes, full)
+		if with != heat {
+			b.heat[hot] += heat - with
+		}
 		air.air = sum.times(1 / comes)
-		air.air.plus += heat / float64(comes*edge.AirPerDegree)
+		air.air.plus += with / float64(comes*edge.AirPerDegree)
 
 		// And then where it goes.
 		for _, i := range m.inRack[r] {
 			if passes := -f.machines[i]; passes > 0 {
 				b.bring(cold, cold, hot, passes, air.air)
 				if in.Machines[i].In {
-					b.heat[cold] += in.Machines[i].Exhaust
+					b.heat[cold] += m.backwards(i, in, f)
 				}
 			}
 		}
@@ -319,6 +328,21 @@ func (m *Model) racks(b *balance, s State, in Input, f *flows, seconds float64) 
 		b.heat[hot] += fans
 	}
 	return all
+}
+
+// carried returns what air takes along of some heat, W. The heat is of air that passed before, and the flow of now may be next
+// to none, where a search leaves its sign and its size to chance. So with the flow it fades out to nothing, without a jump.
+func carried(heat, passes, full float64) float64 {
+	part := passes / float64(edge.Still*full)
+	if !(part < 1) {
+		return heat
+	}
+	return float64(heat * float64(part*part))
+}
+
+// backwards returns the part of its exhaust that a machine through which air is pushed back gives to its cold side, W.
+func (m *Model) backwards(i int, in Input, f *flows) float64 {
+	return carried(in.Machines[i].Exhaust, -f.machines[i], m.spec.Machines[i].Face.Intake.Full)
 }
 
 // hotShares returns for each rack the part of what its machines breathe that is from its hot aisle.

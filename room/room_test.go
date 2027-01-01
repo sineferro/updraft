@@ -278,6 +278,35 @@ func TestDarkMachinesLeak(t *testing.T) {
 	near(t, "what passes its gap", out.Racks[0].Flow, -0.02*math.Sqrt(-out.Machines[0].Push), 1e-9)
 }
 
+// What a search leaves of a flow where air stands says nothing by its sign: it carries no heat to either side. Air that moves
+// backwards takes all of it to the cold side.
+func TestNextToNoFlowCarriesNoHeat(t *testing.T) {
+	for name, door := range map[string]*Door{"no door": nil, "a door": &passive} {
+		spec, in := row(coldContained, 0, 0, door)
+		spec.Racks, spec.Machines = spec.Racks[:1], spec.Machines[:1]
+		in.Machines, in.Doors = in.Machines[:1], in.Doors[:1]
+		in.Machines[0].Speed = 0 // and its exhaust is of the step before
+		m := model(t, spec)
+		after := func(passes float64) State {
+			f := m.flows(in)
+			f.machines[0], f.racks[0].total = passes, passes
+			s, _ := m.heat(m.Start(22), in, f, 10)
+			return s
+		}
+		stands := after(0)
+		const warms = 10. * 12000 / (60 * edge.AirPerDegree)
+		near(t, name+": the hot aisle where air stands", stands.Aisles[1], 22+warms, 0.03*warms)
+		for _, passes := range []float64{-1e-5, -1e-9, 1e-9, 1e-5} {
+			if off := apart(after(passes), stands); off > 0.01 {
+				t.Errorf("%s: %v m3/s change a temperature by %v K", name, passes, off)
+			}
+		}
+		near(t, name+": the cold aisle with air that comes back", after(-0.02 * need).Aisles[0], 22+warms, 0.02*warms)
+		// A quarter goes with the machine's air, and of the rest a quarter with the air that came behind it.
+		near(t, name+": the same with half of the least", after(-0.005 * need).Aisles[0], 22+warms*7/16, 0.02*warms)
+	}
+}
+
 // The air that lacks in a closed aisle comes through the leaks alone, so the air at the inlets hardly warms and machines get less
 // of it. Opening the containment turns that round.
 func TestOpeningAContainment(t *testing.T) {
@@ -536,7 +565,7 @@ func TestAnyAisleWithAnyDoor(t *testing.T) {
 
 // Everything in one hall, with anything failed, at steps of a hundredth of a second to a day.
 func TestAnyHallKeepsHeatAndAir(t *testing.T) {
-	const want = "7572f5535bd141e2"
+	const want = "f12b601f22757b95"
 	var bits numtest.Bits
 	random := rand.New(rand.NewPCG(3, 1))
 	upTo := func(most float64) float64 { return float64(random.Float64() * most) }

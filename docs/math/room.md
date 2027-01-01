@@ -84,6 +84,8 @@ its machines take. In a contained row R is 0, and hot air comes only through gap
   says what share of it a row gets, so such a rack is refused.
 - **R is no result.** Surveys have it from 0.2 to 0.6, about 0.5 in the mean [3]. It is a number of a site, by rack if it matters.
 - The air that lacks in an open aisle comes from the room (R6).
+- **A device whose air hardly moves** breathes that of its cold side, whichever way next to nothing goes. Below 1 % (`Still`)
+  of its full flow the share of other air fades out in a straight line.
 
 ### R6. Zones
 
@@ -99,6 +101,14 @@ where no heat is stored. What a zone has too much or too little goes to or comes
 zone, whatever fails.
 
 - **From:** balance of heat, ours; the form is that of [4]. Heat that a machine sheds past its stream goes to the room.
+- **Air that hardly moves carries no heat.** The exhaust of a machine is of the air that passed in the step before. Where that has
+  stopped, what is left of a flow is what the search for it left, with a sign that says nothing. So of the exhaust E air takes
+
+      E min(1, (V / (0.01 V_0))^2)
+
+  (`carried`), V_0 the full flow. A rack is taken whole, with all air that comes behind its machines, and a machine that is blown
+  through backwards alone, for what goes to the cold side. The rest stays where it is made, in the air of the hot side. Above 1 %
+  nothing of this is felt. The 1 % and the square are ours.
 - **At the end of the step**, so it is stable at any h and nothing gets colder than the coldest that it began with or that cools.
   The error is of the first order: 1 s against 0.1 s differs by less than 0.25 K 20 s after half of the units stopped, and by less
   than 0.1 K after 200 s.
@@ -109,12 +119,13 @@ zone, whatever fails.
   [below](#what-the-supply-stores-which-data-fit-it-and-which-test-it).
 
 - **A closed aisle without supply has no answer.** Its machines then breathe what leaks through their own racks, warmer with
-  each round, and only leaks to the rest of the hall end that. The equations go on, past 1000 C. Only what a device is given of
-  coolant ends there, as package `inside` takes none that is hotter. In the one laboratory that shut its blower off [10] they are
-  wrong within seconds. So `Output.OutOfRange` marks it as soon as less than half of what the machines at a closed aisle move
-  comes from the units, a plenum or the room: from the first second on, while all is still cool. It marks air outside of -40 to
-  100 C as well, and temperatures in `Output` stop there. `State` goes on, so that heat is kept. The half is ours. All 12 missed
-  times of [10] are marked, and no other row of the two laboratories is while a unit or the floor feeds the aisle.
+  each round, and only leaks to the rest of the hall end that. The equations go on, past 1000 C. Only what a device is given
+  of coolant ends there, as package `inside` takes none that is hotter. In the one laboratory that shut its blower off [10]
+  they are wrong within seconds. So `Output.OutOfRange` marks it as soon as less than half of what the machines at a closed
+  aisle move comes from the units, a plenum or the room: from the first second on, while all is still cool, and also if less
+  than 1 % of their free flow comes. It marks air outside of -40 to 100 C as well, and temperatures in `Output` stop there.
+  `State` goes on, so that heat is kept. The half is ours. All 12 missed times of [10] are marked, and no other row of the
+  two laboratories is while a unit or the floor feeds the aisle.
 
 ### R7. The coil of a door
 
@@ -122,10 +133,10 @@ zone, whatever fails.
     T_o = T_x - (1 - beta) g_a (T_x - T_d) / K,    heat to the water = g_w (T_d - T_w)
     g_a = K (1 - exp(-UA_a / K)),    1 / g_w = 1 / (e K_min) - 1 / g_a
 
-`Door.pass` in `room/door.go`, and `Exchanger.Halves`. T_d is its metal with the water in it, C_d (`Stores`) what they store, T_w
-the water that comes. K is of the air that passes the coil, 1 - beta of all (`Bypass`). K_min is the lesser of
-that and of the water's, and e is X1's, so at rest a door is just its
-exchanger. UA_a is the conductance of its air side alone.
+`Door.pass` in `room/door.go`, and `Exchanger.Halves`. T_d is its metal with the water in it, C_d (`Stores`) what they store,
+T_w the water that comes. Below 0.1 % of the coil's rated air g_w goes over to what it is with no air, UA's water side alone,
+without a jump. K is of the air that passes the coil, 1 - beta of all (`Bypass`). K_min is the lesser of that and of the
+water's, and e is X1's, so at rest a door is just its exchanger. UA_a is the conductance of its air side alone.
 
 - **From:** ours. The equation is linear, and is solved exactly for the T_x of the end of the step.
 - **Water stopped:** g_w = 0, and the metal goes to T_x. **Open:** beta = 1 and no drag. **Fans stopped:** the drag stays.
