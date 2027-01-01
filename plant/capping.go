@@ -245,7 +245,8 @@ type bound struct {
 }
 
 // bounds returns the caps that are in force on a device.
-func (m *Model) bounds(d *device, caps [][]float64) (all []bound) {
+func (m *Model) bounds(d *device, state *DeviceState, caps [][]float64) (all []bound) {
+	all = state.bounds[:len(state.bounds):len(state.bounds)]
 	for _, at := range d.capped {
 		if of := caps[at.capper]; of != nil && !math.IsInf(of[at.member], 1) {
 			all = append(all, bound{m.cappers[at.capper].members[at.member].cords, of[at.member]})
@@ -302,7 +303,7 @@ func (m *Model) Cap(s State, device int) float64 {
 	if d.kind.inside != nil {
 		return math.Inf(1)
 	}
-	return whole(m.bounds(d, m.capsOf(&s)), s.Devices[device].Told.Feeds)
+	return whole(m.bounds(d, &s.Devices[device], m.capsOf(&s)), s.Devices[device].Told.Feeds)
 }
 
 // held caps the parts of a device so that its cords draw no more than they may. It takes from each part the same share of what

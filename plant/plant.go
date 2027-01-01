@@ -47,6 +47,7 @@ type Model struct {
 	byCapper index
 	byJob    index
 	byProbe  index
+	pods     []pod
 	filled   []Filled
 	origins  map[From]int
 	stated   []Stated
@@ -179,7 +180,7 @@ func New(p Plant) (*Model, error) {
 		return nil, errors.New("/step: from 0.001 to 3600 seconds")
 	}
 	for _, part := range []func() error{c.kindsAlone, c.feeds, c.loops, c.rooms, c.racks, c.devices, c.plugIn, c.probes, c.jobs,
-		c.cappings, c.finish} {
+		c.cappings, c.pods, c.finish} {
 		if err := part(); err != nil {
 			return nil, err
 		}

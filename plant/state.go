@@ -41,6 +41,7 @@ type State struct {
 	Capping []CappingState `json:"capping,omitempty"`
 	Jobs    []JobState     `json:"jobs,omitempty"`
 	Probes  []ProbeState   `json:"probes,omitempty"`
+	Pods    []PodState     `json:"pods,omitempty"` // of a plant that was worked out in parts
 }
 
 // DeviceState is that of a device.
@@ -56,6 +57,8 @@ type DeviceState struct {
 	Air      edge.Air      `json:"air"`            // that it is given
 	Told     *edge.Out     `json:"told,omitempty"` // what somebody said last of a device that is outside
 	Marks    Marks         `json:"marks"`
+
+	bounds []bound // that programs of the hall set on a device of a pod
 }
 
 // Marks are what a run has said of a device, so that it says it once.
@@ -310,6 +313,9 @@ func (m *Model) check(s *State) error {
 	}
 	for _, p := range s.Probes {
 		good = good && finite(p.Temperature)
+	}
+	for _, p := range s.Pods {
+		good = good && finite(p.Hall.FloorPush, p.Hall.Floor, p.Hall.Room, p.Owed) && finite(p.Late...)
 	}
 	if !good {
 		return errors.New("plant: the state has a number that makes no sense")

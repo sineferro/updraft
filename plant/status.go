@@ -376,7 +376,7 @@ func (m *Model) deviceStatus(i int, s *State, out *Output, caps [][]float64) *De
 	for _, b := range d.branches {
 		status.Coolant = append(status.Coolant, s.Loops[b.loop].Flows[b.at]/litre)
 	}
-	status.Cap = ever(whole(m.bounds(d, caps), result.Out.Feeds))
+	status.Cap = ever(whole(m.bounds(d, &s.Devices[i], caps), result.Out.Feeds))
 	if state := &s.Devices[i]; d.kind.guarded || len(state.Failed) > 0 {
 		status.Supplies = make(map[string]*SupplyStatus, len(d.kind.supplies))
 		for n, supply := range d.kind.supplies {

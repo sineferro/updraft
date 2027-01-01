@@ -47,6 +47,9 @@ type Plant struct {
 	Capping map[string]Capping `yaml:"capping,omitempty"`
 	// By name, the jobs whose load goes up and down on many devices at once.
 	Jobs map[string]Job `yaml:"jobs,omitempty"`
+	// By name, the pods that may be worked out in processes of their own. They change nothing in a plant that is worked out
+	// whole.
+	Pods map[string]Pod `yaml:"pods,omitempty" json:",omitempty"`
 }
 
 // Kinds are numbers by the name that places have for them.
@@ -730,6 +733,20 @@ type Capping struct {
 	// W that a device draws at most, for those that are outside. It has to be said if there is one. Of the others it is what
 	// they draw with all of their load.
 	Most *float64 `yaml:"most"`
+}
+
+// Pod is a part of a plant that can be worked out by itself. With an aisle it is the racks that share its air, mostly two rows
+// that face each other. With a room it is all that stands there. With neither it is racks on the open floor: one alone, or whole
+// rows.
+type Pod struct {
+	// The cold aisle, as `hall/c1`. All racks that breathe from it are in the pod. Floor, air handlers and room are not its
+	// own.
+	Aisle string `yaml:"aisle"`
+	// The room, if it shares that with nobody. Its air handlers are the pod's too.
+	Room string `yaml:"room"`
+	// Its racks, as `r{1..8}`, with all in them, and devices that stand in the room, or in none, without a rack. Racks on the
+	// open floor are at no aisle that is contained, and all of them are in one room.
+	Of []string `yaml:"of,omitempty"`
 }
 
 // Job is a load that goes up and down on many devices at once. While it runs, it takes the place of their own load.

@@ -230,6 +230,65 @@ to whoever works it out, and it shows in what is told of the next step. **The ti
 
 A cap is of the draw at the cords that the limit is of. If a device leans more on the held feed later, it may draw less in all.
 
+### 4.11 A plant in parts
+A plant may name pods, and `Model.Split` cuts it into parts and a hall: into the pods and rooms that it is given by name, as
+`Model.PartName` has them, or into all pods. Each part is a `plant.Model` of its own. `Hall.Step` steps the hall by the same
+code as a whole plant, and reaches the pods by an interface, `Far`, which takes and gives plain values.
+
+**What crosses.** The hall tells a pod which feeds are live, its coolant and its caps. The pod tells what it draws, its heat
+to each loop, when one of its supplies or programs turns next, and the air of its aisle, as a curve of its push over the flow:
+[R9](math/room.md#r9-a-hall-and-its-pods).
+
+**A part is a rack, a row, a pod or a hall**, or several of a kind. What is in no part is the hall layer's.
+
+| Part | Named by | Its own | Trades |
+|---|---|---|---|
+| Racks on the open floor: one, or whole rows | `of` | Racks | Coolant, power, and the air of the room and of the open aisles beside it |
+| A pod | `aisle`, `of` | Racks, their cold aisle, and the hot ones that nobody shares | The same, and what comes through its tiles |
+| A hall | `room`, `of` | All that stands in the room, and its air | Coolant and power |
+
+Devices that stand in no room are a part too, which trades no air. An aisle that is not contained is the hall layer's
+wherever racks of two parts stand at it, or where it opens to a ceiling, and always beside racks on the open floor. The hall
+then says how warm it is, and the part what it draws there and what it blows.
+
+**A step has three messages**: `begin`, `reply` and `end`. A pod changes nothing for good before `end`. So where a breaker
+opens within the step, the hall sends another `begin` that is shorter, and the order of a cascade is the same as in one
+process. `reply` is sent again as long as it moves the push of the floor by more than 0.001 Pa, twice at most, and a
+third time where next to no push is left, less than 1 Pa (invented): where all fans stopped and devices outside took heat, two
+left inlets 0.74 K apart, and three 0.002 K. Where little changes, once is enough. What is still apart is paid back in
+the next step, so no heat is lost. A report has that debt apart from the heat of the step, and the hall takes it once.
+Supplies that turn within a millisecond turn at once, also where they are in different parts.
+
+**The promise:** at a step of 1 s the inlets are within 0.5 K of those of the whole plant, and breakers, limits and supplies
+turn at most one step apart. 2655 plants made by chance ran for 240 s whole and in parts, with one to three things done to each
+every 20 s: air handlers, feeds, fans, pumps, doors and aisles went and came back. They were with and without a raised floor, a
+ceiling, a second room, UPSes, limits, programs that cap, jobs and racks on the open floor. The farthest inlet was 0.09 K off, and
+of 2.2 million events each had its like within a step. 24 such plants are a test, with fixed seeds. Others hold it for an air
+handler, the pumps and a feed that are lost, all power at once, all air handlers at once without a raised floor, an aisle that is
+opened, one pod alone, a pod with its own room, fans that follow the heat, caps of the hall and of a pod, a UPS that runs out,
+supplies with limits, and jobs that start at once. They run for 30 s to 4 minutes with pods of 102 devices.
+
+Racks on the open floor and open aisles that are shared came within 0.0001 K, as no pressure hangs on them, for the loss of one
+or all air handlers, of the pumps and of a feed, for fans that all stop and for jobs that start at once. A site of two halls on
+one loop and one feed, cut at a rack, a row, a pod, a hall and all of them, had the same sums of watts, heat and flow at each
+of these levels, within a part in 100,000.
+
+Nor do they drift apart. Two halls with an air-cooled pod, an open row and liquid-cooled racks ran for 6 hours with 288 small
+changes of loads, fans and set points, whole and in parts. The inlets were never more than 0.000001 K apart, and no more so at
+the end than at the start.
+
+**Its limits:**
+- The bits are not those of the whole plant. Two runs in the same parts do have the same bits.
+- A contained aisle is a border only if it is a cold one, and then all racks at it are one pod. A contained hot aisle at a
+  part is refused, unless the part is the whole hall.
+- No row is known to the plant, and no pod to its status: a caller sums those itself.
+- The hall works out the whole plant once, when it finds its rest and at each load. So it needs the memory for all of it.
+- A `begin` has the acts of before it. So an act costs no message, and a pod that missed a step is brought to now by what the
+  hall keeps: its own state or the last one seen, the time, the acts, and what was told of devices outside.
+- While a pod or a hall is lost nothing of this holds. A pod that is lost goes on with the heat of its
+  last step, but never with more than comes up in it. So where it is lost as all fans stop, the heat that was still in its
+  devices is missing in the hall until it is back.
+
 ## 5. Seams
 What a program that embeds updraft does for it:
 - It builds a `plant.Plant`, from a file or from what it knows, and steps it in its own time.

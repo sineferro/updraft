@@ -43,6 +43,7 @@ all of it is invented.
 | `probes` | object | By name, the probes that read a temperature somewhere, as those that are plugged into a PDU. |
 | `capping` | object | By name, the programs that hold a group of devices under a limit by capping them. |
 | `jobs` | object | By name, the jobs whose load goes up and down on many devices at once. |
+| `pods` | object | By name, the pods that may be worked out in processes of their own. They change nothing in a plant that is worked out whole. |
 
 ## Where numbers come from
 
