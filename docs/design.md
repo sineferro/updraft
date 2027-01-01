@@ -78,8 +78,13 @@ one thing, and `edge` what crosses between a device and the rest. They know no n
 names, takes a `plant.Plant`, and has the state, the step and the acts. `device` takes a machine's physics as
 [roost](https://github.com/sineferro/roost) has resolved it from a hardware file: `inside` works it out, and its signals are
 told, or, for a machine that works itself out, they say what crosses its edge. `plant/plantfile` reads a plant from a file, and
-`internal/command` is the command line. Imports go down only, and a test holds them to a closed table. All that is named here
-before `device` takes the standard library and itself alone, and only `device` and what is above it may import roost.
+`plant/fromroost` makes a `plant.Plant` of a plant that roost has resolved, whose names it keeps: a thing in a rack is
+`rack/slot`, and the open side of a row is the aisle `row/front` or `row/rear`. Of the pods of the roost it names those of rows
+at a cold aisle, each `hall/name`. It works out nothing that roost has and fills in nothing, and what only the equations can
+refuse it refuses at the place in the roost. A thing that faces the other way than most of its rack, or of which no file says
+what pressure stops its air, stands aside: in its rack, with the air of the open room. `internal/command` is the command
+line. Imports go down only, and a test holds them to a closed table. All that is named here before `device` takes the
+standard library and itself alone, and only `device` and what is above it may import roost.
 
 **A plant is as easily built as read.** The file is the form of a Go struct, and all checks and defaults are in `plant.New`. So
 a program that knows its hall from elsewhere builds a `plant.Plant`, and no file says it again.

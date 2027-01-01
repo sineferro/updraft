@@ -1,0 +1,17 @@
+# Two rows with the aisle between their backs closed, and a third in the open room. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Hall
+from: invented
+size: [5000, 3000, 9000]
+rows:
+  row-1: {at: [1200, 1200], faces: south, racks: {"{1..2}": node-rack, "3": door-rack}}
+  row-2: {at: [1200, 3500], faces: north, racks: {"{1..2}": tray-rack, "3": cdu-rack}}
+  row-3: {at: [1200, 6000], faces: south, racks: {"{1..2}": door-rack, "3": own-rack}}
+aisles:
+  hot-1: {contains: hot, rows: [row-1, row-2]}
+physics:
+  from: invented
+  volume: 110
+  structure: {stores: 4000000, passes: 1500}
+  ceiling: {volume: 20, leak: 60}
+  aisles: {hot-1: {leak: 1.8, opening: 120}}

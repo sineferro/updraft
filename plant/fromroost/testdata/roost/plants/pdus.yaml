@@ -1,0 +1,31 @@
+# updraft's example pdus in the form of the roost. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Plant
+kinds:
+  breakers:
+    bank: {from: read-off-a-figure, points: [[1.11, 1100], [1.2, 310], [1.395, 100], [1.55, 60], [1.8, 33]]}
+  airHandlers:
+    crah: {from: invented, flow: 120, fan: 1000, passes: 30, coil: {ua: 6000, flow: 120, water: 100}}
+  pdus:
+    strip:
+      from: invented
+      volts: 120
+      banks:
+        - {breaker: bank, rating: 3300, outlets: 8, line: L1-L2}
+        - {breaker: bank, rating: 3300, outlets: 8, line: L2-L3}
+        - {breaker: bank, rating: 3300, outlets: 8, line: L3-L1}
+feeds:
+  "row-{1..2}": {}
+pdus:
+  r1-a: {kind: strip, on: row-1}
+  r1-b: {kind: strip, on: row-2}
+halls:
+  room:
+    airHandlers:
+      crah1: {kind: crah, set: 22, water: {temperature: 10, flow: 100}}
+probes:
+  r1-front: {rack: r1, side: front, unit: 40, feed: r1-a, lag: 60}
+  r1-rear: {rack: r1, side: rear, unit: 8, feed: r1-b, lag: 60}
+stands:
+  racks:
+    r1: {at: room/row/1, feeds: [r1-a, r1-b]}

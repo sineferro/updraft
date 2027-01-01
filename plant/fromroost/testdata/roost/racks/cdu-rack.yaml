@@ -1,0 +1,10 @@
+# A unit that sends coolant round. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Rack
+from: invented
+size: [600, 1200, 1100]
+units: 24
+foot: 90
+inset: 100
+slots:
+  cdu: {device: cdu, unit: 1, units: 1}

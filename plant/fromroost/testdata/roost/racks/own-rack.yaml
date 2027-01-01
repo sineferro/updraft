@@ -1,0 +1,14 @@
+# Trays on a manifold that a unit in the same rack sends round. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Rack
+from: invented
+size: [600, 1200, 1100]
+units: 24
+foot: 90
+inset: 100
+physics: {from: invented, leak: 0.96, gap: 0.18, hotShare: 0.1}
+slots:
+  cdu: {device: cdu, unit: 1, units: 1}
+  "tray-{1..2}": {device: plate, unit: 6, units: 1, step: 1}
+manifolds:
+  main: {serves: ["tray-{1..2}"], drop: {flow: 24, drop: 15}}

@@ -1,0 +1,10 @@
+# Eight servers with a supply on each of two cords. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Rack
+from: invented
+size: [600, 2300, 1200]
+units: 48
+foot: 90
+inset: 100
+slots:
+  "n{1..8}": {device: redundant, unit: 1, units: 2, step: 2}

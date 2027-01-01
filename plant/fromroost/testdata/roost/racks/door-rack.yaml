@@ -1,0 +1,19 @@
+# The same with a passive cooled door. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Rack
+from: invented
+size: [600, 1200, 1100]
+units: 24
+foot: 90
+inset: 100
+physics: {from: published, leak: 0.96, gap: 0.18, hotShare: 0.1}
+door:
+  depth: 130
+  from: data-sheet
+  coil: {ua: 1925, flow: 66.66, water: 40, exponent: 0.45, waterExponent: 0.8, waterPart: 0.22}
+  stores: 50000
+  drag: [2.539, 6.766]
+  passes: 6
+slots:
+  "node-{1..2}": {device: chips, unit: 2, units: 4, step: 4}
+  leaf: {device: leaf, unit: 24, units: 1}

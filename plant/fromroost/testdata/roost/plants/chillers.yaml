@@ -1,0 +1,60 @@
+# The room of parliament's example chillers. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Plant
+kinds:
+  breakers:
+    small: {from: invented, points: [[1.2, 600], [1.5, 60], [3, 10]]}
+  pdus:
+    strip:
+      from: invented
+      banks:
+        - {breaker: small, rating: 3500, outlets: 4}
+        - {breaker: small, rating: 3500, outlets: 4}
+  airHandlers:
+    unit: {from: invented, flow: 120, fan: 1200, coil: {watts: 30000, difference: 25, flow: 120, water: 80}}
+  loops:
+    plates-on-chillers:
+      from: invented
+      coolant: pg25
+      volume: 40
+      pumps: 1
+      pump: {head: 120, falls: 40, at: 60, watts: 400}
+      unit: {flow: 50, drop: 20}
+      exchanger: {watts: 55000, difference: 19, flow: 50, water: 80}
+      passes: 20
+    chilled:
+      from: invented
+      coolant: water
+      volume: 400
+      pumps: 2
+      pump: {head: 150, falls: 60, at: 100, watts: 700}
+      unit: {flow: 100, drop: 30}
+      chillers: {number: 2, watts: 20000, cop: 4, restart: 60}
+feeds:
+  street: {}
+  genset: {generator: {starts: 20}, from: invented}
+  board: {on: street, transfer: {other: genset, waits: 2, gap: 0.1, returns: 300}, from: invented}
+  "node-{1..2}-a": {on: "strip-a/{1..2}"}
+  "node-{1..2}-b": {on: "strip-b/{1..2}"}
+pdus:
+  strip-a: {kind: strip, on: board}
+  strip-b: {kind: strip, on: board}
+halls:
+  hall:
+    push: 200
+    dewPoint: 10
+    airHandlers:
+      unit: {kind: unit, set: 22, feed: board, water: {temperature: 8, flow: 80}}
+loops:
+  trays: {kind: plates-on-chillers, loop: facility, set: 36, hold: pressure, held: 60}
+  facility: {kind: chilled, set: 20, feeds: [board, board], chillerFeeds: [board, board]}
+probes:
+  front: {rack: n1, side: front, unit: 6, feed: strip-a}
+stands:
+  racks:
+    n1: {at: hall/row-1/1, slots: {node-1: {feeds: [node-1-a, node-1-b]}, node-2: {feeds: [node-2-a, node-2-b]}}}
+    t1: {at: hall/row-2/1, feeds: [board], slots: {"tray-{1..4}": {}}}
+    pumps: {at: hall/row-2/3, feeds: [board]}
+  loops:
+    trays: {from: [pumps/cdu], serves: [t1/main]}
+    facility: {serves: [pumps/cdu]}

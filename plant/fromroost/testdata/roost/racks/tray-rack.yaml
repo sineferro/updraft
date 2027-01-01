@@ -1,0 +1,14 @@
+# Four trays on a manifold that is fed from outside, and a switch. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Rack
+from: invented
+size: [600, 1200, 1100]
+units: 24
+foot: 90
+inset: 100
+physics: {from: invented, leak: 0.96, gap: 0.18, hotShare: 0.1}
+slots:
+  "tray-{1..4}": {device: plate, unit: 4, units: 1, step: 1}
+  leaf: {device: leaf, unit: 24, units: 1}
+manifolds:
+  main: {serves: ["tray-{1..4}"], drop: {flow: 24, drop: 15}}

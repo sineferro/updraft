@@ -1,0 +1,15 @@
+# A server in air, on two cords. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Device
+from: invented
+parts:
+  chips: {idle: 300, busy: 1400, stores: 3000, within: 0.01, passes: 40, toAir: 0.3, limit: 95}
+movers: {"fan{1..4}": {still: 1, turning: 15}}
+supplies:
+  psu1: {cord: 1, rated: 2000, loss: [0, 0, 0]}
+  psu2: {cord: 2, rated: 2000, loss: [0, 0, 0]}
+air:
+  inletLimit: 32
+  stops: 170
+  streams:
+    main: {full: 6, chassis: 0.4, hole: 0.5, past: ["fan{1..4}", chips]}

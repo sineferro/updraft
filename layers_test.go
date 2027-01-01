@@ -11,7 +11,7 @@ import (
 )
 
 // knowsRoost are the packages that may import the roost: what puts its files before the model, and what is above that.
-var knowsRoost = []string{"device"}
+var knowsRoost = []string{"device", "plant/fromroost"}
 
 // model are the packages that a program may embed with nothing but the standard library beside them.
 var model = []string{"internal/num", "internal/root", "internal/window", "edge", "capping", "overload", "backup", "breaker",
@@ -42,6 +42,9 @@ var layers = repocheck.Layers{
 			"loop", "loss", "overload", "room"},
 		// What puts a hardware file of the roost before the model.
 		"device": {"edge", "inside", "loss", "github.com/sineferro/roost/platform/physics"},
+		// What makes a plant of one that the roost has resolved.
+		"plant/fromroost": {"device", "plant", "github.com/sineferro/roost/format/layoutfile",
+			"github.com/sineferro/roost/format/plantfile", "github.com/sineferro/roost/platform/physics"},
 		// From here on it is a program, and may read files.
 		"plant/plantfile": {"plant", "github.com/sineferro/libhootl/clock/duration",
 			"github.com/sineferro/libhootl/files/yamlfile"},

@@ -1,0 +1,11 @@
+# A switch in air. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Device
+from: invented
+parts:
+  chips: {idle: 150, busy: 250, stores: 1500, within: 0.05, passes: 10, toAir: 0.3, limit: 95}
+movers: {"fan{1..2}": {still: 1, turning: 10}}
+air:
+  stops: 170
+  streams:
+    main: {full: 1.8, chassis: 0.4, hole: 0.5, past: [chips, "fan{1..2}"]}

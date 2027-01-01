@@ -1,0 +1,9 @@
+# A tray on cold plates. Every value is invented unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Device
+from: invented
+parts:
+  gpus: {idle: 400, busy: 4800, stores: 1200, within: 0.00125, passes: 200, toAir: 0.7, limit: 85}
+  rest: {idle: 100, busy: 300}
+coolant:
+  main: {full: 6, passes: 0.6, capacity: 4.053e6, past: [gpus]}
