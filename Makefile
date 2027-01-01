@@ -9,10 +9,10 @@ CROSS_OS ?= linux darwin freebsd netbsd openbsd
 # COUNT=1 runs every test again. Without it, Go keeps the result of a test whose package and inputs have not changed.
 COUNT    ?=
 TESTFLAGS = $(if $(COUNT),-count=$(COUNT))
-# Every package but the root, which has the program and tests of the repository.
-MODEL     = $$($(GO) list ./... | grep '/updraft/')
+# Every package but the root, which has the program and tests of the repository, and the service, which has no sums of its own.
+MODEL     = $$($(GO) list ./... | grep '/updraft/' | grep -v '/plantapi')
 # Those that a page in a browser can hold: all but the program, which reads files and takes signals.
-BROWSER   = $$($(GO) list ./... | grep '/updraft/' | grep -v '/internal/command$$')
+BROWSER   = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/internal/command$$' -e '/plantapi')
 
 .PHONY: build test bits race fuzz reference fmt lint cross check verdict help
 

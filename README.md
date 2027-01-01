@@ -49,6 +49,9 @@ invented numbers, its answers are invented too.
 | `device` | A machine as [roost](https://github.com/sineferro/roost) has it: worked out by `inside`, or heard at its edge |
 | `plant/fromroost` | Makes a plant of one that [roost](https://github.com/sineferro/roost) has resolved, with the roost's names |
 | `scenario` | Reads what is to happen to a plant from a file |
+| `plantapi` | The bodies of the API of `updraft serve`, and a client of it |
+| `plantapi/fake` | A plant with that API that works out nothing, for the tests of what asks one |
+| `plantapi/planttest` | Holds a server of that API to what a caller may rely on |
 
 Down to `device` they have no clock, file or network in them. The length of a step is an argument, state
 goes in and comes out, and the same inputs are to give the same bits on every processor.

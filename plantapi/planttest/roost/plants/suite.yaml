@@ -1,0 +1,16 @@
+# One room with an air handler, a machine that the server works out on feed a, one told from outside with a cord on a and one on
+# b, and a feed with nothing on it, whose switching only leaves a mark among the changes.
+apiVersion: roost/v1
+kind: Plant
+kinds:
+  airHandlers:
+    unit: {from: invented, flow: 396, fan: 3500, coil: {watts: 120000, difference: 25, flow: 396, water: 300}}
+feeds: {a: {}, b: {}, cooling: {}, spare: {}}
+halls:
+  hall:
+    push: 200
+    airHandlers: {unit: {kind: unit, set: 22, feed: cooling, water: {temperature: 8, flow: 300}}}
+stands:
+  racks:
+    own: {at: hall/a/1, feeds: [a]}
+    ext: {at: hall/c/1, feeds: [a, b]}

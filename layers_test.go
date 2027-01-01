@@ -11,7 +11,8 @@ import (
 )
 
 // knowsRoost are the packages that may import the roost: what puts its files before the model, and what is above that.
-var knowsRoost = []string{"device", "plant/fromroost", "internal/command"}
+var knowsRoost = []string{"device", "plant/fromroost", "plantapi", "plantapi/fake", "plantapi/planttest",
+	"internal/command"}
 
 // model are the packages that a program may embed with nothing but the standard library beside them.
 var model = []string{"internal/num", "internal/root", "internal/window", "edge", "capping", "overload", "backup", "breaker",
@@ -47,6 +48,14 @@ var layers = repocheck.Layers{
 			"github.com/sineferro/roost/format/plantfile", "github.com/sineferro/roost/platform/physics"},
 		// From here on it is a program, and may read files.
 		"scenario": {"plant", "github.com/sineferro/libhootl/clock/duration", "github.com/sineferro/libhootl/files/yamlfile"},
+		"plantapi": {"github.com/sineferro/libhootl/api/driven", "github.com/sineferro/roost/format/plantfile",
+			"edge", "plant", "github.com/sineferro/libhootl/api/client", "net/http", "time"},
+		"plantapi/planttest": {"plant", "plantapi", "testing", "time", "os", "github.com/sineferro/libhootl/clock",
+			"github.com/sineferro/roost/format/plantfile",
+			"github.com/sineferro/roost/format/roostdir", "github.com/sineferro/roost/platform/physics"},
+		"plantapi/fake": {"github.com/sineferro/libhootl/api/driven",
+			"plant", "plantapi", "github.com/sineferro/libhootl/api/eventlog",
+			"github.com/sineferro/libhootl/clock", "github.com/sineferro/roost/format/plantfile", "time"},
 		"internal/command": {"plant", "plant/fromroost", "scenario", "github.com/sineferro/roost/format/roostdir",
 			"github.com/sineferro/libhootl/cli/exitcode",
 			"github.com/sineferro/libhootl/cli/program", "github.com/sineferro/libhootl/clock/duration", "github.com/spf13/cobra",

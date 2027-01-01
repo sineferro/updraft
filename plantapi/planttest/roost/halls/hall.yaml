@@ -1,0 +1,21 @@
+# Two pods of two rows with their fronts to a closed aisle. Every value is invented.
+apiVersion: roost/v1
+kind: Hall
+from: invented
+size: [9000, 3000, 12000]
+rows:
+  a: {at: [1200, 1200], faces: north, racks: {"1": own}}
+  b: {at: [1200, 3500], faces: south, racks: {"1": own}}
+  c: {at: [1200, 6500], faces: north, racks: {"1": ext}}
+  d: {at: [1200, 8800], faces: south, racks: {"1": ext}}
+aisles:
+  cold-1: {contains: cold, rows: [a, b]}
+  cold-2: {contains: cold, rows: [c, d]}
+pods:
+  p1: {rows: [a, b], aisle: cold-1}
+  p2: {rows: [c, d], aisle: cold-2}
+physics:
+  from: invented
+  volume: 900
+  structure: {stores: 15000000, passes: 10000}
+  aisles: {cold-1: {opening: 60}, cold-2: {opening: 60}}
