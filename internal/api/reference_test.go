@@ -19,6 +19,10 @@ func TestReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	reference.Matches(t, "operator-api.json", string(b)+"\n")
+	if b, err = json.Marshal(PodDocument(), json.Deterministic(true), jsontext.WithIndent("  ")); err != nil {
+		t.Fatal(err)
+	}
+	reference.Matches(t, "pod-api.json", string(b)+"\n")
 	reference.Matches(t, "schema.graphql", graph.Schema())
 }
 

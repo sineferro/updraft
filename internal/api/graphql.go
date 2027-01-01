@@ -5,6 +5,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/sineferro/libhootl/api/gqlcall"
 	"github.com/sineferro/libhootl/api/operator"
@@ -15,7 +16,13 @@ import (
 func (s *server) ask(ctx context.Context, text, operation string, variables map[string]any) (json.RawMessage, gqlcall.Moment,
 	error) {
 	v := s.host.View()
-	data, err := s.graph.Ask(ctx, v.Model, v.State, v.Output, graph.Known{Why: v.Why}, text, operation, variables)
+	known := graph.Known{Why: v.Why, Old: map[string]string{}}
+	for _, old := range v.Old {
+		for _, thing := range old.Things {
+			known.Old[thing] = old.At.Format(time.RFC3339Nano)
+		}
+	}
+	data, err := s.graph.Ask(ctx, v.Model, v.State, v.Output, known, text, operation, variables)
 	return data, gqlcall.Moment{Run: s.host.Status().Run, Now: v.At, Seq: v.Seq}, err
 }
 

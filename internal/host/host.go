@@ -87,6 +87,10 @@ type Config struct {
 	// ParentTimeout is how long a driven host may hear nothing before it says that it has no parent.
 	ParentTimeout time.Duration
 	Log           *slog.Logger
+	// Pods are by name where those of the plant are worked out. Without any it is worked out here, whole.
+	Pods map[string]PodServer
+	// PodTimeout is how long a pod may take to answer, and PodEvery how often one that has nothing to do is asked if it is there.
+	PodTimeout, PodEvery time.Duration
 }
 
 // Host is a plant that runs.
@@ -97,17 +101,21 @@ type Host struct {
 	clock  clock.Clock    // the one of the two that it has
 	again  chan struct{}  // has Run look at the time anew
 	parent *driven.Parent // of a driven one
+	life   context.Context
+	end    func() // of life, and so of what is asked of pods
 	ledger
 
 	mu     sync.Mutex
 	model  *plant.Model
 	filled []plant.Filled
+	pods   *pods // nil for a whole plant
 	running
-	nextID int
-	steps  driven.Steps[plantapi.Stepped]
-	line   atomic.Uint64 // the number of the last line
-	lined  bool          // a driven one goes by that until the next step
-	begun  bool          // the parent has said what time it is
+	nextID           int
+	steps            driven.Steps[plantapi.Stepped]
+	line             atomic.Uint64 // the number of the last line
+	lined            bool          // a driven one goes by that until the next step
+	begun            bool          // the parent has said what time it is
+	loads, steppings uint64        // that pods were told of
 }
 
 // running is what a step changes.
@@ -127,7 +135,9 @@ type entry struct {
 
 // New is the plant of a file, at rest.
 func New(c Config) (*Host, error) {
+	c.podDefaults()
 	h := &Host{c: c, again: make(chan struct{}, 1), nextID: 1}
+	h.life, h.end = context.WithCancel(context.Background())
 	h.log = eventlog.New(keptChanges, func(e *plantapi.Change, seq uint64) { e.Seq = seq })
 	if c.Driven {
 		h.driven = driven.NewClock(c.Base)
@@ -157,7 +167,31 @@ func New(c Config) (*Host, error) {
 		h.filled = m.Filled()
 	}
 	h.invented = hasInvented(m, h.filled)
+	if err := h.unknownPods(m); err != nil {
+		return nil, err
+	}
+	if h.pods, err = h.split(m, c.Plant); err != nil {
+		return nil, err
+	}
+	if err := h.spread(); err != nil {
+		return nil, h.notStarted(err)
+	}
 	return h, nil
+}
+
+// notStarted says which pods a host cannot start without.
+func (h *Host) notStarted(err error) error {
+	lost := h.anyLost()
+	if len(lost) == 0 {
+		return err
+	}
+	err = fmt.Errorf("these pods do not answer, or refuse the plant: %v", lost)
+	for _, one := range h.pods.all {
+		if no, is := errors.AsType[*plantapi.Refusal](one.why); is && no.Reason == OtherHall {
+			return fmt.Errorf("%w: %s: %w", err, one.name, ErrTaken)
+		}
+	}
+	return err
 }
 
 // first is the model of the plant that a host starts with, an empty one for none.
@@ -178,10 +212,14 @@ func begin(m *plant.Model) (s plant.State, out plant.Output, rests bool, err err
 	return s, out, rests, err
 }
 
-// Run steps a free host by its time until ctx ends, and a driven one while it has a line.
+// Run steps a free host by its time until ctx ends, and a driven one while it has a line. It looks after its pods.
 func (h *Host) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	defer wg.Wait()
+	defer context.AfterFunc(ctx, h.end)()
+	if len(h.c.Pods) > 0 {
+		wg.Go(func() { h.watch(ctx) })
+	}
 	if h.driven != nil {
 		wg.Go(func() { h.parent.Follow(ctx, h.missed) })
 	}
@@ -235,31 +273,22 @@ func (h *Host) kick() {
 	}
 }
 
-// scaleNow is how fast the time goes by itself, 0 for a driven host that is stepped.
-func (h *Host) scaleNow() float64 {
-	if h.scaled == nil {
-		return h.driven.Scale()
-	}
-	return h.scaled.Scale()
-}
-
 // pace has a plant that goes by itself go on until now.
 func (h *Host) pace() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.paceAll()
+	h.paceTo(h.clock.Now())
 }
 
-// paceAll requires h.mu.
-func (h *Host) paceAll() {
-	now := h.clock.Now()
+// paceTo goes on towards an instant that has come, and says whether some of the way is left. It requires h.mu.
+func (h *Host) paceTo(now time.Time) bool {
 	if !h.goes() {
-		return
+		return false
 	}
 	each := every(h.scaleNow())
 	passed := now.Sub(h.at)
 	if passed < time.Microsecond {
-		return
+		return false
 	}
 	if passed >= lateSteps*each {
 		h.begins(Late, plantapi.Change{At: now, Kind: plantapi.ChangeLate})
@@ -268,18 +297,24 @@ func (h *Host) paceAll() {
 		h.at = now.Add(-mostSteps * each)
 	}
 	was := h.running
-	changes, _, err := h.advance(now, now.Sub(h.at).Seconds())
+	h.pods.began(h.scaleNow())
+	to := now
+	if h.pods != nil && h.at.Add(each).Before(now) { // Run comes back for the rest at once
+		to = h.at.Add(each)
+	}
+	changes, _, err := h.advance(to, to.Sub(h.at).Seconds())
 	if err != nil {
-		h.running = was
+		h.undo(was)
 		h.at = now
 		if !h.holds(Stands) {
 			h.c.Log.Error("the plant stands still", "error", err)
 		}
 		h.begins(Stands, plantapi.Change{At: now, Kind: plantapi.ChangeStands, Key: plantapi.On})
-		return
+		return false
 	}
 	h.goesOn()
 	h.note(nil, changes...)
+	return to.Before(now)
 }
 
 // goesOn requires h.mu.
@@ -291,9 +326,9 @@ func (h *Host) goesOn() {
 // It changes nothing outside h.running, and gives what is to be told and what happened.
 func (h *Host) advance(to time.Time, seconds float64) (changes []plantapi.Change, events []plant.Event, err error) {
 	for {
-		next, waits := to, len(h.queue) > 0 && !h.queue[0].due.After(to)
-		if waits {
-			if next = h.queue[0].due; next.Before(h.at) {
+		next, first := to, h.due(to)
+		if first >= 0 {
+			if next = h.queue[first].due; next.Before(h.at) {
 				next = h.at
 			}
 		}
@@ -302,7 +337,7 @@ func (h *Host) advance(to time.Time, seconds float64) (changes []plantapi.Change
 			if !next.Equal(to) || length == 0 {
 				length = next.Sub(h.at).Seconds()
 			}
-			s, out, err := h.model.Step(h.state, h.told, length)
+			s, out, err := h.step(length)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -314,33 +349,65 @@ func (h *Host) advance(to time.Time, seconds float64) (changes []plantapi.Change
 			}
 			events = append(events, out.Events...)
 		}
-		if !waits {
+		if first < 0 {
 			return changes, events, nil
 		}
-		e := h.queue[0]
+		if first = h.due(next); first < 0 {
+			continue // its pod was lost on the way
+		}
+		e := h.queue[first]
 		done, err := h.apply(e.acts, h.at, e.id)
+		no, is := errors.AsType[*Refused](err)
+		if is && no.Word == PodLost {
+			continue
+		}
 		if err != nil {
 			done = []plantapi.Change{{At: h.at, Kind: plantapi.ChangeRefused, ActID: e.id, Reason: "invalid"}}
 		}
-		h.queue = h.queue[1:]
+		h.queue = slices.Delete(slices.Clone(h.queue), first, first+1)
 		changes = append(changes, done...)
 	}
 }
 
+// due is the place in h.queue of the first act that is due by an instant, or -1. One for a pod that is lost waits until that is
+// back. It requires h.mu.
+func (h *Host) due(by time.Time) int {
+	for i, e := range h.queue {
+		if e.due.After(by) {
+			break
+		}
+		if h.away(e.acts) == "" {
+			return i
+		}
+	}
+	return -1
+}
+
 // apply does acts to h.state, all or none, and gives what is to be told: nothing where they change nothing, unless somebody may
-// wait for what comes of the number id. It requires h.mu.
+// wait for what comes of the number id. Pods hear of them in the next step. It requires h.mu.
 func (h *Host) apply(acts []plant.Act, at time.Time, id int) (changes []plantapi.Change, err error) {
 	if len(acts) == 0 {
 		return nil, nil
+	}
+	if slices.ContainsFunc(acts, func(a plant.Act) bool { return a.Do == plant.SupplyReset }) {
+		if err := h.collect(); err != nil { // whether that does anything hangs on what the pods have come to
+			return nil, err
+		}
 	}
 	next, err := h.model.Act(h.state, acts...)
 	if err != nil {
 		return nil, err
 	}
-	if reflect.DeepEqual(next, h.state) && id == 0 {
+	if name := h.away(acts); name != "" {
+		return nil, lostPod([]string{name})
+	}
+	if !reflect.DeepEqual(next, h.state) {
+		if h.state = next; h.pods != nil {
+			h.pods.hall.Tell(acts...)
+		}
+	} else if id == 0 {
 		return nil, nil
 	}
-	h.state = next
 	for _, a := range acts {
 		changes = append(changes,
 			plantapi.Change{At: at, Kind: plantapi.ChangeAct, Key: string(a.Do), Of: a.Of, To: a.To, ActID: id})
@@ -467,7 +534,7 @@ func hasInvented(m *plant.Model, filled []plant.Filled) bool {
 func (h *Host) Status() plantapi.Status {
 	h.ledger.mu.Lock()
 	st := plantapi.Status{Run: h.log.Run(), Mode: plantapi.Free, Now: h.clock.Now(), Seq: h.log.Last(),
-		Why: append([]string{}, h.why.Now()...), WhyBefore: h.why.Ended(), StandIns: []string{}, Step: h.number,
+		Why: append([]string{}, h.why.Now()...), WhyBefore: h.why.Ended(), LostPods: h.lost, StandIns: []string{}, Step: h.number,
 		Scale: h.scaleNow()}
 	if h.invented {
 		st.StandIns = []string{Invented}
@@ -537,9 +604,20 @@ func (h *Host) Line(l plantapi.Line) error {
 	return nil
 }
 
+// paceAll requires h.mu.
+func (h *Host) paceAll() {
+	for now := h.clock.Now(); h.paceTo(now); {
+	}
+}
+
 // shift moves the time of the state and of what waits. It requires h.mu.
 func (h *Host) shift(by time.Duration) {
 	h.at, h.queue = h.at.Add(by), slices.Clone(h.queue)
+	if h.pods != nil {
+		for _, one := range h.pods.all {
+			one.seen = one.seen.Add(by)
+		}
+	}
 	for i := range h.queue {
 		h.queue[i].due = h.queue[i].due.Add(by)
 	}
@@ -580,9 +658,10 @@ func (h *Host) stepBy(in plantapi.Step) (plantapi.Stepped, error) {
 		return plantapi.Stepped{}, refused("bad-body", nil)
 	}
 	h.paceAll()
+	h.pods.began(0) // so they hear by the step itself that it ends a line
 	was := h.running
 	fail := func(err error) (plantapi.Stepped, error) {
-		h.running = was
+		h.undo(was)
 		return plantapi.Stepped{}, invalid(err)
 	}
 	changes, err := h.apply(plantActs(in.Acts), h.at, 0)
@@ -708,14 +787,26 @@ type View struct {
 	At     time.Time      // that the state is of
 	Why    []string       // why the run is not valid
 	Filled []plant.Filled // the numbers of the plant that nobody states
+	Old    []plantapi.Old // what of it is of an earlier instant
 }
 
 // View gives the plant as it is.
 func (h *Host) View() View {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if err := h.collect(); err != nil {
+		h.c.Log.Error("what the pods have cannot be shown", "error", err)
+	}
+	old := []plantapi.Old{}
+	if h.pods != nil {
+		for n, one := range h.pods.all {
+			if one.lost {
+				old = append(old, plantapi.Old{Pod: one.name, At: one.seen, Things: h.pods.split.Things(n)})
+			}
+		}
+	}
 	seq, why := h.now()
-	return View{h.model, h.state, h.out, seq, h.at, why, h.filled}
+	return View{h.model, h.state, h.out, seq, h.at, why, h.filled, old}
 }
 
 // Plant is all that goes on in the plant.
@@ -726,7 +817,7 @@ func (h *Host) Plant() (plantapi.Plant, error) {
 		return plantapi.Plant{}, fmt.Errorf("host: %w", err)
 	}
 	p := plantapi.Plant{At: v.At, Seq: v.Seq, Late: slices.Contains(v.Why, Late), Stands: slices.Contains(v.Why, Stands),
-		Why: append([]string{}, v.Why...), Plant: st,
+		Why: append([]string{}, v.Why...), Old: v.Old, Plant: st,
 		Outside: outside(v.Model, v.State), Wanted: map[string]int{}, From: v.Model.Origins(), Invented: v.Filled}
 	for i, name := range v.Model.Loops() {
 		p.Wanted[name] = v.State.Loops[i].Running
@@ -740,19 +831,28 @@ func (h *Host) Load(p plant.Plant, anew bool) (plantapi.Loaded, error) {
 	if err != nil {
 		return plantapi.Loaded{}, refused("bad-plant", err)
 	}
-	return h.load(m, m.Filled(), anew)
+	return h.load(m, &p, m.Filled(), anew)
 }
 
-// load replaces the plant by m.
-func (h *Host) load(m *plant.Model, filled []plant.Filled, anew bool) (plantapi.Loaded, error) {
+// load replaces the plant by m, which is the model of p.
+func (h *Host) load(m *plant.Model, p *plant.Plant, filled []plant.Filled, anew bool) (plantapi.Loaded, error) {
 	s, out, rests, err := begin(m)
 	if err != nil {
 		return plantapi.Loaded{}, refused("bad-plant", err)
 	}
 	defer h.called()()
+	var unused, kept *pods // of the pods of the one, those that the other does not have are let go, without the lock
+	defer func() { h.letGo(unused, kept) }()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.paceAll()
+	away, err := h.split(m, p)
+	if err == nil {
+		err = h.collect()
+	}
+	if err != nil {
+		return plantapi.Loaded{}, refused("bad-plant", err)
+	}
 	var c plant.Carried
 	if anew = anew || h.holds(NoPlant); !anew {
 		rests = false
@@ -767,9 +867,28 @@ func (h *Host) load(m *plant.Model, filled []plant.Filled, anew bool) (plantapi.
 			return plantapi.Loaded{}, refused("bad-plant", err)
 		}
 	}
-	h.model, h.state, h.out, h.told, h.filled = m, s, out, nil, filled
+	lost := h.anyLost()
+	if away != nil {
+		for _, one := range away.all {
+			now, _ := h.known(one.at)
+			one.was = now.lost
+		}
+	}
+	was, before, at := h.running, h.model, h.pods
+	h.model, h.pods, h.state, h.out, h.told = m, away, s, out, nil
+	if err := h.spread(); err != nil {
+		h.model, h.pods, h.running = before, at, was
+		h.goBack(away)
+		unused, kept = away, at
+		return plantapi.Loaded{}, err
+	}
+	unused, kept = at, away
+	h.filled = filled
 	h.goesOn()
 	changes := []plantapi.Change{{At: h.at, Kind: plantapi.ChangeLoaded}}
+	for _, name := range lost {
+		changes = append(changes, plantapi.Change{At: h.at, Kind: plantapi.ChangePodBack, Of: name})
+	}
 	h.queue = slices.DeleteFunc(slices.Clone(h.queue), func(e entry) bool {
 		_, err := m.Act(s, e.acts...)
 		if err != nil {
@@ -779,7 +898,8 @@ func (h *Host) load(m *plant.Model, filled []plant.Filled, anew bool) (plantapi.
 	})
 	h.note(func(seq uint64) {
 		h.invented = hasInvented(m, filled)
-		h.why.End(seq, NoPlant)
+		h.why.End(seq, PodLost, NoPlant)
+		h.tells()
 	}, changes...)
 	st, err := m.Status(s, out)
 	if err != nil {
@@ -795,6 +915,28 @@ func (h *Host) load(m *plant.Model, filled []plant.Filled, anew bool) (plantapi.
 		}
 	}
 	return l, nil
+}
+
+// goBack has the pods go on from the plant that they had before one that not all of them took. What is lost of that is lost of
+// this one too. It requires h.mu.
+func (h *Host) goBack(from *pods) {
+	if h.pods != nil {
+		for _, one := range h.pods.all {
+			for _, other := range from.all {
+				if other.at == one.at && other.lost {
+					one.lost, one.why = true, other.why
+				}
+			}
+		}
+		if err := h.spread(); err != nil {
+			h.c.Log.Error("not all pods can go back", "error", err)
+		}
+	}
+	h.note(func(seq uint64) {
+		if h.tells(); len(h.lost) == 0 {
+			h.why.End(seq, PodLost)
+		}
+	})
 }
 
 // list is never null in a body.

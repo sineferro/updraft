@@ -3,6 +3,7 @@
 package host
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -25,4 +26,14 @@ func spec(t testing.TB, text string) *plant.Plant {
 		t.Fatal(err)
 	}
 	return &p.Plant
+}
+
+// asJSON is the plant of a YAML text as a hall sends it to its pods.
+func asJSON(t testing.TB, text string) string {
+	t.Helper()
+	b, err := json.Marshal(spec(t, text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

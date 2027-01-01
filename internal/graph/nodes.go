@@ -105,6 +105,22 @@ func (root) Why(ctx context.Context) []string {
 	return all
 }
 
+// asOf is the instant of what is told of a thing, nil for that of the answer.
+func (n node) asOf(kind string) *string {
+	at, old := n.q.Old[kind+" "+n.name]
+	if !old {
+		return nil
+	}
+	at = n.q.Text(at)
+	return &at
+}
+
+func (r roomNode) AsOf() *string   { return r.asOf("room") }
+func (a aisleNode) AsOf() *string  { return a.asOf("aisle") }
+func (u airHandler) AsOf() *string { return u.asOf("airHandler") }
+func (r rackNode) AsOf() *string   { return r.asOf("rack") }
+func (d deviceNode) AsOf() *string { return d.asOf("device") }
+
 func (root) Rooms(ctx context.Context) []*roomNode {
 	q := of(ctx)
 	return nodes(q, names(q.all.Rooms, func(l plant.RoomLayout) string { return l.Name }), asRoom)

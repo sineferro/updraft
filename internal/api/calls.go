@@ -109,8 +109,9 @@ func (s *server) calls() []operator.Call {
 		},
 		{
 			Method: "GET", Path: "/v0/plant", ID: "plant", Group: groupPlant, Summary: "What goes on", Readers: true,
-			Text: "Gives all that goes on in the plant at one instant, and the number of the newest change.",
-			Do:   operator.Gives(func(context.Context, *struct{}) (plantapi.Plant, error) { return s.host.Plant() }),
+			Text: "Gives all that goes on in the plant at one instant, and the number of the newest change. Where pods do not " +
+				"answer, `old` says what is of an earlier instant, and of which.",
+			Do: operator.Gives(func(context.Context, *struct{}) (plantapi.Plant, error) { return s.host.Plant() }),
 		},
 		{
 			Method: "POST", Path: "/v0/plant/load", ID: "plant-load", Group: groupPlant, Summary: "Another plant",
@@ -120,7 +121,7 @@ func (s *server) calls() []operator.Call {
 				"each act that waits for it is among the changes as refused. A later " +
 				"restart has the plant of the command line, or none.",
 			Example: `{"plant": {"apiVersion": "roost/v1", "kind": "Plant"}}`,
-			Refuses: refusals("bad-body", "bad-plant"),
+			Refuses: refusals("bad-body", "bad-plant", "pod-lost"),
 			Do: operator.Gives(func(_ context.Context, in *operator.Body[loadBody]) (plantapi.Loaded, error) {
 				return s.host.LoadResolved(in.Body.Plant, in.Body.Step, in.Body.Anew)
 			}),
@@ -131,7 +132,7 @@ func (s *server) calls() []operator.Call {
 			Text: "Does the acts, takes in what the devices outside are told to do, and lets the time pass. The last number " +
 				"with the same body gets the same answer and nothing is done. A refused step changes nothing.",
 			Example: `{"number": 1, "seconds": 1}`,
-			Refuses: refusals("no-plant", "bad-body", "invalid", "not-driven", "out-of-step"),
+			Refuses: refusals("no-plant", "bad-body", "invalid", "not-driven", "out-of-step", "pod-lost"),
 			Do: operator.Gives(func(_ context.Context, in *operator.Body[plantapi.Step]) (plantapi.Stepped, error) {
 				return s.host.Step(in.Body)
 			}),
@@ -169,7 +170,7 @@ func (s *server) verb(v plant.Help) operator.Call {
 	do, name := string(v.Do), strings.ReplaceAll(string(v.Do), "/", "-")
 	text := "Of: " + v.Of + "."
 	c := operator.Call{Method: http.MethodPost, Path: "/v0/" + do, ID: name, Group: groupActs, Summary: "Do " + do,
-		Example: `{"of": "NAME"}`, Refuses: refusals("no-plant", "bad-body", "invalid")}
+		Example: `{"of": "NAME"}`, Refuses: refusals("no-plant", "bad-body", "invalid", "pod-lost")}
 	if v.To == "" {
 		c.Do = act(s, func(b ofBody) plantapi.Act { return plantapi.Act{Do: do, Of: b.Of} })
 	} else {
@@ -198,7 +199,7 @@ func (s *server) rest() []operator.Call {
 		{
 			Method: "GET", Path: "/v0/schedule", ID: "schedule", Group: groupSchedule, Summary: "What waits", Readers: true,
 			Text: "Gives the acts that wait, the next one first. A free plant does each at its instant, and a driven one " +
-				"in the step that reaches it.",
+				"in the step that reaches it. One for what is in a pod that is lost waits on until that is back.",
 			Refuses: refusals("no-plant"),
 			Do:      operator.Gives(func(context.Context, *struct{}) (plantapi.Schedule, error) { return s.host.Schedule() }),
 		},
@@ -220,14 +221,14 @@ func (s *server) rest() []operator.Call {
 		{
 			Method: "POST", Path: "/v0/snapshot", ID: "snapshot", Group: groupSnapshots, Summary: "Take a snapshot",
 			Text:    "Gives the state of the plant and the acts that wait. Keep it as it is.",
-			Refuses: refusals("no-plant"),
+			Refuses: refusals("no-plant", "pod-lost"),
 			Do:      operator.Gives(func(context.Context, *struct{}) (plantapi.Taken, error) { return s.host.Snapshot() }),
 		},
 		{
 			Method: "POST", Path: "/v0/restore", ID: "restore", Group: groupSnapshots, Summary: "Become a snapshot",
 			Text: "Makes the plant as it was. The time goes on from where it is.", Size: mostSnapshot,
 			Example: `{"snapshot": "e30="}`,
-			Refuses: refusals("no-plant", "bad-body", "not-snapshot", "other-version", "other-site"),
+			Refuses: refusals("no-plant", "bad-body", "not-snapshot", "other-version", "other-site", "pod-lost"),
 			Do: operator.Gives(func(_ context.Context, in *operator.Body[plantapi.Snapshot]) (restored, error) {
 				at, err := s.host.Restore(in.Body.Snapshot)
 				return restored{at}, err
@@ -237,7 +238,7 @@ func (s *server) rest() []operator.Call {
 			Method: "POST", Path: "/v0/restore/check", ID: "restore-check", Group: groupSnapshots, Readers: true,
 			Summary: "Whether a snapshot would be taken", Size: mostSnapshot,
 			Text: "Refuses what `restore` would refuse, and changes nothing.", Example: `{"snapshot": "e30="}`,
-			Refuses: refusals("no-plant", "bad-body", "not-snapshot", "other-version", "other-site"),
+			Refuses: refusals("no-plant", "bad-body", "not-snapshot", "other-version", "other-site", "pod-lost"),
 			Do: operator.Does(func(_ context.Context, in *operator.Body[plantapi.Snapshot]) error {
 				return s.host.Check(in.Body.Snapshot)
 			}),

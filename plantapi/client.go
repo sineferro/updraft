@@ -23,9 +23,9 @@ const (
 // Refusal is a call that the service refused.
 type Refusal = client.Refusal
 
-// Client asks a service. A call whose context has no deadline gets one of a minute, as it may have to wait for a step, and Status
-// and Clock, which never do, one of ten seconds. A context of clock.WithTimeout has no deadline, so there the shorter of the two
-// counts.
+// Client asks a service. A call whose context has no deadline gets one of a minute, as it may have to wait for a step in which a
+// pod hangs, and Status and Clock, which never do, one of ten seconds. A context of clock.WithTimeout has no deadline, so there
+// the shorter of the two counts.
 type Client struct{ api *client.Client }
 
 // Dial is a client of the service at address, as its ready line has it: unix:/path, http://host:port or https://host:port. It

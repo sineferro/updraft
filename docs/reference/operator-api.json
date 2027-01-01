@@ -716,7 +716,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "act, event, loaded, restored, refused, late, stands, no-parent, ...",
+            "description": "act, event, loaded, restored, refused, late, stands, no-parent, pod-lost, pod-back, ...",
             "type": "string"
           },
           "of": {
@@ -1492,6 +1492,32 @@
         ],
         "type": "object"
       },
+      "Old": {
+        "properties": {
+          "at": {
+            "description": "The instant that it is told as of.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "pod": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "things": {
+            "description": "What is in it, each as kind and name, as 'device r1/n1'.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "pod",
+          "at",
+          "things"
+        ],
+        "type": "object"
+      },
       "Out": {
         "properties": {
           "coolant": {
@@ -1638,6 +1664,13 @@
             "description": "By device outside, what it is given in the next step.",
             "type": "object"
           },
+          "old": {
+            "description": "What of it is as it was earlier, as its pod does not answer.",
+            "items": {
+              "$ref": "#/components/schemas/Old"
+            },
+            "type": "array"
+          },
           "plant": {
             "$ref": "#/components/schemas/Status",
             "description": "What goes on in it."
@@ -1679,6 +1712,7 @@
           "late",
           "stands",
           "why",
+          "old",
           "plant",
           "wanted",
           "from",
@@ -1887,6 +1921,13 @@
       },
       "ServiceStatus": {
         "properties": {
+          "lostPods": {
+            "description": "The pods that do not answer, by name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "mode": {
             "description": "How the time moves.",
             "enum": [
@@ -2438,14 +2479,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -2571,14 +2613,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -2705,14 +2748,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -2839,14 +2883,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -2972,14 +3017,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -3105,14 +3151,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -3238,14 +3285,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -3371,14 +3419,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -3505,14 +3554,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -3638,14 +3688,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -3771,14 +3822,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -3904,14 +3956,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -4139,14 +4192,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -4272,14 +4326,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -4706,14 +4761,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -4839,14 +4895,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -4972,14 +5029,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -5105,14 +5163,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -5239,14 +5298,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -5372,14 +5432,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -5505,14 +5566,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -5638,14 +5700,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -5771,14 +5834,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -5905,14 +5969,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -6038,14 +6103,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -6171,14 +6237,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -6551,14 +6618,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -6684,14 +6752,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -6818,14 +6887,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -6952,14 +7022,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -7023,7 +7094,7 @@
     },
     "/v0/plant": {
       "get": {
-        "description": "Gives all that goes on in the plant at one instant, and the number of the newest change.",
+        "description": "Gives all that goes on in the plant at one instant, and the number of the newest change. Where pods do not answer, `old` says what is of an earlier instant, and of which.",
         "operationId": "plant",
         "responses": {
           "200": {
@@ -7146,6 +7217,23 @@
               }
             },
             "description": "Request Timeout, with one of these reasons:\n\n- `too-late`: The body did not come within 30 seconds."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "pod-lost"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Conflict, with one of these reasons:\n\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -7274,14 +7362,15 @@
                       "enum": [
                         "no-plant",
                         "not-driven",
-                        "out-of-step"
+                        "out-of-step",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `not-driven`: The plant goes by its own clock.\n- `out-of-step`: The step is not the last again with the same body, nor the next. `expected` has the number of the next."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `not-driven`: The plant goes by its own clock.\n- `out-of-step`: The step is not the last again with the same body, nor the next. `expected` has the number of the next.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -7654,14 +7743,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -7787,14 +7877,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -7920,14 +8011,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -8053,14 +8145,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -8186,14 +8279,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -8320,14 +8414,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -8454,14 +8549,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -8589,14 +8685,15 @@
                     "reason": {
                       "enum": [
                         "no-plant",
-                        "other-site"
+                        "other-site",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `other-site`: The snapshot is of another plant, or of one wired another way."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `other-site`: The snapshot is of another plant, or of one wired another way.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -8700,14 +8797,15 @@
                     "reason": {
                       "enum": [
                         "no-plant",
-                        "other-site"
+                        "other-site",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `other-site`: The snapshot is of another plant, or of one wired another way."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `other-site`: The snapshot is of another plant, or of one wired another way.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -8737,7 +8835,7 @@
     },
     "/v0/schedule": {
       "get": {
-        "description": "Gives the acts that wait, the next one first. A free plant does each at its instant, and a driven one in the step that reaches it.",
+        "description": "Gives the acts that wait, the next one first. A free plant does each at its instant, and a driven one in the step that reaches it. One for what is in a pod that is lost waits on until that is back.",
         "operationId": "schedule",
         "responses": {
           "200": {
@@ -9102,14 +9200,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           }
         },
         "summary": "Take a snapshot",
@@ -9250,14 +9349,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -9383,14 +9483,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -9516,14 +9617,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -9649,14 +9751,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -9783,14 +9886,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -9917,14 +10021,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "no-plant"
+                        "no-plant",
+                        "pod-lost"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one."
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {

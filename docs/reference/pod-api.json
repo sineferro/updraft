@@ -1,0 +1,1054 @@
+{
+  "components": {
+    "schemas": {
+      "Answer": {
+        "properties": {
+          "number": {
+            "description": "That of the message.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "said": {
+            "description": "What the pod is like for the hall."
+          }
+        },
+        "required": [
+          "number",
+          "said"
+        ],
+        "type": "object"
+      },
+      "Change": {
+        "properties": {
+          "actId": {
+            "description": "The number of an act that was scheduled.",
+            "type": "integer"
+          },
+          "at": {
+            "description": "When.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "key": {
+            "description": "The verb of an act, what happened in the plant, or on or off.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "act, event, loaded, restored, refused, late, stands, no-parent, pod-lost, pod-back, ...",
+            "type": "string"
+          },
+          "of": {
+            "description": "What it happened to.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why an act that waited was refused.",
+            "type": "string"
+          },
+          "seq": {
+            "description": "Its number.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "to": {
+            "description": "The number of an act.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "seq",
+          "at",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "Changes": {
+        "properties": {
+          "changes": {
+            "description": "The events, in the order of their numbers.",
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "type": "array"
+          },
+          "run": {
+            "description": "The run of the numbers. Where it is another than before, read all anew.",
+            "type": "string"
+          },
+          "seq": {
+            "description": "The number to go on from, as the next `after`.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "whole": {
+            "description": "Whether none after `after` was dropped, and it is not past the last.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run",
+          "changes",
+          "seq",
+          "whole"
+        ],
+        "type": "object"
+      },
+      "Hears": {
+        "additionalProperties": false,
+        "properties": {
+          "hall": {
+            "description": "The run of the hall.",
+            "type": "string"
+          },
+          "load": {
+            "description": "The number of the load that the hall goes by, which grows with each of a hall's.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "of": {
+            "description": "The digest of the plant.",
+            "type": "string"
+          },
+          "over": {
+            "description": "Whether the hall ends, so that another may take the pod at once.",
+            "type": "boolean"
+          },
+          "pod": {
+            "description": "The part of the plant.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "How fast the time of the hall goes, 0 for one that is driven.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "scale",
+          "of",
+          "hall",
+          "pod",
+          "load"
+        ],
+        "type": "object"
+      },
+      "Load": {
+        "additionalProperties": false,
+        "properties": {
+          "hall": {
+            "description": "The run of the hall.",
+            "type": "string"
+          },
+          "load": {
+            "description": "The number of the load that the hall goes by, which grows with each of a hall's.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "of": {
+            "description": "The digest of the plant.",
+            "type": "string"
+          },
+          "part": {
+            "contentEncoding": "base64",
+            "description": "What it goes on from. Nobody but the two looks into it.",
+            "type": "string"
+          },
+          "parts": {
+            "description": "The parts that the hall has cut it into, its own not counted.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "plant": {
+            "description": "The plant as the hall built it, as JSON.",
+            "type": "string"
+          },
+          "pod": {
+            "description": "The part of the plant.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "How fast the time of the hall goes, 0 for one that is driven.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "plant",
+          "parts",
+          "part",
+          "scale",
+          "of",
+          "hall",
+          "pod",
+          "load"
+        ],
+        "type": "object"
+      },
+      "Pod": {
+        "properties": {
+          "hall": {
+            "description": "The run of the hall.",
+            "type": "string"
+          },
+          "load": {
+            "description": "The number of the load that the hall goes by, which grows with each of a hall's.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "of": {
+            "description": "The digest of the plant.",
+            "type": "string"
+          },
+          "part": {
+            "contentEncoding": "base64",
+            "description": "Itself, to go on from.",
+            "type": "string"
+          },
+          "pod": {
+            "description": "The part of the plant.",
+            "type": "string"
+          },
+          "seconds": {
+            "description": "How much time of the plant has passed for it.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "seconds",
+          "of",
+          "hall",
+          "pod",
+          "load"
+        ],
+        "type": "object"
+      },
+      "Reason": {
+        "properties": {
+          "detail": {
+            "description": "What is wrong, for a person. It is not always there, and its text may change.",
+            "type": "string"
+          },
+          "expected": {
+            "description": "With `out-of-step`: the number that is expected.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "description": "Why it came to nothing, a fixed word.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "Round": {
+        "additionalProperties": false,
+        "properties": {
+          "do": {
+            "description": "Which of them it is.",
+            "enum": [
+              "begin",
+              "reply",
+              "end",
+              "undo"
+            ],
+            "type": "string"
+          },
+          "hall": {
+            "description": "The run of the hall.",
+            "type": "string"
+          },
+          "load": {
+            "description": "The number of the load that the hall goes by, which grows with each of a hall's.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "number": {
+            "description": "1 after a load, and one more with each message.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "of": {
+            "description": "The digest of the plant.",
+            "type": "string"
+          },
+          "pod": {
+            "description": "The part of the plant.",
+            "type": "string"
+          },
+          "said": {
+            "description": "What the hall is like for the pod. It is between two of one version."
+          },
+          "scale": {
+            "description": "As that of a load. It counts from here on.",
+            "type": "number"
+          },
+          "step": {
+            "description": "Another number for each step of the hall, which may have several of each message.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "number",
+          "step",
+          "do",
+          "scale",
+          "said",
+          "of",
+          "hall",
+          "pod",
+          "load"
+        ],
+        "type": "object"
+      },
+      "ServiceStatus": {
+        "properties": {
+          "lostPods": {
+            "description": "The pods that do not answer, by name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "description": "How the time moves.",
+            "enum": [
+              "free",
+              "driven"
+            ],
+            "type": "string"
+          },
+          "now": {
+            "description": "The time, by which every change and act is dated.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "run": {
+            "description": "Another text each time that the program starts.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "Against real time. 0 where it stands, as a driven one does without a line.",
+            "type": "number"
+          },
+          "seq": {
+            "description": "The number of the newest change.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "standIns": {
+            "description": "What is assumed, in fixed words.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "step": {
+            "description": "The number of the last step of a driven one.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "valid": {
+            "description": "Whether nothing speaks against the run.",
+            "type": "boolean"
+          },
+          "why": {
+            "description": "Why the run is not valid, in fixed words.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "whyBefore": {
+            "description": "The words that `why` had before and has no more, or has again.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "run",
+          "mode",
+          "now",
+          "scale",
+          "seq",
+          "valid",
+          "why",
+          "standIns"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "description": "The token of the file that `updraft serve` names as `tokenFile`.",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "What a hall asks of a pod that `updraft serve --as-pod` runs. What a hall and a pod tell each other in `said` and `part` is between two programs of one version, and no part of the contract.\n\nA refusal has a `reason`, in fixed words. A path that the API does not have is answered with 404 `no-route`, and a method that a path does not take with 405 `no-method`.",
+    "license": {
+      "identifier": "Apache-2.0",
+      "name": "Apache-2.0"
+    },
+    "title": "updraft pod API",
+    "version": "v0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v0/changes": {
+      "get": {
+        "description": "Gives the changes after a number, oldest first: what was loaded, events, `hall-lost` and `hall-back`.",
+        "operationId": "changes",
+        "parameters": [
+          {
+            "description": "The number of the last event that was read. Without it, 0.",
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many to give at most.",
+            "in": "query",
+            "name": "max",
+            "schema": {
+              "default": 1000,
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How long to wait for one if there is none: `1m` at most.",
+            "in": "query",
+            "name": "wait",
+            "schema": {
+              "examples": [
+                "30s"
+              ],
+              "pattern": "^[-+]?(0|([0-9.]+(h|m|s|ms|us|ns))+)$",
+              "patternDescription": "a length of time, such as 30s",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Changes"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "bad-body"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Bad Request, with one of these reasons:\n\n- `bad-body`: The call is not as it is to be: a member is missing, unknown or of another type, or a value is out of its range."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "busy"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Service Unavailable, with one of these reasons:\n\n- `busy`: Too many clients wait already. Try again in a while."
+          }
+        },
+        "summary": "What changed since",
+        "tags": [
+          "Run"
+        ],
+        "x-read-only-token": true
+      }
+    },
+    "/v0/openapi.json": {
+      "get": {
+        "description": "Gives the OpenAPI document of the API as this program has it.",
+        "operationId": "openapi",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {},
+                  "type": "object"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "This document",
+        "tags": [
+          "Run"
+        ],
+        "x-read-only-token": true
+      }
+    },
+    "/v0/pod": {
+      "get": {
+        "description": "Gives the pod as it is after its last step. Of an empty one the name is empty.",
+        "operationId": "pod",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pod"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "read-only"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Forbidden, with one of these reasons:\n\n- `read-only`: A token of the file of `--read-token-file`."
+          }
+        },
+        "summary": "What the pod has",
+        "tags": [
+          "Pod"
+        ],
+        "x-read-only-token": false
+      }
+    },
+    "/v0/pod/hears": {
+      "post": {
+        "description": "Says that the hall is there though it has no step to do, and how fast its time goes, or that it ends.",
+        "operationId": "pod-hears",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "hall": "RUN",
+                "load": 1,
+                "of": "1",
+                "pod": "hall/p1",
+                "scale": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/Hears"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "It is done. There is no body."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "bad-body"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Bad Request, with one of these reasons:\n\n- `bad-body`: The call is not as it is to be: a member is missing, unknown or of another type, or a value is out of its range."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "read-only"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Forbidden, with one of these reasons:\n\n- `read-only`: A token of the file of `--read-token-file`."
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-late"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Timeout, with one of these reasons:\n\n- `too-late`: The body did not come within 30 seconds."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "no-pod",
+                        "other-hall",
+                        "other-part"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Conflict, with one of these reasons:\n\n- `no-pod`: No hall has said yet which pod this is.\n- `other-hall`: Another hall has this pod, and was heard just now.\n- `other-part`: The message is for another part or plant, or goes by another load."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-large"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Entity Too Large, with one of these reasons:\n\n- `too-large`: The body has more than 65536 bytes."
+          }
+        },
+        "summary": "The hall is there",
+        "tags": [
+          "Pod"
+        ],
+        "x-max-body-bytes": 65536,
+        "x-read-only-token": false
+      }
+    },
+    "/v0/pod/load": {
+      "post": {
+        "description": "Has this be a pod of a plant, and go on from a part. The next message has the number 1. The last load again does nothing. A pod takes one hall at a time: another is refused until that says that it ends, or is not heard any more.",
+        "operationId": "pod-load",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "hall": "RUN",
+                "load": 1,
+                "of": "1",
+                "part": "e30=",
+                "parts": [
+                  "hall/p1"
+                ],
+                "plant": "{}",
+                "pod": "hall/p1",
+                "scale": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/Load"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "It is done. There is no body."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "bad-body",
+                        "bad-plant",
+                        "not-snapshot"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Bad Request, with one of these reasons:\n\n- `bad-body`: The call is not as it is to be: a member is missing, unknown or of another type, or a value is out of its range.\n- `bad-plant`: The plant is wrong. `detail` has the place.\n- `not-snapshot`: The snapshot is broken, or is none."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "read-only"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Forbidden, with one of these reasons:\n\n- `read-only`: A token of the file of `--read-token-file`."
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-late"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Timeout, with one of these reasons:\n\n- `too-late`: The body did not come within 30 seconds."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "other-hall",
+                        "other-part"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Conflict, with one of these reasons:\n\n- `other-hall`: Another hall has this pod, and was heard just now.\n- `other-part`: The message is for another part or plant, or goes by another load."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-large"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Entity Too Large, with one of these reasons:\n\n- `too-large`: The body has more than 25165824 bytes."
+          }
+        },
+        "summary": "Become a pod",
+        "tags": [
+          "Pod"
+        ],
+        "x-max-body-bytes": 25165824,
+        "x-read-only-token": false
+      }
+    },
+    "/v0/pod/round": {
+      "post": {
+        "description": "Takes what the hall says: `begin`, then `reply` as often as need be, then `end`. Nothing is done for good before `end`, and `undo` takes back all of one step. The last number with the same body gets the same answer.",
+        "operationId": "pod-round",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "do": "begin",
+                "hall": "RUN",
+                "load": 1,
+                "number": 1,
+                "of": "1",
+                "pod": "hall/p1",
+                "said": {
+                  "seconds": 1
+                },
+                "scale": 1,
+                "step": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/Round"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "bad-body",
+                        "invalid"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Bad Request, with one of these reasons:\n\n- `bad-body`: The call is not as it is to be: a member is missing, unknown or of another type, or a value is out of its range.\n- `invalid`: There is nothing of that name, or it cannot take the act or the value. `detail` says which."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "read-only"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Forbidden, with one of these reasons:\n\n- `read-only`: A token of the file of `--read-token-file`."
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-late"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Timeout, with one of these reasons:\n\n- `too-late`: The body did not come within 30 seconds."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "no-pod",
+                        "other-hall",
+                        "other-part",
+                        "out-of-step"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Conflict, with one of these reasons:\n\n- `no-pod`: No hall has said yet which pod this is.\n- `other-hall`: Another hall has this pod, and was heard just now.\n- `other-part`: The message is for another part or plant, or goes by another load.\n- `out-of-step`: The step is not the last again with the same body, nor the next. `expected` has the number of the next."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-large"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Entity Too Large, with one of these reasons:\n\n- `too-large`: The body has more than 4194304 bytes."
+          }
+        },
+        "summary": "A message within a step",
+        "tags": [
+          "Pod"
+        ],
+        "x-max-body-bytes": 4194304,
+        "x-read-only-token": false
+      }
+    },
+    "/v0/status": {
+      "get": {
+        "description": "Gives the run and whether it can be trusted. `no-parent` says that the hall is not heard.",
+        "operationId": "status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceStatus"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The service",
+        "tags": [
+          "Run"
+        ],
+        "x-read-only-token": true
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "tags": [
+    {
+      "description": "The service, its time and what happened.",
+      "name": "Run"
+    },
+    {
+      "description": "The pod, and its rounds with its hall.",
+      "name": "Pod"
+    }
+  ]
+}

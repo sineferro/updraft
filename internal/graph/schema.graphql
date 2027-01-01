@@ -34,6 +34,8 @@ type Query {
 
 type Room {
   name: String!
+  "The instant that it is told as of, if its pod is lost. Null for that of the answer."
+  asOf: String
   "C, of the open room."
   temperature: Float!
   aisles: [Aisle!]!
@@ -45,6 +47,8 @@ type Room {
 
 type Aisle {
   name: String!
+  "The instant that it is told as of, if its pod is lost. Null for that of the answer."
+  asOf: String
   room: Room!
   "Devices blow into a hot one, and breathe from another."
   hot: Boolean!
@@ -61,6 +65,8 @@ type Aisle {
 
 type AirHandler {
   name: String!
+  "The instant that it is told as of, if its pod is lost. Null for that of the answer."
+  asOf: String
   room: Room!
   "m3/s."
   flow: Float!
@@ -78,6 +84,8 @@ type AirHandler {
 
 type Rack {
   name: String!
+  "The instant that it is told as of, if its pod is lost. Null for that of the answer."
+  asOf: String
   room: Room!
   "The aisle that its devices breathe from, null for the open room."
   cold: Aisle
@@ -96,6 +104,8 @@ type Rack {
 
 type Device {
   name: String!
+  "The instant that it is told as of, if its pod is lost. Null for that of the answer."
+  asOf: String
   live: Boolean!
   watts: Float!
   "C, of the air in front of it."

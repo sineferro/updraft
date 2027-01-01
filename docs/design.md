@@ -72,23 +72,25 @@ back temperatures; the machine takes them and draws what it draws. Trcka and oth
 over iterating [1]. Part 4.5 says when it is stable.
 
 ## 4. How it works
+
 ### 4.1 Parts
-`breaker`, `overload`, `capping`, `backup`, `loss`, `feeds`, `inside`, `room`, `loop` and `exchanger` each hold the physics
-of one thing, and `edge` what crosses between a device and the rest. They know no name, file or clock. `plant` joins them: it
-knows names, takes a `plant.Plant`, and has the state, the step and the acts, and can cut a plant into a hall and pods
-(4.11). `device` takes a machine's physics as [roost](https://github.com/sineferro/roost) has resolved it from a hardware
-file: `inside` works it out, and its signals are told, or, for a machine that works itself out, they say what crosses its
-edge. `plant/fromroost` makes a `plant.Plant` of a plant that roost has resolved, whose names it keeps: a thing in a rack is
-`rack/slot`, and the open side of a row is the aisle `row/front` or `row/rear`. Of the pods of the roost it names those of
-rows at a cold aisle, each `hall/name`. It works out nothing that roost has and fills in nothing, and what only the equations
-can refuse it refuses at the place in the roost. A thing that faces the other way than most of its rack, or of which no file
-says what pressure stops its air, stands aside: in its rack, with the air of the open room. Of one without `stops` the check
-and the answer to a load say so. `scenario` reads what is to happen to a plant, and `internal/command` is the command line.
-`updraft serve` is the service: `internal/host` runs one plant in time, `internal/api` serves its API, `internal/graph`
-answers GraphQL, and `plantapi` has the bodies and the client. A plant is sent to the service as roost resolves it, in JSON,
-and built there as here, so a sender and the service need share no files. Imports go down only, and a test holds them to a
-closed table. All that is named here before `device` takes the standard library and itself alone, and only `device` and what
-is above it may import roost.
+
+`breaker`, `overload`, `capping`, `backup`, `loss`, `feeds`, `inside`, `room`, `loop` and `exchanger` each hold the
+physics of one thing, and `edge` what crosses between a device and the rest. They know no name, file or clock. `plant`
+joins them: it knows names, takes a `plant.Plant`, and has the state, the step and the acts, and can cut a plant into a
+hall and pods (4.11). `device` takes a machine's physics as [roost](https://github.com/sineferro/roost) has resolved it
+from a hardware file: `inside` works it out, and its signals are told, or, for a machine that works itself out, they say
+what crosses its edge. `plant/fromroost` makes a `plant.Plant` of a plant that roost has resolved, whose names it keeps:
+a thing in a rack is `rack/slot`, and the open side of a row is the aisle `row/front` or `row/rear`. Of the pods of the
+roost it names those of rows at a cold aisle, each `hall/name`. It works out nothing that roost has and fills in
+nothing, and what only the equations can refuse it refuses at the place in the roost. A thing that faces the other way
+than most of its rack, or of which no file says what pressure stops its air, stands aside: in its rack, with the air of
+the open room. Of one without `stops` the check and the answer to a load say so. `scenario` reads what is to happen to a
+plant, and `internal/command` is the command line. `updraft serve` is the service: `internal/host` runs one plant in
+time, `internal/api` serves its API, `internal/graph` answers GraphQL, and `plantapi` has the bodies and the client. A
+plant is sent to the service as roost resolves it, in JSON, and built there as here, so a sender and the service need
+share no files. Imports go down only, and a test holds them to a closed table. All that is named here before `device`
+takes the standard library and itself alone, and only `device` and what is above it may import roost.
 
 **A plant is as easily built as read.** A plant of a roost becomes a Go struct, and all checks of it are in `plant.New`. So
 a program that knows its hall from elsewhere builds a `plant.Plant`, and no file says it again.
@@ -244,7 +246,11 @@ A cap is of the draw at the cords that the limit is of. If a device leans more o
 ### 4.11 A plant in parts
 A plant may name pods, and `Model.Split` cuts it into parts and a hall: into the pods and rooms that it is given by name, as
 `Model.PartName` has them, or into all pods. Each part is a `plant.Model` of its own. `Hall.Step` steps the hall by the same
-code as a whole plant, and reaches the pods by an interface, `Far`, which takes and gives plain values.
+code as a whole plant, and reaches the pods by an interface, `Far`, which takes and gives plain values. `updraft serve` has
+it over HTTP: `--pod` says which parts run apart, and the hall sends each the plant that it built, as JSON, with the parts
+that it has cut it into. Of the forms at hand this one needs nothing but the plant, where the roost's resolved JSON would
+have each pod build it again with the hall's `--step`, and could not hold a plant built in code. [A guide](guides/pods.md)
+says how to run one.
 
 **What crosses.** The hall tells a pod which feeds are live, its coolant and its caps. The pod tells what it draws, its heat
 to each loop, when one of its supplies or programs turns next, and the air of its aisle, as a curve of its push over the flow:
@@ -270,6 +276,11 @@ left inlets 0.74 K apart, and three 0.002 K. Where little changes, once is enoug
 the next step, so no heat is lost. A report has that debt apart from the heat of the step, and the hall takes it once.
 Supplies that turn within a millisecond turn at once, also where they are in different parts.
 
+**Each message says for whom it is**: the digest of the plant, the run of the hall, the pod, the number of the load that it
+goes by, and its own number. A pod refuses what is for another, and takes one hall at a time. So an answer is always that of
+the pod that was asked. A step that one of the pods cannot do is taken back in all by `undo`. A pod that does not hear that,
+or a load, goes on from what the hall has once it is back.
+
 **The promise:** at a step of 1 s the inlets are within 0.5 K of those of the whole plant, and breakers, limits and supplies
 turn at most one step apart. 2655 plants made by chance ran for 240 s whole and in parts, with one to three things done to each
 every 20 s: air handlers, feeds, fans, pumps, doors and aisles went and came back. They were with and without a raised floor, a
@@ -292,11 +303,11 @@ the end than at the start.
 - The bits are not those of the whole plant. Two runs in the same parts do have the same bits.
 - A contained aisle is a border only if it is a cold one, and then all racks at it are one pod. A contained hot aisle at a
   part is refused, unless the part is the whole hall.
-- No row is known to the plant, and no pod to its status: a caller sums those itself.
+- No row is known to the plant, and no pod to its status: [a caller](guides/pods.md#ask-by-level) sums those itself.
 - The hall works out the whole plant once, when it finds its rest and at each load. So it needs the memory for all of it.
 - A `begin` has the acts of before it. So an act costs no message, and a pod that missed a step is brought to now by what the
   hall keeps: its own state or the last one seen, the time, the acts, and what was told of devices outside.
-- While a pod or a hall is lost nothing of this holds. A pod that is lost goes on with the heat of its
+- While a pod or a hall is lost nothing of this holds, and the status says so. A pod that is lost goes on with the heat of its
   last step, but never with more than comes up in it. So where it is lost as all fans stop, the heat that was still in its
   devices is missing in the hall until it is back.
 

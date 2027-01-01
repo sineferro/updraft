@@ -44,7 +44,8 @@ type Server interface {
 }
 
 // Start gives a server of its own that runs a plant, free or driven, and ends with the test.
-// Of a nil plant it is a server that waits for its first.
+// A server that works a plant out in pods names them as the plant does: hall/p1 and hall/p2. Of a nil plant it is a server that
+// waits for its first.
 type Start func(t *testing.T, plant *plantfile.Plant, driven bool) Server
 
 // Restarts is a server that can end and begin anew with the same plant. Restart gives the new one.
@@ -795,7 +796,7 @@ func (r *rig) graph() {
 	}
 	r.act(offA)
 	r.eventually("a is off", r.off("a"))
-	data, err := can.Ask(r.Context(), `{why feed(name: "a") {off devices {name}} none: device(name: "none") {name}}`)
+	data, err := can.Ask(r.Context(), `{why feed(name: "a") {off devices {name asOf}} none: device(name: "none") {name}}`)
 	r.ok(err)
 	var got struct {
 		Why  []string

@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 	"github.com/sineferro/libhootl/cli/program"
 	"github.com/sineferro/libhootl/net/tlscert"
 
+	"github.com/sineferro/updraft/internal/podapi"
 	"github.com/sineferro/updraft/plantapi"
 	"github.com/sineferro/updraft/plantapi/planttest"
 )
@@ -195,4 +197,120 @@ func TestServeTLS(t *testing.T) {
 	if _, err := dial(t, at, readToken(t, token), nil).Status(t.Context()); err == nil {
 		t.Error("a client that does not know the certificate got an answer")
 	}
+}
+
+// A hall that finds its pod taken waits until the other lets go, or is missed.
+func TestServeWaitsForAPodThatIsTaken(t *testing.T) {
+	token := filepath.Join(t.TempDir(), "token")
+	pod := running(t, []string{"serve", "--as-pod", "--token-file", token})
+	args := on("serve", "chain", "--pod", "p1="+pod, "--pod-token-file", token, "--token-file", token)
+	type serve struct {
+		out, log io.Reader
+		end      func()
+	}
+	serves := func() serve {
+		out, in := io.Pipe()
+		said, log := io.Pipe()
+		ctx, cancel := context.WithCancel(context.Background())
+		ended := make(chan exitcode.Code, 1)
+		go func() {
+			ended <- program.Run(ctx, commands(), args, in, log)
+			in.Close()
+			log.Close()
+		}()
+		end := sync.OnceFunc(func() {
+			go io.Copy(io.Discard, said) //nolint:errcheck // so that it is not held up
+			cancel()
+			if code := <-ended; code != exitcode.Done {
+				t.Errorf("ended with %d", code)
+			}
+		})
+		t.Cleanup(end)
+		return serve{out, said, end}
+	}
+	ready := func(s serve) {
+		t.Helper()
+		go io.Copy(io.Discard, s.log) //nolint:errcheck // the same
+		if line, err := bufio.NewReader(s.out).ReadString('\n'); err != nil || !strings.Contains(line, "{") {
+			t.Fatalf("ready line %q: %v", line, err)
+		}
+	}
+	first := serves()
+	ready(first)
+	second := serves()
+	if line, err := bufio.NewReader(second.log).ReadString('\n'); err != nil || !strings.Contains(line, "another hall") {
+		t.Fatalf("it says %q: %v", line, err)
+	}
+	first.end()
+	ready(second)
+}
+
+// Each is a process of its own in earnest. Here they are the same program side by side, that speak by their sockets: one pod over
+// TCP with TLS, one over TCP in plain text, and one over a unix socket.
+func TestServeAHallWithAPod(t *testing.T) {
+	token := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(token, []byte("a-token-for-all-of-them\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	serves := func(args ...string) (address string) {
+		out, in := io.Pipe()
+		ctx, cancel := context.WithCancel(context.Background())
+		ended := make(chan exitcode.Code, 1)
+		go func() {
+			ended <- program.Run(ctx, commands(), append([]string{"serve", "--token-file", token}, args...), in, io.Discard)
+			in.Close()
+		}()
+		t.Cleanup(func() {
+			cancel()
+			if code := <-ended; code != exitcode.Done {
+				t.Errorf("%v ended with %d", args, code)
+			}
+		})
+		var ready struct{ API string }
+		if err := json.NewDecoder(out).Decode(&ready); err != nil {
+			t.Fatal(err)
+		}
+		return ready.API
+	}
+	_, certFile, keyFile := certificate(t)
+	const p1 = "small/p1" // rows a and b of the small hall, at their cold aisle
+	pod := serves("--as-pod", "--cert", certFile, "--key", keyFile)
+	all := []string{"--roost", roost, "chain", "--pod", "p1=" + pod, "--pod-token-file", token}
+	top := serves(append(all, "--driven", "--pod-ca", certFile)...)
+	c, err := plantapi.Dial(top, func() string { return "a-token-for-all-of-them" }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if _, err := c.Step(t.Context(), plantapi.Step{Number: 1, Seconds: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := c.Plant(t.Context()); err != nil || !(p.Plant.Devices["r1/n1"].Watts > 100) {
+		t.Errorf("%+v: %v", p.Plant.Devices["r1/n1"], err)
+	}
+	if !strings.HasPrefix(pod, "https://") {
+		t.Errorf("the pod is at %s", pod)
+	}
+	trusted, err := podCA(serveConfig{podCA: certFile, pods: map[string]string{p1: pod}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	of, err := podapi.Dial(pod, func() string { return "a-token-for-all-of-them" }, trusted)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer of.Close()
+	if p, err := of.Pod(t.Context()); err != nil || p.Pod != p1 || p.Seconds != 1 {
+		t.Errorf("the pod is %q at %v s: %v", p.Pod, p.Seconds, err)
+	}
+	run(t, exitcode.Usage, on("serve", "chain", "--pod", "hall/p2="+pod, "--pod-token-file", token)...)
+	run(t, exitcode.Usage, on("serve", "chain", "--pod", p1+"="+pod)...)
+	run(t, exitcode.Usage, append([]string{"serve"}, all...)...) // nobody has signed the certificate of the pod
+	run(t, exitcode.Usage, append([]string{"serve", "--pod-ca", token}, all...)...)
+	run(t, exitcode.Usage, on("serve", "chain", "--pod", p1+"=http://127.0.0.1:1", "--pod-token-file", token,
+		"--pod-ca", certFile)...)
+	run(t, exitcode.Usage, on("serve", "chain", "--as-pod")...)
+	run(t, exitcode.Usage, on("serve", "levels", "--pod", "p1="+pod, "--pod", "wet="+pod, "--pod-token-file", token,
+		"--pod-ca", certFile)...)
+	run(t, exitcode.Usage, "serve", "--as-pod", "--roost", roost)
 }

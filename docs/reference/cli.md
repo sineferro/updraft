@@ -223,6 +223,9 @@ until SIGINT, SIGTERM or SIGHUP. The plant begins at rest. By default it is free
 Without --roost and a plant it waits for one, which the call plant/load brings, and its status has the reason no-plant
 until then. The call takes the JSON that "roost plant NAME --json" prints.
 
+A plant that names pods can be worked out by several processes. Start one with --as-pod and no file for each pod, and then the
+hall, with the plant and --pod NAME=ADDRESS for each. Without --pod the plant is worked out here, whole.
+
 It prints one line of JSON on stdout once it serves: api is the URL of the API, and tokenFile the file of its token, or
 token the token that was made for this run.
 
@@ -236,6 +239,7 @@ Usage:
   updraft serve [--roost DIR PLANT] [flags]
 
 Flags:
+      --as-pod[=true|false]           be a pod, empty until a hall says which. It takes no plant
       --cert string                   the file of the certificate of the API, PEM, with those that lead to its root
       --client-ca string              the file of the CA that signs the clients' certificates, PEM
       --driven[=true|false]           move only by the steps and lines of a parent
@@ -245,6 +249,10 @@ Flags:
       --key string                    the file of the certificate's key, PEM
       --listen string                 the address of the API: IP:PORT, or unix:/path for a socket of mode 0600. Without a certificate IP is of loopback, as the API is in plain text then (default "127.0.0.1:0")
       --parent-timeout duration       how long a driven plant hears nothing before it says that it has no parent (default 10s)
+      --pod NAME=ADDRESS              where a pod or hall of the plant is worked out, as NAME=ADDRESS, with the address that the pod prints as api. It may be given again (default [])
+      --pod-ca string                 the file of the CA that signs the certificates of pods at https addresses, PEM. Without it those are trusted that the system trusts
+      --pod-timeout duration          how long a pod may take to answer before it counts as lost (default 5s)
+      --pod-token-file string         the file of the token that all pods take, mode 0600
       --read-token-file string        a file of tokens that may only read
       --roost string                  the directory of the roost that has the plant
       --token-file string             the file of the token, mode 0600, which is made if it is not there. Without it a token is made for this run

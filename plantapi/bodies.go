@@ -21,16 +21,18 @@ const (
 
 // Status is the service: which run it is, how it is driven, and whether it can be trusted.
 type Status struct {
-	Run       string    `json:"run" doc:"Another text each time that the program starts."`
-	Mode      string    `json:"mode" doc:"How the time moves." enum:"free,driven"`
-	Now       time.Time `json:"now" doc:"The time, by which every change and act is dated."`
-	Scale     float64   `json:"scale" doc:"Against real time. 0 where it stands, as a driven one does without a line."`
-	Seq       uint64    `json:"seq" doc:"The number of the newest change."`
-	Valid     bool      `json:"valid" doc:"Whether nothing speaks against the run."`
-	Why       []string  `json:"why" doc:"Why the run is not valid, in fixed words."`
-	WhyBefore []string  `json:"whyBefore,omitempty" doc:"The words that 'why' had before and has no more, or has again."`
-	StandIns  []string  `json:"standIns" doc:"What is assumed, in fixed words."`
-	Step      uint64    `json:"step,omitempty" doc:"The number of the last step of a driven one."`
+	Run   string    `json:"run" doc:"Another text each time that the program starts."`
+	Mode  string    `json:"mode" doc:"How the time moves." enum:"free,driven"`
+	Now   time.Time `json:"now" doc:"The time, by which every change and act is dated."`
+	Scale float64   `json:"scale" doc:"Against real time. 0 where it stands, as a driven one does without a line."`
+	Seq   uint64    `json:"seq" doc:"The number of the newest change."`
+	Valid bool      `json:"valid" doc:"Whether nothing speaks against the run."`
+	Why   []string  `json:"why" doc:"Why the run is not valid, in fixed words."`
+	// WhyBefore and LostPods are left out where there is nothing to say.
+	WhyBefore []string `json:"whyBefore,omitempty" doc:"The words that 'why' had before and has no more, or has again."`
+	LostPods  []string `json:"lostPods,omitempty" doc:"The pods that do not answer, by name."`
+	StandIns  []string `json:"standIns" doc:"What is assumed, in fixed words."`
+	Step      uint64   `json:"step,omitempty" doc:"The number of the last step of a driven one."`
 }
 
 // Clock is the time of the service.
@@ -49,12 +51,20 @@ type Plant struct {
 	Late   bool         `json:"late" doc:"Whether its last step came late."`
 	Stands bool         `json:"stands" doc:"Whether it stands still, as its last step could not be worked out."`
 	Why    []string     `json:"why" doc:"Why it is not valid, by the words of the status."`
+	Old    []Old        `json:"old" doc:"What of it is as it was earlier, as its pod does not answer."`
 	Plant  plant.Status `json:"plant" doc:"What goes on in it."`
 	Outside
 	// Wanted is how many pumps of each loop are to run.
 	Wanted   map[string]int     `json:"wanted" doc:"By loop, how many pumps are to run."`
 	From     map[plant.From]int `json:"from" doc:"How many numbers of the file come from where."`
 	Invented []plant.Filled     `json:"invented" doc:"The numbers that nobody states, and so are invented."`
+}
+
+// Old is a pod that does not answer, and so what the plant tells of it is of an earlier instant.
+type Old struct {
+	Pod    string    `json:"pod" doc:"Its name."`
+	At     time.Time `json:"at" doc:"The instant that it is told as of."`
+	Things []string  `json:"things" doc:"What is in it, each as kind and name, as 'device r1/n1'."`
 }
 
 // Outside is what the plant has for whoever works out its devices that are outside, and what those last said.
@@ -231,6 +241,10 @@ const (
 	ChangeRefused  = "refused"
 	ChangeLate     = "late"
 	ChangeStands   = "stands"
+	ChangePodLost  = "pod-lost" // of a hall, as the next one
+	ChangePodBack  = "pod-back"
+	ChangeHallLost = "hall-lost" // of a pod, as the next one
+	ChangeHallBack = "hall-back"
 	ChangeNoParent = "no-parent" // of a driven plant
 )
 
@@ -244,7 +258,7 @@ const (
 type Change struct {
 	Seq    uint64    `json:"seq" doc:"Its number."`
 	At     time.Time `json:"at" doc:"When."`
-	Kind   string    `json:"kind" doc:"act, event, loaded, restored, refused, late, stands, no-parent, ..."`
+	Kind   string    `json:"kind" doc:"act, event, loaded, restored, refused, late, stands, no-parent, pod-lost, pod-back, ..."`
 	Key    string    `json:"key,omitempty" doc:"The verb of an act, what happened in the plant, or on or off."`
 	Of     string    `json:"of,omitempty" doc:"What it happened to."`
 	To     *float64  `json:"to,omitempty" doc:"The number of an act."`

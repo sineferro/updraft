@@ -299,7 +299,7 @@ func (p *Plant) Plant(context.Context) (plantapi.Plant, error) {
 	if p.stretch {
 		why = append(why, unknown)
 	}
-	return plantapi.Plant{At: p.now(), Seq: p.log.Last(), Why: why, Plant: s, Outside: p.beside(),
+	return plantapi.Plant{At: p.now(), Seq: p.log.Last(), Why: why, Old: []plantapi.Old{}, Plant: s, Outside: p.beside(),
 		Wanted: map[string]int{}}, nil
 }
 

@@ -59,7 +59,7 @@ func TestAnswersAreOpen(t *testing.T) {
 }
 
 // A plant may take longer to load, step or carry than the usual limit of a call, which is ten seconds. So may each call that
-// waits for a step.
+// waits for a step, where a pod hangs in that.
 func TestLongCallsHaveAMinute(t *testing.T) {
 	arrived := make(chan chan struct{}) // one answer for each call, as one that ended may still be waiting here
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

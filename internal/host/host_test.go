@@ -4,7 +4,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"slices"
 	"testing"
@@ -407,13 +406,6 @@ func TestStepOfNoLength(t *testing.T) {
 	}
 	if h.Status().Step != 0 {
 		t.Error("a refused step counted")
-	}
-}
-
-func wantWord(t *testing.T, what string, err error, word string) {
-	t.Helper()
-	if r, is := errors.AsType[*Refused](err); !is || r.Word != word {
-		t.Errorf("%s: %v, want %s", what, err, word)
 	}
 }
 

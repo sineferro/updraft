@@ -36,6 +36,12 @@ func (h *Host) Snapshot() (plantapi.Taken, error) {
 		return plantapi.Taken{}, err
 	}
 	h.paceAll()
+	if err := h.collect(); err != nil {
+		return plantapi.Taken{}, err
+	}
+	if lost := h.anyLost(); len(lost) > 0 {
+		return plantapi.Taken{}, lostPod(lost)
+	}
 	k := kept{Version: version, State: h.state, Told: h.told}
 	for _, e := range h.queue {
 		k.Waiting = append(k.Waiting, waiting{e.id, max(0, e.due.Sub(h.at)), e.acts})
@@ -64,6 +70,9 @@ func (h *Host) take(b []byte) (k kept, out plant.Output, err error) {
 	if _, out, err = h.model.Step(k.State, k.Told, brief); err != nil {
 		return k, out, refused("not-snapshot", nil)
 	}
+	if lost := h.anyLost(); len(lost) > 0 {
+		return k, out, lostPod(lost)
+	}
 	return k, out, nil
 }
 
@@ -81,11 +90,21 @@ func (h *Host) Restore(b []byte) (time.Time, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.paceAll()
+	err := h.collect() // as it may have to go back to what there is
+	if err != nil {
+		return h.at, err
+	}
 	k, out, err := h.take(b)
 	if err != nil {
 		return h.at, err
 	}
+	was := h.running
 	h.state, h.out, h.told, h.queue = k.State, out, k.Told, nil
+	if err := h.spread(); err != nil {
+		h.running = was
+		h.goBack(h.pods)
+		return h.at, err
+	}
 	for _, w := range k.Waiting {
 		h.wait(entry{w.ID, h.at.Add(w.Left), w.Acts})
 		h.nextID = max(h.nextID, w.ID+1)

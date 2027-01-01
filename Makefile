@@ -10,9 +10,9 @@ CROSS_OS ?= linux darwin freebsd netbsd openbsd
 COUNT    ?=
 TESTFLAGS = $(if $(COUNT),-count=$(COUNT))
 # Every package but the root, which has the program and tests of the repository, and the service, which has no sums of its own.
-MODEL     = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/plantapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/graph$$')
+MODEL     = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/plantapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/podapi$$' -e '/internal/graph$$')
 # Those that a page in a browser can hold: all but the program, which reads files and takes signals.
-BROWSER   = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/internal/command$$' -e '/plantapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/graph$$')
+BROWSER   = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/internal/command$$' -e '/plantapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/podapi$$' -e '/internal/graph$$')
 
 .PHONY: build test bits race fuzz reference fmt lint cross check verdict help
 

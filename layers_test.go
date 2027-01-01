@@ -11,7 +11,7 @@ import (
 )
 
 // knowsRoost are the packages that may import the roost: what puts its files before the model, and what is above that.
-var knowsRoost = []string{"device", "plant/fromroost", "plantapi", "plantapi/fake", "plantapi/planttest", "internal/host", "internal/graph",
+var knowsRoost = []string{"device", "plant/fromroost", "plantapi", "plantapi/fake", "plantapi/planttest", "internal/host",
 	"internal/command"}
 
 // model are the packages that a program may embed with nothing but the standard library beside them.
@@ -48,6 +48,7 @@ var layers = repocheck.Layers{
 			"github.com/sineferro/roost/format/plantfile", "github.com/sineferro/roost/platform/physics"},
 		// From here on it is a program, and may read files.
 		"scenario": {"plant", "github.com/sineferro/libhootl/clock/duration", "github.com/sineferro/libhootl/files/yamlfile"},
+		// A plant.Plant as the text that the service takes.
 		"plantapi": {"github.com/sineferro/libhootl/api/driven", "github.com/sineferro/roost/format/plantfile",
 			"edge", "plant", "github.com/sineferro/libhootl/api/client", "net/http", "time"},
 		"plantapi/planttest": {"plant", "plantapi", "testing", "time", "os", "github.com/sineferro/libhootl/clock",
@@ -56,21 +57,22 @@ var layers = repocheck.Layers{
 		"plantapi/fake": {"github.com/sineferro/libhootl/api/driven",
 			"plant", "plantapi", "github.com/sineferro/libhootl/api/eventlog",
 			"github.com/sineferro/libhootl/clock", "github.com/sineferro/roost/format/plantfile", "time"},
+		"internal/podapi": {"github.com/sineferro/libhootl/api/client", "net/http", "time"},
+		"internal/graph":  {"plant", "github.com/sineferro/libhootl/api/gqlguard"},
 		"internal/host": {"github.com/sineferro/libhootl/api/driven",
-			"plant", "plant/fromroost", "plantapi",
+			"plant", "plant/fromroost", "plantapi", "internal/podapi", "room",
 			"github.com/sineferro/roost/format/plantfile", "github.com/sineferro/libhootl/api/eventlog",
 			"github.com/sineferro/libhootl/api/validity", "github.com/sineferro/libhootl/clock", "log/slog", "time"},
-		"internal/graph": {"plant", "github.com/sineferro/libhootl/api/gqlguard"},
-		"internal/api": {"internal/graph", "internal/host", "plant", "plantapi",
+		"internal/api": {"internal/graph", "internal/host", "internal/podapi", "plant", "plantapi",
 			"github.com/sineferro/libhootl/api/endpoint",
 			"github.com/sineferro/libhootl/api/gqlcall", "github.com/sineferro/libhootl/api/gqlguard",
 			"github.com/sineferro/libhootl/api/eventlog", "github.com/sineferro/libhootl/api/operator",
 			"github.com/danielgtaylor/huma/v2", "log/slog", "net/http", "time"},
-		"internal/command": {"plant", "plant/fromroost", "internal/api", "internal/host",
+		"internal/command": {"plant", "plant/fromroost", "internal/api", "internal/host", "internal/podapi",
 			"scenario", "github.com/sineferro/roost/format/roostdir",
 			"github.com/sineferro/libhootl/api/endpoint", "github.com/sineferro/libhootl/clock",
 			"github.com/sineferro/libhootl/files/secret", "log/slog",
-			"github.com/sineferro/libhootl/cli/exitcode",
+			"github.com/sineferro/libhootl/net/tlscert", "github.com/sineferro/libhootl/cli/exitcode",
 			"github.com/sineferro/libhootl/cli/program", "github.com/sineferro/libhootl/clock/duration", "github.com/spf13/cobra",
 			"time"},
 		".": {"internal/command", "os"},

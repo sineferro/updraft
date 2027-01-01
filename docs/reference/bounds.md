@@ -6,6 +6,8 @@
 | A body of `plant/load` | 8 MiB |
 | A body of `plant/step`, `plant/told` and `plant/what-if` | 4 MiB |
 | A body of `restore` and `restore/check` | 16 MiB |
+| A body of `pod/load` | 24 MiB |
+| A body of `pod/round` | 4 MiB |
 | Any other body | 64 KiB |
 | A question in GraphQL: fields within one another | 16, and then `too-deep` |
 | Things that it visits, fields that it names, operations and fragments | 30000, 1000 and 16, and then `too-much` |
