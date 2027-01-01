@@ -152,6 +152,41 @@ water's, and e is X1's, so at rest a door is just its exchanger. UA_a is the con
 `Model.indices`. T_out is behind the machine and **before** the door. They are results, after [17] and [18], not in percent. RTI
 near 1 can hide air that passes by and hot air that comes round, of the same size.
 
+### R9. A hall and its pods
+
+A room may be worked out in parts: a pod is a cold aisle `c` with the racks that breathe from it, or racks alone, and the hall
+is all else.
+Nothing new is assumed. Two things cross the border, the air through the tiles and the air that the pod gives to the room, and
+R3 and R6 hold for both only if hall and pod agree on them. In a step they tell each other what follows until they do.
+
+Through its tiles a pod takes `Q = A sqrt(p_f - p_c)`, and `p_f`, the push of the floor, is the hall's to find, as it hangs on
+what all others take. What the aisle does with `Q` is the pod's to find. So the pod tells the hall the curve of its aisle,
+
+    p_c(Q) = p_0 + a (Q - Q_0) + b (Q |Q| - Q_0 |Q_0|)
+
+where `Q_0` and `p_0` are what it has worked out, `a + 2 b |Q_0|` is the slope there by R1, R2 and R4, and `a` and `b` are
+such that `p_c = 0` at the flow which the machines move with no push at all. Neither is below 0. With that the hall solves R3
+for all pods at once, and answers each with `p_f`, the temperatures of floor and room, and the heat that it reckons to have
+from the pod. The pod works the step out again with these. They go on until `p_f` changes by less than 0.001 Pa, which is one
+round where little changes, and two at most, or three where the push is below 1 Pa (invented): above that more gained
+nothing.
+
+A straight line in place of the curve is not enough: where all fans of a hall stop at once it took six steps to come to rest
+and left inlets 3 K off.
+
+**Open aisles and racks on the open floor** need no curve, as no pressure hangs on them. For the room, and for each aisle that
+is the hall's, a pod tells what comes into it, `Q_in` at a mean temperature, and what it takes out, `Q_out`. The hall adds to
+the balance of that zone
+
+    rho c_p Q_in (T_in - T),    and Q_in - Q_out to its air,
+
+and answers with its temperature `T` at the end of the step. Where the share of hot air goes by the mix (R4), it also answers
+with what the floor supplies there as a part of what all machines at the aisle take in.
+
+What is left apart at the end of a step is not lost. The pod keeps the difference between the heat that it gave and the heat
+that the hall reckoned with, and tells it in J beside the heat of the next step, W. The hall takes it over that step, once. The
+same holds for the heat that it gives to a loop.
+
 ## Compared with what others published
 
 `go test -v -run Published ./room` prints each number with its source, theirs, ours, the error we allow, and whether it is a

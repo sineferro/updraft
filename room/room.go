@@ -93,6 +93,12 @@ type Input struct {
 	Machines []MachineInput
 	Doors    []DoorInput // by rack
 	Heat     float64     // that goes into the room by no machine's stream, W
+	Ports    []Port      // what the pods of the hall do that are worked out elsewhere
+
+	Shares [][]int // by port, the aisles that the pod shares, as Port.Shared goes
+
+	floorPush float64  // of a pod: what its hall says
+	shared    []Shared // the same, of the aisles that it shares
 }
 
 // UnitInput is what an air handler does.
@@ -134,11 +140,14 @@ type Output struct {
 	// the rise of the air that it has before it comes to the machines (SHI). Outlets count before the door. Both are 0 without a
 	// running unit or machine.
 	ReturnIndex, SupplyHeat float64
-	Room                    float64 // temperature of the open room
+	Room                    float64   // temperature of the open room
+	Took                    []float64 `json:",omitempty"` // by port, the net heat that came from the pod, W
 	// OutOfRange says that there is no answer here. Either air is outside of -40 to 100 C, and then the temperatures here stop at
 	// those, while State goes on. Or a closed aisle has machines that run, and less than half of what they move comes from
 	// or goes to anything but their own racks: how warm they get then hangs on leaks that hardly anybody knows.
 	OutOfRange bool
+
+	gives []given // of a pod: to the room, and to the aisles that it shares
 }
 
 // UnitOutput is what an air handler does.
@@ -183,6 +192,8 @@ type Model struct {
 	inRack  [][]int // machines
 	atAisle [][]int // racks
 	order   []int   // of the zones, those with the fewest neighbours first
+	pod     bool    // room and floor are as they are told
+	shared  []int   // and these aisles too
 }
 
 func finite(least float64, numbers ...float64) bool {
@@ -328,7 +339,7 @@ func (m *Model) StepOn(s State, in Input, last *Flows, seconds float64) (State, 
 	was := last.last.Load()
 	if was == nil || !in.blowsAs(was.in) {
 		was = &solved{Input{Units: slices.Clone(in.Units), Opened: slices.Clone(in.Opened), Machines: slices.Clone(in.Machines),
-			Doors: slices.Clone(in.Doors)}, m.flows(in)}
+			Doors: slices.Clone(in.Doors), Ports: slices.Clone(in.Ports), floorPush: in.floorPush}, m.flows(in)}
 		last.solved.Add(1)
 		last.last.Store(was)
 	}
@@ -337,7 +348,8 @@ func (m *Model) StepOn(s State, in Input, last *Flows, seconds float64) (State, 
 
 // blowsAs tells whether two inputs have the same flows. It names all that flows reads.
 func (in Input) blowsAs(other Input) bool {
-	return slices.Equal(in.Opened, other.Opened) &&
+	return in.floorPush == other.floorPush && slices.EqualFunc(in.Ports, other.Ports, Port.flowsAs) &&
+		slices.Equal(in.Opened, other.Opened) &&
 		slices.EqualFunc(in.Units, other.Units, func(a, b UnitInput) bool { return a.On == b.On && a.Speed == b.Speed }) &&
 		slices.EqualFunc(in.Machines, other.Machines, func(a, b MachineInput) bool {
 			return a.In == b.In && a.Speed == b.Speed

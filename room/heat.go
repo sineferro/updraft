@@ -140,6 +140,9 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 	supply := b.touch(m.given(), m.spec.Supply, s.Supply, seconds)
 	cooled := m.units(&b, in, f)
 	for a, aisle := range m.spec.Aisles {
+		if slices.Contains(m.shared, a) {
+			continue // the hall supplies it
+		}
 		if aisle.Hot {
 			b.move(zone(a), m.drawn(), f.supplied[a])
 		} else {
@@ -147,14 +150,22 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 		}
 	}
 	racks := m.racks(&b, s, in, f, seconds)
+	ports := m.ports(&b, in, f)
 	// What a zone still gets or lacks passes between it and the room: over an open aisle, through the gaps of a closed one.
 	fromRoom := make([]float64, n)
 	for i := floor; i < n; i++ {
+		if m.pod && (i < aisles || slices.Contains(m.shared, i-aisles)) {
+			continue // the plenums are the hall's, and what it shares
+		}
 		fromRoom[i] = -b.gains[i]
 		b.move(open, i, fromRoom[i])
 		if i >= aisles && !m.closed(in, i-aisles) {
 			b.mingle(i, m.spec.Aisles[i-aisles].Volume, stores[i]/seconds)
 		}
+	}
+	var gives []given
+	if m.pod {
+		gives = m.fix(&b, before)
 	}
 
 	still, follows := b.solve(m.order)
@@ -194,6 +205,26 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 	}
 	out.ReturnIndex, out.SupplyHeat = m.indices(&out, in, given)
 	out.Room = next.Room
+	if m.pod {
+		breathed := m.breathed(f)
+		for i := range gives {
+			if gives[i].settle(now); i > 0 {
+				gives[i].Breathes = breathed[m.shared[i-1]]
+			}
+		}
+		out.gives = gives
+	}
+	under := now[floor]
+	if m.spec.Floor == nil {
+		under = now[open]
+	}
+	for i, p := range ports {
+		var shares []int
+		if len(p.Shared) > 0 {
+			shares = in.Shares[i]
+		}
+		out.Took = append(out.Took, p.took(now[open], under, now[aisles:], shares))
+	}
 	for a, temperature := range next.Aisles {
 		out.Aisles[a].Temperature = temperature
 	}
@@ -220,13 +251,20 @@ func (m *Model) given() int {
 // stores returns the heat that the air of each zone keeps, J/K. A plenum that is not there has some too, and no air.
 func (m *Model) stores() []float64 {
 	stores := []float64{float64(m.spec.Volume * edge.AirPerDegree), 1, 1}
+	if m.pod { // what comes to the room is the hall's to store
+		stores[open] = 0
+	}
 	if m.spec.Floor != nil {
 		stores[floor] = float64(m.spec.Floor.Volume * edge.AirPerDegree)
 	}
 	if m.spec.Ceiling != nil {
 		stores[ceiling] = float64(m.spec.Ceiling.Volume * edge.AirPerDegree)
 	}
-	for _, a := range m.spec.Aisles {
+	for i, a := range m.spec.Aisles {
+		if slices.Contains(m.shared, i) {
+			stores = append(stores, 0)
+			continue
+		}
 		stores = append(stores, float64(a.Volume*edge.AirPerDegree))
 	}
 	return stores
@@ -365,10 +403,10 @@ func (m *Model) backwards(i int, in Input, f *flows) float64 {
 
 // hotShares returns for each rack the part of what its machines breathe that is from its hot aisle.
 func (m *Model) hotShares(in Input, f *flows) []float64 {
-	takes := make([]float64, len(m.spec.Aisles))
-	for i, machine := range m.spec.Machines {
-		if a := m.spec.Racks[machine.Rack].Cold; a != Open {
-			takes[a] += max(f.machines[i], 0)
+	takes := m.breathed(f)
+	for i, p := range in.Ports {
+		for n, b := range p.Shared {
+			takes[in.Shares[i][n]] += b.Breathes
 		}
 	}
 	shares := make([]float64, len(m.spec.Racks))
@@ -379,10 +417,46 @@ func (m *Model) hotShares(in Input, f *flows) []float64 {
 		shares[r] = rack.HotShare
 		if rack.ByMix && rack.Cold != Open && rack.HotShare > 0 && takes[rack.Cold] > 0 {
 			enough := max(f.supplied[rack.Cold], 0) / takes[rack.Cold]
+			if n := slices.Index(m.shared, rack.Cold); n >= 0 {
+				enough = in.shared[n].Enough
+			}
 			shares[r] = rack.HotShare / (rack.HotShare + float64((1-rack.HotShare)*enough))
 		}
 	}
 	return shares
+}
+
+// breathed returns for each aisle what machines take in at its side.
+func (m *Model) breathed(f *flows) []float64 {
+	takes := make([]float64, len(m.spec.Aisles))
+	for i, machine := range m.spec.Machines {
+		if a := m.spec.Racks[machine.Rack].Cold; a != Open {
+			takes[a] += max(f.machines[i], 0)
+		}
+	}
+	return takes
+}
+
+// Share says what an aisle is like for a pod that shares it, by what the hall told its machines last.
+func (m *Model) Share(in Input, s State, out Output, a int) Shared {
+	breathed := 0.0
+	for i, machine := range m.spec.Machines {
+		if m.spec.Racks[machine.Rack].Cold == a {
+			breathed += max(out.Machines[i].Intake, 0)
+		}
+	}
+	for i, p := range in.Ports {
+		for n, b := range p.Shared {
+			if in.Shares[i][n] == a {
+				breathed += b.Breathes
+			}
+		}
+	}
+	share := Shared{Temperature: s.Aisles[a]}
+	if breathed > 0 {
+		share.Enough = max(out.Aisles[a].Supplied, 0) / breathed
+	}
+	return share
 }
 
 // solve returns the temperatures of the zones as still + follows t, where t is that of the air that running units give. The lines
