@@ -51,7 +51,7 @@ type Model struct {
 	origins  map[From]int
 	stated   []Stated
 	unmoving []string
-	digest   string       // of names
+	digest   string       // see wired
 	air      []room.Flows // by room, kept from one Step to the next
 }
 
@@ -182,7 +182,7 @@ func New(p Plant) (*Model, error) {
 			return nil, err
 		}
 	}
-	c.m.filled, c.m.digest, c.m.air = c.list(), c.m.names(), make([]room.Flows, len(c.m.rooms))
+	c.m.filled, c.m.digest, c.m.air = c.list(), c.m.wired(), make([]room.Flows, len(c.m.rooms))
 	return c.m, nil
 }
 

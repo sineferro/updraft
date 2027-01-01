@@ -153,6 +153,11 @@ func (m *Model) take(s State, told Told) (State, error) {
 		return State{}, err
 	}
 	s = s.copied()
+	for i := range m.devices { // a state of before the file said other air would keep it for ever
+		if d := &m.devices[i]; d.room == none {
+			s.Devices[i].Air.Temperature, s.Devices[i].Air.Sensor = d.air, d.air
+		}
+	}
 	if s.Step != m.step {
 		s.Since, s.Step, s.Steps, s.Into = m.Seconds(s), m.step, 0, 0
 		for i := range s.Jobs { // one may be played by this step that went by its mean, or the other way round

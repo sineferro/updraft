@@ -121,6 +121,9 @@ func (m *Model) Carry(at State, had, now Names, from State) (State, Carried, err
 	c.pairAll(had, now)
 	if reflect.DeepEqual(had, now) {
 		whole := from
+		if reflect.DeepEqual(now, m.Names()) { // nobody renamed a thing: what else differs, Step and the air below see to
+			whole.Of = at.Of
+		}
 		whole.Devices = slices.Clone(from.Devices)
 		for i := range min(len(whole.Devices), len(m.devices)) {
 			if m.devices[i].room == none {

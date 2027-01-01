@@ -198,13 +198,16 @@ in it, so one closed at once under the same load soon opens again.
 
 **The state is one value.** It holds what `room`, `loop`, `feeds` and `inside` keep, by position, and which acts are in force. It
 survives JSON to the last bit, so a snapshot is that value, and a run that goes on from it ends as the one that was not cut. It
-belongs to its plant: another one refuses it. **A start** is at one temperature or at rest.
+belongs to its plant: another one refuses it, and so does one with the same names that is wired another way, in which a place of
+a list stands for something else, as a breaker that a feed no longer has. A changed number, such as a rating, is no other
+wiring. **A start** is at one temperature or at rest.
 
 **A plant that changes while it runs** is another plant, and `Carry` takes the state over by name. `Names` says what the lists of
 a state go by, and of some things what they are: whether a feed has a breaker or a switch, the pumps of a loop and what cools it,
 the parts of a device. What is in both plants goes on as it was: temperatures, charges, the heat of breakers, what is off and
 what is set. So a default that the file changes for a thing that stays does not take effect. What is new, or something else now,
-is as in the state that is gone on in, as the new plant at rest.
+is as in the state that is gone on in, as the new plant at rest. The air of a
+device in no room is a number of the plant and not of the state: every step takes it from there.
 
 **The heat of what is gone leaves the plant with it**: that of its parts, its coolant or its air is dropped, and nothing else
 gets it. What is new brings the heat that it has at rest. So the plant's heat jumps at the change, and no balance holds across it.

@@ -5,6 +5,7 @@ package plant
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -22,10 +23,10 @@ import (
 
 // State is all that a plant remembers, with what is switched and set. It goes to JSON and back with the same bits. Save it and
 // hand it back to a model of the same Plant: what its lists go by is the model's affair. One of a Plant that has something else
-// in it is refused. A number of the Plant may be another by then,
+// in it, or that is wired another way, is refused. A number of the Plant may be another by then,
 // Step too: the clock goes on, and a new grid of steps begins there.
 type State struct {
-	Of string `json:"of"` // a digest of the names of all that the lists are of
+	Of string `json:"of"` // a digest of what the lists go by: names and wiring
 	// Steps of the plant that are over, and the seconds of the one that a call has ended in. Steps lie on this grid, so it
 	// makes no difference but for rounding in how many calls a time passes, as long as each has whole steps.
 	Since   float64        `json:"since,omitzero"` // s that had passed when the plant took to steps of this length
@@ -190,37 +191,43 @@ func (d *device) silent() *edge.Out {
 
 var errOther = errors.New("plant: the state is that of another plant")
 
-// names is a digest of what there is, in the order in which a state has it.
-func (m *Model) names() string {
-	hash := sha256.New()
-	list := func(what string, names []string) { fmt.Fprintf(hash, "%s %q\n", what, names) }
-	list("feeds", m.Feeds())
-	var ups []string
-	for _, f := range m.feeds {
-		if f.ups != nil {
-			ups = append(ups, f.name)
+// wired is a digest of what the lists of a state go by: the names in their order, and what of the wiring decides what is at a
+// place. A number of the plant, as a rating, is not in it.
+func (m *Model) wired() string {
+	type of struct {
+		Names    Names
+		Poles    bool     // of breakers
+		Loose    []bool   // devices in no room, whose air no step changes
+		Limits   [][]bool // of the supplies of a device that are guarded
+		Branches []int    // of loops
+		Members  [][]int  // of programs
+	}
+	w := of{Names: m.Names(), Poles: m.tree.Start().Poles != nil}
+	for _, d := range m.devices {
+		var limits []bool
+		if d.kind.guarded {
+			for _, supply := range d.kind.supplies {
+				limits = append(limits, supply.limit != nil)
+			}
 		}
+		w.Loose, w.Limits = append(w.Loose, d.room == none), append(w.Limits, limits)
 	}
-	list("ups", ups)
-	list("loops", m.Loops())
-	list("programs", namesBy(m.cappers, func(c capper) string { return c.name }))
-	list("probes", namesBy(m.probes, func(p probe) string { return p.name }))
-	list("jobs", namesBy(m.jobs, func(j job) string { return j.name }))
-	for i := range m.rooms {
-		h := &m.rooms[i]
-		list("room", []string{h.name})
-		list("aisles", namesOf(h.aisles))
-		list("air handlers", namesBy(h.units, func(u unit) string { return u.name }))
-		list("racks", namesBy(h.racks, func(r int) string { return m.racks[r].name }))
+	for _, l := range m.loops {
+		w.Branches = append(w.Branches, len(l.spec.Branches))
 	}
-	for i := range m.devices {
-		d := &m.devices[i]
-		list("device", []string{d.name})
-		list("parts", d.kind.parts)
-		list("fans", d.kind.fans)
-		list("supplies", d.kind.supplyNames())
+	for _, c := range m.cappers {
+		devices := []int{}
+		for _, one := range c.members {
+			devices = append(devices, one.device)
+		}
+		w.Members = append(w.Members, devices)
 	}
-	return hex.EncodeToString(hash.Sum(nil))
+	b, err := json.Marshal(w)
+	if err != nil { // none of it can fail
+		panic(err)
+	}
+	digest := sha256.Sum256(b)
+	return hex.EncodeToString(digest[:])
 }
 
 // check refuses a state that does not fit. The packages below take the lengths of lists and what numbers are for granted.
