@@ -34,6 +34,10 @@ make test-image     # the image: needs docker or nerdctl
 a change moves those numbers, say in it why. `make help` lists all targets. The job `ci` of the workflow is the one that has to
 pass.
 
+The workflow `integration` builds the latest releases of tyto and parliament on the updraft at hand and is not required, as a
+change may break one of them on purpose. `scripts/check-tyto.sh DIR` and `scripts/check-parliament.sh DIR` do the same with a
+checkout of yours, and need `jq`.
+
 ## Releases
 
 Go fetches a module by its tag, and Go's module proxy keeps what it has fetched for good. So a pushed tag is the release, and

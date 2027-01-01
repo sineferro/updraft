@@ -1,9 +1,11 @@
 # Updraft
 
-[![ci][ci badge]][ci] [![release][release badge]][releases]
+[![ci][ci badge]][ci] [![integration][integration badge]][integration] [![release][release badge]][releases]
 
 [ci badge]: https://github.com/sineferro/updraft/actions/workflows/ci.yml/badge.svg?branch=main
 [ci]: https://github.com/sineferro/updraft/actions/workflows/ci.yml?query=branch%3Amain
+[integration badge]: https://github.com/sineferro/updraft/actions/workflows/integration.yml/badge.svg?branch=main
+[integration]: https://github.com/sineferro/updraft/actions/workflows/integration.yml?query=branch%3Amain
 [release badge]: https://img.shields.io/github/v/release/sineferro/updraft
 [releases]: https://github.com/sineferro/updraft/releases
 

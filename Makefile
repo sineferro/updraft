@@ -78,6 +78,7 @@ check: lint cross test-image-names test bits race dist
 	@echo 'check: passed. CI also runs, and this did not:'
 	@echo '  make test             on arm64'
 	@echo '  make test-image       needs docker or nerdctl'
+	@echo '  integration.yml       needs checkouts of tyto and parliament: scripts/check-tyto.sh, scripts/check-parliament.sh'
 
 ## dist: the program for each system that a release has, and the licences, into local/dist
 dist:

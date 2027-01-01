@@ -162,3 +162,42 @@ func TestImageHasTheToolchain(t *testing.T) {
 		t.Errorf("the image is built by Go %s, and go.mod has %s", in, of)
 	}
 }
+
+// The checks of the projects downstream fail where they would show nothing.
+func TestCheckDownstream(t *testing.T) {
+	const imports = "package use\n\nimport _ \"github.com/sineferro/updraft/edge\"\n"
+	test := func(body string) string {
+		return "package use\n\nimport \"testing\"\n\nfunc TestUse(t *testing.T) {" + body + "}\n"
+	}
+	for _, c := range []struct {
+		name, module, code, test, says string
+		want                           int
+	}{
+		{name: "a test runs", module: "tyto", code: imports, test: test("")},
+		{name: "a test fails", module: "tyto", code: imports, test: test(`t.Error("broken here")`), says: "broken here", want: 1},
+		{name: "every test skips", module: "tyto", code: imports, test: test(`t.Skip()`), says: "no test ran in", want: 1},
+		{name: "no import", module: "tyto", code: "package use\n", test: test(""), says: "imports updraft", want: 1},
+		{name: "another project", module: "roost", code: imports, test: test(""), says: "is no tyto", want: 2},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, text := range map[string]string{"go.mod": "module github.com/sineferro/" + c.module + "\n\ngo 1.27\n",
+				"use.go": c.code, "use_test.go": c.test} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out, err := exec.CommandContext(t.Context(), "scripts/check-tyto.sh", dir).CombinedOutput()
+			code := 0
+			var exit *exec.ExitError
+			if errors.As(err, &exit) {
+				code = exit.ExitCode()
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if code != c.want || !strings.Contains(string(out), c.says) {
+				t.Errorf("exit code %d, want %d with %q:\n%s", code, c.want, c.says, out)
+			}
+		})
+	}
+}
