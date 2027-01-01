@@ -46,10 +46,11 @@ invented numbers, its answers are invented too.
 | `exchanger` | What heat passes between two streams, by both flows |
 | `edge` | What crosses the edge of a device, and how its air follows the pressure |
 | `plant` | Joins them: a plant by names, its state, its step, and acts such as a feed that is turned off |
+| `device` | A machine as [roost](https://github.com/sineferro/roost) has it: worked out by `inside`, or heard at its edge |
 | `plant/plantfile` | Reads a plant or a scenario from a file |
 
-But for the last they have no clock, file or network in them. The length of a step is an argument, state goes in and comes out,
-and the same inputs are to give the same bits on every processor.
+But for `plant/plantfile` they have no clock, file or network in them. The length of a step is an argument, state
+goes in and comes out, and the same inputs are to give the same bits on every processor.
 
 - [The plant file](docs/reference/plant-file.md), [the scenario file](docs/reference/scenario-file.md),
   [the command line](docs/reference/cli.md) and [its exit codes](docs/reference/exit-codes.md)

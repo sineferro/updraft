@@ -14,10 +14,11 @@ A pull request is complete: it includes the tests for what it changes, and CI pa
 - **The same bits everywhere.** Write each product of floats as `float64(x * y)`, and take `Exp`, `Log` and `Pow` from
   `internal/num`. A test finds what does not. It does not look at tests, where the same holds for inputs of a run that is hashed.
 - **A step has a length**, in seconds, as an argument. Nothing counts steps where it means seconds.
-- **No clock, file, network or goroutine** in the packages of the model, which is all but `plant/plantfile` and `internal`, and
-  nothing that they are given is changed.
-- **Layers.** `layers_test.go` holds what each package may import. A new package gets its place there first. Nothing here imports
-  a program that has updraft inside.
+- **No clock, file, network or goroutine** in the packages of the model, which is all but `device`, `plant/plantfile` and
+  `internal`, and nothing that they are given is changed. `device` has none of them either.
+- **Layers.** `layers_test.go` holds what each package may import. A new package gets its place there first. The packages of the
+  model import the standard library and each other alone. Only `device` and what is above it may import
+  [roost](https://github.com/sineferro/roost). Nothing here imports a program that has updraft inside.
 - **A device, not a server.** Package `inside` is for whatever has parts, fans, pumps and supplies.
 - **Real data stays out.** Say of a value where it is, its kind and its length, never the value.
 - **Form.** Plain ASCII, lines of at most 130 columns, and every `.go` file starts with `// SPDX-License-Identifier: Apache-2.0`.

@@ -75,8 +75,11 @@ over iterating [1]. Part 4.5 says when it is stable.
 ### 4.1 Parts
 `breaker`, `overload`, `capping`, `backup`, `loss`, `feeds`, `inside`, `room`, `loop` and `exchanger` each hold the physics of
 one thing, and `edge` what crosses between a device and the rest. They know no name, file or clock. `plant` joins them: it knows
-names, takes a `plant.Plant`, and has the state, the step and the acts. `plant/plantfile` reads that plant from a file, and
-`internal/command` is the command line. Imports go down only, and a test holds them to a closed table. There is no server.
+names, takes a `plant.Plant`, and has the state, the step and the acts. `device` takes a machine's physics as
+[roost](https://github.com/sineferro/roost) has resolved it from a hardware file: `inside` works it out, and its signals are
+told, or, for a machine that works itself out, they say what crosses its edge. `plant/plantfile` reads a plant from a file, and
+`internal/command` is the command line. Imports go down only, and a test holds them to a closed table. All that is named here
+before `device` takes the standard library and itself alone, and only `device` and what is above it may import roost.
 
 **A plant is as easily built as read.** The file is the form of a Go struct, and all checks and defaults are in `plant.New`. So
 a program that knows its hall from elsewhere builds a `plant.Plant`, and no file says it again.
@@ -233,6 +236,8 @@ What a program that embeds updraft does for it:
 - It relays acts and status, and takes the power from what hangs on a breaker that has opened.
 - Of a machine that it works out itself it tells the draw by feed, the heat and the pull of the fans, and gives it the air, the
   coolant and the power that come back.
+- A machine whose physics is in a roost goes through `device`: its `Edge` names the signals that are read for the former, and
+  those that take the latter.
 
 ## 6. What is left out
 On purpose, until somebody needs it:

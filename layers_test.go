@@ -3,10 +3,19 @@
 package main
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sineferro/libhootl/testing/repocheck"
 )
+
+// knowsRoost are the packages that may import the roost: what puts its files before the model, and what is above that.
+var knowsRoost = []string{"device"}
+
+// model are the packages that a program may embed with nothing but the standard library beside them.
+var model = []string{"internal/num", "internal/root", "internal/window", "edge", "capping", "overload", "backup", "breaker",
+	"loss", "feeds", "inside", "exchanger", "room", "loop", "plant"}
 
 // layers has what each package may import of this module and of others, from the lowest up. The model runs inside other programs,
 // so its packages speak to nothing: no file, no network, no clock. Nothing here imports a program that has updraft inside, or
@@ -31,6 +40,8 @@ var layers = repocheck.Layers{
 		"loop":                 {"exchanger", "internal/num", "internal/root"},
 		"plant": {"backup", "breaker", "capping", "edge", "exchanger", "feeds", "inside", "internal/num", "internal/window",
 			"loop", "loss", "overload", "room"},
+		// What puts a hardware file of the roost before the model.
+		"device": {"edge", "inside", "loss", "github.com/sineferro/roost/platform/physics"},
 		// From here on it is a program, and may read files.
 		"plant/plantfile": {"plant", "github.com/sineferro/libhootl/clock/duration",
 			"github.com/sineferro/libhootl/files/yamlfile"},
@@ -45,4 +56,23 @@ var layers = repocheck.Layers{
 
 func TestLayers(t *testing.T) {
 	repocheck.Open(t, ".").Layers(t, layers)
+}
+
+// The table above is what TestLayers holds the code to, and this holds the table.
+func TestTheModelStandsAlone(t *testing.T) {
+	for name, may := range layers.May {
+		for _, imported := range may {
+			if strings.HasPrefix(imported, "github.com/sineferro/roost") && !slices.Contains(knowsRoost, name) {
+				t.Errorf("%s may import %s", name, imported)
+			}
+			if slices.Contains(model, name) && !slices.Contains(model, imported) {
+				t.Errorf("%s, of the model, may import %s", name, imported)
+			}
+		}
+	}
+	for _, name := range model {
+		if _, is := layers.May[name]; !is {
+			t.Errorf("the model has %s, which has no layer", name)
+		}
+	}
 }
