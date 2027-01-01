@@ -83,9 +83,11 @@ edge. `plant/fromroost` makes a `plant.Plant` of a plant that roost has resolved
 rows at a cold aisle, each `hall/name`. It works out nothing that roost has and fills in nothing, and what only the equations
 can refuse it refuses at the place in the roost. A thing that faces the other way than most of its rack, or of which no file
 says what pressure stops its air, stands aside: in its rack, with the air of the open room. Of one without `stops` the check
-says so. `scenario` reads what is to happen to a plant, and `internal/command` is the command line. Imports go down only, and
-a test holds them to a closed table. All that is named here before `device` takes the standard library and itself alone, and
-only `device` and what is above it may import roost.
+and the answer to a load say so. `scenario` reads what is to happen to a plant, and `internal/command` is the command line.
+`updraft serve` is the service: `internal/host` runs one plant in time, `internal/api` serves its API, and `plantapi` has the
+bodies and the client. A plant is sent to the service as roost resolves it, in JSON, and built there as here, so a sender and
+the service need share no files. Imports go down only, and a test holds them to a closed table. All that is named here before
+`device` takes the standard library and itself alone, and only `device` and what is above it may import roost.
 
 **A plant is as easily built as read.** A plant of a roost becomes a Go struct, and all checks of it are in `plant.New`. So
 a program that knows its hall from elsewhere builds a `plant.Plant`, and no file says it again.
@@ -217,7 +219,7 @@ wiring. **A start** is at one temperature or at rest.
 a state go by, and of some things what they are: whether a feed has a breaker or a switch, the pumps of a loop and what cools it,
 the parts of a device. What is in both plants goes on as it was: temperatures, charges, the heat of breakers, what is off and
 what is set. So a default that the file changes for a thing that stays does not take effect. What is new, or something else now,
-is as in the state that is gone on in, as the new plant at rest. The air of a
+is as in the state that is gone on in, which for `updraft serve` is the new plant at rest. The air of a
 device in no room is a number of the plant and not of the state: every step takes it from there.
 
 **The heat of what is gone leaves the plant with it**: that of its parts, its coolant or its air is dropped, and nothing else
@@ -312,7 +314,8 @@ On purpose, until somebody needs it:
   rating is in the file: an old one 1.33 for 10 s [8].
 - **Programs that cap in an order**, one group before another, or that know of each other. The lowest cap holds.
 - **Fans that follow heat, throttling, shutdown.** They are the machine's. In a plant that runs alone a scenario does them.
-- **An API over a network.** Parliament embeds the library.
+- **An API of the library.** The model stays on the standard library. `updraft serve` serves [one plant over
+  HTTP](reference/operator-api.json), and parliament may embed the library or ask such a service.
 - Floor plans, a matrix of who breathes whose air, networks of pipes, run-down of pumps, chillers with a curve, towers, weather,
   humidity, two phases, fitting to telemetry, cost.
 
@@ -325,6 +328,9 @@ On purpose, until somebody needs it:
   error. Every act changes what it names and nothing else. Every wrong number, name and list is refused at its place.
 - **the file:** what the reader lets through, `plant.New` refuses or steps, whatever is in it. A fuzz target holds that.
 - **the command:** what the examples print is held in full, and what the guide shows is part of it.
+- **the service:** `plantapi/planttest` holds any server of its API to what a caller may rely on: the real one, free and driven,
+  by steps and by lines, and `plantapi/fake`, which works out nothing, also where that answers late, in unknown words, and
+  refuses what it may.
 
 ### 7.2 Against what others published
 - **A room that loses its cooling** [9], figure 1, computed by its maker's mixed model. **Done once for this design, against a

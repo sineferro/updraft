@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package host
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/sineferro/updraft/plant"
+	"github.com/sineferro/updraft/plantapi"
+)
+
+const version = 1
+
+// kept is what is in a snapshot.
+type kept struct {
+	Version int         `json:"version"`
+	State   plant.State `json:"state"`
+	Told    plant.Told  `json:"told,omitempty"`
+	Waiting []waiting   `json:"waiting,omitempty"`
+}
+
+// waiting is an act with the time that it has left, as a restore may be much later.
+type waiting struct {
+	ID   int           `json:"id"`
+	Left time.Duration `json:"left"`
+	Acts []plant.Act   `json:"acts"`
+}
+
+// Snapshot is all of the plant at one instant.
+func (h *Host) Snapshot() (plantapi.Taken, error) {
+	defer h.called()()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if err := h.planted(); err != nil {
+		return plantapi.Taken{}, err
+	}
+	h.paceAll()
+	k := kept{Version: version, State: h.state, Told: h.told}
+	for _, e := range h.queue {
+		k.Waiting = append(k.Waiting, waiting{e.id, max(0, e.due.Sub(h.at)), e.acts})
+	}
+	b, err := json.Marshal(k)
+	if err != nil {
+		return plantapi.Taken{}, err
+	}
+	return plantapi.Taken{Snapshot: b, At: h.at, Seq: h.log.Last()}, nil
+}
+
+// take reads a snapshot and says whether this plant would take it now. It requires h.mu.
+func (h *Host) take(b []byte) (k kept, out plant.Output, err error) {
+	if err := h.planted(); err != nil {
+		return k, out, err
+	}
+	if json.Unmarshal(b, &k) != nil || k.Version == 0 {
+		return k, out, refused("not-snapshot", nil)
+	}
+	if k.Version != version {
+		return k, out, refused("other-version", nil)
+	}
+	if k.State.Of != h.model.Start(startsAt).Of {
+		return k, out, refused("other-site", nil)
+	}
+	if _, out, err = h.model.Step(k.State, k.Told, brief); err != nil {
+		return k, out, refused("not-snapshot", nil)
+	}
+	return k, out, nil
+}
+
+// Check says whether Restore would take a snapshot.
+func (h *Host) Check(b []byte) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	_, _, err := h.take(b)
+	return err
+}
+
+// Restore has the plant be as in a snapshot. The time goes on from where it is.
+func (h *Host) Restore(b []byte) (time.Time, error) {
+	defer h.called()()
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.paceAll()
+	k, out, err := h.take(b)
+	if err != nil {
+		return h.at, err
+	}
+	h.state, h.out, h.told, h.queue = k.State, out, k.Told, nil
+	for _, w := range k.Waiting {
+		h.wait(entry{w.ID, h.at.Add(w.Left), w.Acts})
+		h.nextID = max(h.nextID, w.ID+1)
+	}
+	h.note(func(seq uint64) { h.why.EndAll(seq) }, plantapi.Change{At: h.at, Kind: plantapi.ChangeRestored})
+	h.kick()
+	return h.at, nil
+}

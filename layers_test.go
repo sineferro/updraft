@@ -11,7 +11,7 @@ import (
 )
 
 // knowsRoost are the packages that may import the roost: what puts its files before the model, and what is above that.
-var knowsRoost = []string{"device", "plant/fromroost", "plantapi", "plantapi/fake", "plantapi/planttest",
+var knowsRoost = []string{"device", "plant/fromroost", "plantapi", "plantapi/fake", "plantapi/planttest", "internal/host",
 	"internal/command"}
 
 // model are the packages that a program may embed with nothing but the standard library beside them.
@@ -56,7 +56,18 @@ var layers = repocheck.Layers{
 		"plantapi/fake": {"github.com/sineferro/libhootl/api/driven",
 			"plant", "plantapi", "github.com/sineferro/libhootl/api/eventlog",
 			"github.com/sineferro/libhootl/clock", "github.com/sineferro/roost/format/plantfile", "time"},
-		"internal/command": {"plant", "plant/fromroost", "scenario", "github.com/sineferro/roost/format/roostdir",
+		"internal/host": {"github.com/sineferro/libhootl/api/driven",
+			"plant", "plant/fromroost", "plantapi",
+			"github.com/sineferro/roost/format/plantfile", "github.com/sineferro/libhootl/api/eventlog",
+			"github.com/sineferro/libhootl/api/validity", "github.com/sineferro/libhootl/clock", "log/slog", "time"},
+		"internal/api": {"internal/host", "plant", "plantapi",
+			"github.com/sineferro/libhootl/api/endpoint",
+			"github.com/sineferro/libhootl/api/eventlog", "github.com/sineferro/libhootl/api/operator",
+			"github.com/danielgtaylor/huma/v2", "log/slog", "net/http", "time"},
+		"internal/command": {"plant", "plant/fromroost", "internal/api", "internal/host",
+			"scenario", "github.com/sineferro/roost/format/roostdir",
+			"github.com/sineferro/libhootl/api/endpoint", "github.com/sineferro/libhootl/clock",
+			"github.com/sineferro/libhootl/files/secret", "log/slog",
 			"github.com/sineferro/libhootl/cli/exitcode",
 			"github.com/sineferro/libhootl/cli/program", "github.com/sineferro/libhootl/clock/duration", "github.com/spf13/cobra",
 			"time"},

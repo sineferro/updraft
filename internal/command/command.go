@@ -42,6 +42,8 @@ to hand on. The results are as good as the numbers in the roost.`,
 		program.Exits(runCommand(), program.Exit{Code: exitcode.Done, Text: "the scenario is over, whatever happened in it"},
 			program.Exit{Code: exitcode.Findings, Text: "the plant comes to no rest from which the scenario could start"},
 			badFile),
+		program.Exits(serveCommand(), program.Exit{Code: exitcode.Done, Text: "it was stopped by a signal"}, badFile,
+			program.Exit{Code: exitcode.Refused, Text: "a file of a secret can be read by others"}),
 		program.Exits(reportCommand(), program.Exit{Code: exitcode.Done, Text: "the page is written, whatever is on it"},
 			program.Exit{Code: exitcode.Findings, Text: "the plant comes to no rest, so there is nothing to report"},
 			badFile))

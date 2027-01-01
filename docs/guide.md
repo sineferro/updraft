@@ -492,6 +492,49 @@ handler slows down, against steps of 0.1 s:
 A Go program may change the length as it goes: a state of one `Step` goes on in a model of the same plant with another.
 A job that is played by the one and not by the other begins its period there.
 
+## Run it as a service
+
+`updraft serve` runs a plant and takes calls over HTTP. It prints one line with its address and its token.
+
+    updraft serve --roost examples/roost hall --listen 127.0.0.1:8080 --token-file token
+    auth="Authorization: Bearer $(cat token)"
+    curl -H "$auth" -d '{"of": "a"}' -H "Content-Type: application/json" http://127.0.0.1:8080/v0/feed/off
+    curl -H "$auth" http://127.0.0.1:8080/v0/plant
+    curl -H "$auth" -d '{"scale": 2}' -H "Content-Type: application/json" http://127.0.0.1:8080/v0/clock/scale
+
+The first call takes feed `a` away, the second reads all that goes on, and the third has the time go twice as fast. With
+`--driven` a parent says the time: by its steps, `POST /v0/plant/step`, or by a line, `POST /v0/clock/line`. With a line the
+plant goes by itself until the next step or line, and is told of the devices outside by `plant/told`. The first line says where
+the time begins; from then on it never goes back. A free plant refuses a line with `free`, and a driven one a scale with
+`driven`. A driven plant that hears nothing of its parent for `--parent-timeout` says `no-parent`. A call with the right number
+is a sign of it, also if it is refused, and so is a load or a snapshot. Acts are not, as anybody may send them.
+
+The status says by `valid` and `why` whether the plant is as it was asked to be, and by `whyBefore` what has been the matter
+in this run. When `no-parent` and `stands` begin and end is among the changes, with the key `on` or `off`.
+
+What comes of an act is in `GET /v0/plant` and in the changes, and may come after the answer to the act. Wait for the change. A
+later version, or another server of this API, may answer with members and words that you do not know, and may refuse a scale or
+a snapshot. Pass over what you do not know, and take any refusal as one.
+
+[The operator API](reference/operator-api.json) has every call, and [the limits](reference/bounds.md) say how much each takes.
+
+## Send it a plant
+
+Without `--roost` and a plant the service waits for one, and its status says `no-plant` until it has it. Until then
+steps, acts, the schedule, snapshots and what-if are refused with `no-plant`, and a driven one uses up no step number. The call
+`POST /v0/plant/load` takes a plant as [roost](https://github.com/sineferro/roost) resolves it, which `roost plant NAME --json`
+prints. updraft reads no file of the sender's roost, so it may be on another computer.
+
+    updraft serve --listen 127.0.0.1:8080 --token-file token
+    auth="Authorization: Bearer $(cat token)"
+    roost plant hall --roost examples/roost --json | jq '{plant: .}' |
+      curl -H "$auth" -H "Content-Type: application/json" -d @- http://127.0.0.1:8080/v0/plant/load
+
+The same call changes the plant while it runs. What the new plant has in common with the old one goes on as it was, by name,
+and the answer says what was kept, what is new, what is gone and what is something else now. With `"anew": true` all begins at
+rest. `step` beside `plant` is the longest step of the model, in seconds, in place of the plant's. The answer names the numbers
+that nobody states, as `check` does. A plant that is wrong is refused with `bad-plant` and its place, and changes nothing.
+
 ## From here
 
 - [The command line](reference/cli.md) and [its exit codes](reference/exit-codes.md).

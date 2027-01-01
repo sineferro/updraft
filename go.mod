@@ -3,6 +3,7 @@ module github.com/sineferro/updraft
 go 1.27
 
 require (
+	github.com/danielgtaylor/huma/v2 v2.41.0
 	github.com/sineferro/libhootl v0.3.0
 	github.com/sineferro/roost v0.10.0
 	github.com/spf13/cobra v1.10.2

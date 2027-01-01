@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package api
+
+import (
+	"log/slog"
+	"net/http"
+
+	"github.com/sineferro/libhootl/api/operator"
+
+	"github.com/sineferro/updraft/internal/host"
+)
+
+// Handler is the API of a host, for a test from outside the package.
+func Handler(h *host.Host, log *slog.Logger, token string) http.Handler {
+	return (&server{h, log}).handler(operator.Tokens{Admin: func() string { return token }})
+}

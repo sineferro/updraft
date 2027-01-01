@@ -24,6 +24,7 @@ Available Commands:
   report      Write a page about a plant and a scenario, to hand on
   rest        Print a plant as it is once nothing changes any more
   run         Run a scenario on a plant, and print what happens and when
+  serve       Run a plant, with an API that drives it
   version     Print the version of this build
 
 Flags:
@@ -210,6 +211,42 @@ Flags:
       --roost string        the directory of the roost that has the plant
       --series string       print a series, as csv or json, which has an object on each line
       --step duration       the longest step, 1ms to 1h, in place of that of the plant
+```
+
+## `updraft serve`
+
+```text
+Run a plant of a roost, and serve an operator API that tells what goes on in it and does what can be done to it,
+until SIGINT, SIGTERM or SIGHUP. The plant begins at rest. By default it is free and goes by the computer's clock. With
+--driven a parent says the time: by its steps, or by a line that it goes by until the next step.
+
+Without --roost and a plant it waits for one, which the call plant/load brings, and its status has the reason no-plant
+until then. The call takes the JSON that "roost plant NAME --json" prints.
+
+It prints one line of JSON on stdout once it serves: api is the URL of the API, and tokenFile the file of its token, or
+token the token that was made for this run.
+
+Exit codes:
+  0   it was stopped by a signal
+  2   usage error: a bad flag, or a roost or file that is not there or is wrong
+  4   a file of a secret can be read by others
+  5   internal error
+
+Usage:
+  updraft serve [--roost DIR PLANT] [flags]
+
+Flags:
+      --cert string                   the file of the certificate of the API, PEM, with those that lead to its root
+      --client-ca string              the file of the CA that signs the clients' certificates, PEM
+      --driven[=true|false]           move only by the steps and lines of a parent
+  -h, --help[=true|false]             help for serve
+      --insecure-files[=true|false]   take the files of tokens and keys even if their group or others can read or write them
+      --key string                    the file of the certificate's key, PEM
+      --listen string                 the address of the API: IP:PORT, or unix:/path for a socket of mode 0600. Without a certificate IP is of loopback, as the API is in plain text then (default "127.0.0.1:0")
+      --parent-timeout duration       how long a driven plant hears nothing before it says that it has no parent (default 10s)
+      --read-token-file string        a file of tokens that may only read
+      --roost string                  the directory of the roost that has the plant
+      --token-file string             the file of the token, mode 0600, which is made if it is not there. Without it a token is made for this run
 ```
 
 ## `updraft version`

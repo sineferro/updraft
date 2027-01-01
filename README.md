@@ -57,7 +57,8 @@ Down to `device` they have no clock, file or network in them. The length of a st
 goes in and comes out, and the same inputs are to give the same bits on every processor.
 
 - [A plant of your own](docs/guides/plant.md), [the scenario file](docs/reference/scenario-file.md),
-  [the command line](docs/reference/cli.md) and [its exit codes](docs/reference/exit-codes.md)
+  [the command line](docs/reference/cli.md), [its exit codes](docs/reference/exit-codes.md),
+  [the operator API](docs/reference/operator-api.json) and [its limits](docs/reference/bounds.md)
 - The equations, with units, sources, how far off they are, and the function that has each: [power](docs/math/power.md),
   [caps, limits and batteries](docs/math/limits.md),
   [the heat inside a device](docs/math/inside.md), [rooms and cooled doors](docs/math/room.md), [loops](docs/math/loop.md). For

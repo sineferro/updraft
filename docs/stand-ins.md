@@ -34,7 +34,7 @@ has shown what it does, updraft assumes something. This page lists that for what
 | Which parts lose their air with a fan | Those that the machine says are behind it, by `Walls`. Invented, and results behind a dead fan hang on it |
 | Where the air of a dead fan goes | Past the parts. No other part gains or loses any, though both were seen |
 | What a stopped fan lets through | `Hole` and `Chassis`, both invented. Where a file leaves out `walls`, `chassis` or `hole` they are 0: no part is behind one fan alone, and one that is out takes its share of the air and no more |
-| Where the air is that no pressure is known to stop | A device without `stops` takes that of the open room, and not of its aisle. `updraft check` names it |
+| Where the air is that no pressure is known to stop | A device without `stops` takes that of the open room, and not of its aisle. `updraft check` and the answer to a load name it |
 | What moves heat where air hardly does | Nothing. Below 1 % of the full flow exhaust stays on the hot side, and a device stands in the air of its cold side. Invented |
 | How an open aisle that nothing passes changes its air | With the room, in 10 minutes. Invented |
 | When a fan inside a supply turns | While that is plugged in and works. An overload that takes the supply off leaves it on. So a specification asks for: Open Rack V3 HPR V2 12kW PSU, revision 1.0.0, source 5 of [limits](math/limits.md), page 33. That it stands without the feed is our reading: another may live off the other supplies |
