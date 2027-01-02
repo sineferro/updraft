@@ -1,0 +1,7 @@
+# The servers at a closed cold aisle go nearly idle, and the air handlers go on as before.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 10m
+every: 10s
+acts:
+  - {at: 10s, do: load, of: "row{3..4}-{1..4}/n{1..8}", to: 0.1}

@@ -86,8 +86,8 @@ there hot air comes back through the same gaps.
 {"device": {"backwards": false, "inlet": 22.93, "outlet": 42.55, "speed": 0.55}}
 ```
 
-`backwards` is true where air is blown through a device from its hot side, as in a closed hot aisle that too little is drawn
-from.
+`backwards` is true where air is blown through a device from its hot side, as a server that stands in a closed hot aisle under
+pressure is. [Such stories](aisles.md) change these numbers and no path.
 
 ## Probes
 

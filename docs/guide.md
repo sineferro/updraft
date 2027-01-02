@@ -141,7 +141,8 @@ No inlet passes its limit, 27 C in this file, while the cold aisle stays contain
 curves, draw less air than at full speed, and two units give enough. To open the aisle gives the others air back, and pushes
 the upper machines of row 3 over the limit. Row 1 is open all along, and its upper machines are the warmest before anything
 happens: what comes back over the row falls on the highest that stand there, and each also has a little of the heat of the one
-below it. [When an air handler is lost](containment-and-doors.md) has more on what containment and doors do.
+below it. [When an air handler is lost](containment-and-doors.md) has more on what containment and doors do, and
+[what containment does to the air](guides/aisles.md) tells of the pressures.
 
 ## The pumps are lost
 

@@ -1,0 +1,7 @@
+# Somebody opens the closed hot aisle of the rows 5 and 6.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 10m
+every: 10s
+acts:
+  - {at: 10s, do: aisle/open, of: hall/hot-5}

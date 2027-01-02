@@ -120,6 +120,10 @@ func TestStories(t *testing.T) {
 		"lost-feed-shed":       on("run", hall, story("lost-feed-shed")),
 		"lost-air-handler":     on("run", hall, story("lost-air-handler")),
 		"lost-pump":            on("run", hall, story("lost-pump")),
+		"hot-aisle-short":      on("run", hall, story("hot-aisle-short")),
+		"hot-aisle-opened":     on("run", hall, story("hot-aisle-opened")),
+		"cold-aisle-short":     on("run", hall, story("cold-aisle-short")),
+		"cold-aisle-over":      on("run", hall, story("cold-aisle-over")),
 		"power-capped":         on("run", power, story("power-capped")),
 		"power-small-supplies": on("run", power, story("power-small-supplies")),
 		"power-battery":        on("run", power, story("power-battery")),
@@ -159,7 +163,7 @@ func TestStories(t *testing.T) {
 // below my-site is a file, which the commands after it on that page go by.
 func TestThePagesShowWhatIsPrinted(t *testing.T) {
 	shown := 0
-	for _, page := range []string{"README.md", "docs/guide.md", "docs/guides/plant.md"} {
+	for _, page := range []string{"README.md", "docs/guide.md", "docs/guides/plant.md", "docs/guides/aisles.md"} {
 		text, err := os.ReadFile(page)
 		if err != nil {
 			t.Fatal(err)
