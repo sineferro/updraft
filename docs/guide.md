@@ -35,7 +35,7 @@ racks that are alike. [roost's reference](https://github.com/sineferro/roost/blo
 ```console
 $ updraft check --roost examples/roost hall
 hall: feeds 3, rooms 1, devices 200, loops 2
-numbers in the roost: 248 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 100
+numbers in the roost: 249 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 101
 /devices/liquid-tray/parts/gpu{1..4}/die: left out, so their sensors jump with the load
 /devices/node/movers/fan{1..4}/curve: left out, so they follow the default curve, which is invented
 /devices/node/parts/cpu{1..2}, gpu{1..4}/die: left out, so their sensors jump with the load
@@ -173,16 +173,18 @@ AT     WHAT               OF
 1m     > feed/off         mechanical
 1m     chiller/stopped    facility/1, facility/2
 3m     > feed/on          mechanical
-7m20s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
 8m     chiller/runs       facility/1, facility/2
-8m32s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
+8m20s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
+9m58s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
+11m    chiller/full       facility/1, facility/2
 ...
 ```
 
 Two minutes without power are seven without cooling, as a chiller needs five to start again. The file has to say that number, and
-all hangs on it and on the volume of the water. The water warms from 12 to 26 C. The valve of the CDU holds the cold plates at
-their 32 C all the same, and the room gets warm. Then the chillers run flat out for minutes, at 45 kW where they drew 17 before,
-so a feed that was sized for the usual draw may open just then.
+all hangs on it and on the volume of the water. A chiller then takes three more minutes to come up to all that it can, by its
+`ramp`. The water warms from 12 to 24 C. The valve of the CDU holds the cold plates at their 32 C all the same, and the room gets
+warm. Then the chillers run flat out for minutes, at 45 kW where they drew 17 before, so a feed that was sized for the usual draw
+may open just then.
 
 ## The utility is lost
 
@@ -210,6 +212,7 @@ AT       WHAT              OF
 1m15s    transfer/other    board
 1m15.1s  ups/on-mains      critical
 4m15.1s  chiller/runs      facility/1, facility/2
+7m16s    chiller/full      facility/1, facility/2
 11m      > feed/on         utility
 21m      ups/on-battery    critical
 21m      transfer/back     board
@@ -217,11 +220,12 @@ AT       WHAT              OF
 21m      chiller/stopped   facility/1, facility/2
 21m0.1s  ups/on-mains      critical
 24m0.1s  chiller/runs      facility/1, facility/2
+27m1s    chiller/full      facility/1, facility/2
 ...
 ```
 
 The UPS carries the servers for the 15 s, and nobody notices. What takes longer is the chillers: they have no UPS, so they need
-three more minutes. The room draws 55 kW, but once they run, flat out for what has got warm, the generator has to give 80. **A
+three more minutes. The room draws 55 kW, but once they run, flat out for what has got warm, the generator has to give 76. **A
 generator that is sized for the usual draw may open its breaker just then.**
 
 Ten minutes after the utility is back the switch returns. It gives nothing for a tenth of a second, and that is enough to stop the

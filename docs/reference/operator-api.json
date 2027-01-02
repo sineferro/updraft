@@ -584,7 +584,16 @@
           "flow": {
             "type": "number"
           },
+          "metal": {
+            "type": "number"
+          },
           "return": {
+            "type": "number"
+          },
+          "set": {
+            "type": "number"
+          },
+          "speed": {
             "type": "number"
           },
           "supply": {
@@ -598,7 +607,9 @@
           "flow",
           "return",
           "supply",
-          "watts"
+          "watts",
+          "speed",
+          "set"
         ],
         "type": "object"
       },
@@ -797,13 +808,17 @@
           "runs": {
             "type": "boolean"
           },
+          "up": {
+            "type": "number"
+          },
           "waits": {
             "type": "number"
           }
         },
         "required": [
           "runs",
-          "live"
+          "live",
+          "up"
         ],
         "type": "object"
       },

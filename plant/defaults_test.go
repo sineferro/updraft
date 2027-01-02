@@ -59,10 +59,13 @@ func TestCommentsNameWhatIsFilledIn(t *testing.T) {
 		"Loop.Held":              {"Loop.Held", "The full speed if it is left out"},
 		"Supply.Efficiency":      {"Supply.Efficiency", "No loss if it is left out"},
 		"Structure.Stores":       {"Room.Structure", "Nothing if it is left out"},
+		"AirHandlerKind.Stores":  {"AirHandlerKind.Stores", "If it is left out, 15 s of"},
 	}
 	said := regexp.MustCompile(`(?:^|[ ,])([0-9.]+)(?: for air and ([0-9.]+) for coolant)? if it is left out`)
 	met := map[string]bool{}
-	for _, f := range model(t, bare()).Filled() {
+	chilled := chain()
+	chilled.Kinds.Loops["chilled"].Chillers.Ramp = nil
+	for _, f := range append(model(t, bare()).Filled(), model(t, chilled).Filled()...) {
 		field := fieldAt(t, f.Place)
 		met[field] = true
 		if in, ok := inWords[field]; ok {

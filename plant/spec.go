@@ -457,6 +457,11 @@ type AirHandlerKind struct {
 	Coil Exchanger `yaml:"coil"`
 	// l/min of water that it lets pass at 1 kPa, if it hangs on a loop.
 	Passes float64 `yaml:"passes"`
+	// J/K of the metal of its coil and the water in it. 0 for a coil that is there at once. If it is left out, 15 s of what
+	// passes from its air to the metal and from the metal to its water, at the flows of `coil`.
+	Stores *float64 `yaml:"stores"`
+	// s that its fan takes from standing to full speed, and back. 0 for at once. 30 if it is left out.
+	Ramp *float64 `yaml:"ramp"`
 }
 
 // LoopKind is what drives and cools a loop.
@@ -497,6 +502,8 @@ type Chillers struct {
 	COP float64 `yaml:"cop"`
 	// s from the return of its power, however short it was away, until it cools again. It has to be said, as all hangs on it.
 	Restart *float64 `yaml:"restart"`
+	// s that one takes from nothing to all that it can, once its restart is over. 0 for at once. 180 if it is left out.
+	Ramp *float64 `yaml:"ramp"`
 }
 
 // Pump is a pump by two points of its curve.

@@ -22,6 +22,13 @@ import (
 // none stands for no room, no rack, no feed but the mains and the like.
 const none = -1
 
+// What a plant takes for the times that it leaves out. Nobody measured these.
+const (
+	coilSeconds = 15  // s of what passes its two films that the metal of an air handler's coil stores
+	fanRamp     = 30  // s
+	chillerRamp = 180 // s
+)
+
 // shortest is the shortest step that a loop may ask for, in seconds.
 const shortest = 0.01
 
@@ -145,6 +152,7 @@ type circuit struct {
 	given   Loop
 	held    float64 // in what it holds
 	restart float64 // of a chiller, s
+	ramp    float64 // of a chiller, s
 	hold    loop.Hold
 	unit    float64 // of what it holds, in SI units
 	running int
@@ -505,6 +513,10 @@ func (c *compiler) loops() error {
 		if err := made.cooledBy(kind); err != nil {
 			return fmt.Errorf("%s: %w", at, err)
 		}
+		if made.chills != nil {
+			place := "/kinds/loops/" + l.spec.Kind + "/chillers/ramp"
+			made.ramp = c.or(place, made.chills.Ramp, chillerRamp)
+		}
 		if made.chillOn, err = c.onFeeds(allNumbered(l.spec.ChillerFeeds, l.number), l.name); err != nil {
 			return fmt.Errorf("%s/chillerFeeds: %w", at, err)
 		}
@@ -634,6 +646,8 @@ func (c *Chillers) check() error {
 		return errors.New("watts, cop: above 0, and a cop is at most 100")
 	case c.Restart == nil || !(*c.Restart >= 0 && *c.Restart <= 1e6):
 		return errors.New("restart: it has to say how many seconds one takes to cool again, 0 or more")
+	case c.Ramp != nil && !(*c.Ramp >= 0 && *c.Ramp <= 1e6):
+		return errors.New("ramp: 0 to 1e6 seconds")
 	}
 	return nil
 }
@@ -765,8 +779,16 @@ func (c *compiler) airHandler(h *hall, at int, u entry[AirHandler], place string
 	if made.water, err = c.watered(numbered(u.spec.Loop, u.number), u.spec.Water, kind.Passes, at); err != nil {
 		return err
 	}
+	place = "/kinds/airHandlers/" + u.spec.Kind
+	toMetal, toWater := coil.Halves(exchanger.Of(coil.HotFlow, edge.AirPerDegree), exchanger.Of(coil.ColdFlow, exchanger.Water))
+	stores := c.or(place+"/stores", kind.Stores, float64(coilSeconds*(toMetal+toWater)))
+	ramp := c.or(place+"/ramp", kind.Ramp, fanRamp)
+	if kind.Stores != nil && !(stores >= 0 && stores <= 1e9) || !(ramp >= 0 && ramp <= 1e6) {
+		return errors.New("its kind: stores from 0 to 1e9 J/K, and a ramp from 0 to 1e6 s")
+	}
 	h.units = append(h.units, made)
-	h.spec.Units = append(h.spec.Units, room.Unit{Flow: kind.Flow, Standing: kind.Standing, Fan: kind.Fan, Coil: coil})
+	h.spec.Units = append(h.spec.Units, room.Unit{Flow: kind.Flow, Standing: kind.Standing, Fan: kind.Fan, Coil: coil,
+		Stores: stores, Ramp: ramp})
 	return nil
 }
 

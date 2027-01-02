@@ -2,9 +2,10 @@ AT     WHAT               OF
 1m     > feed/off         mechanical
 1m     chiller/stopped    facility/1, facility/2
 3m     > feed/on          mechanical
-7m20s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
 8m     chiller/runs       facility/1, facility/2
-8m32s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
+8m20s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
+9m58s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
+11m    chiller/full       facility/1, facility/2
 
 Do not plan by the times in which air gets warm. They hang on leaks and stored heat that few halls know,
 and were off by many times against real rooms.
@@ -12,30 +13,30 @@ and were off by many times against real rooms.
 After 20m:
 
 FEED        kW    LOAD  OPENS EARLY  LATE
-board       84.8  42 %  never        never
+board       84.9  42 %  never        never
 mechanical  17.2  29 %  never        never
 pdu         67.6  75 %  never        never
 pumps       6.7
 
 ROOM       C  PUSH Pa  FLOW m3/s  RETURN C  kW
-small      29.1
+small      29.2
   a/rear   25.9  0.0
   b/rear   25.9  0.0
-  c/front  29.4  0.0
-  c/rear   29.4  0.0
+  c/front  29.5  0.0
+  c/rear   29.5  0.0
   cold     20.0  57.9
-  crah1    20.0    1.80  29.1  20.3
-  crah2    20.0    1.80  29.1  20.3
+  crah1    20.0    1.80  29.2  20.3
+  crah2    20.0    1.80  29.2  20.3
 
 LOOP      SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
-facility  12.0      13.4      711.1       136.8     100 %  68.8
+facility  12.0      13.4      711.1       136.8     100 %  69.0
 plates    32.0      38.5      64.6        135.5     100 %  28.3
 
 CHILLERS OF  COOL  DRAW kW
 facility     2     17.2
 
 RACK      kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid    28.8  29.1            29.4               t1/gpu1       65.0
+liquid    28.8  29.2            29.5               t1/gpu1       65.0
 r1 to r4  9.7   20.0     197 %  25.9               n1/cpu1       63.5
 
 PROBE        C     AT
@@ -49,4 +50,4 @@ r4-front     20.0  r4 front U18
 r4-rear      27.0  r4 rear U18
 under-floor  20.0  small floor
 
-numbers in the roost: 128 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 69
+numbers in the roost: 130 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 70

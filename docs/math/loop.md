@@ -82,17 +82,22 @@ carries, P the heat that the branches gave, T_f the facility's water. ' is the e
 ### L5. Chillers
 
     T_x = max(T_set, T_r' - n W / K),   never above T_r'
-    draw = P_x / COP
+    n = sum over those that cool of the mean of u over the step,   u' = min(1, u + h / t_ramp)
+    draw = P_x / COP,   shared by u
 
-`chilled` in `loop/loop.go`, in place of the exchanger in L4. n is how many of them cool, W the heat that each takes at most, and
-P_x the heat that they took. A chiller without power, or that is off, stops at once. Once it has both again it waits for its
-restart, and then takes all of W from one instant to the next.
+`chilled` in `loop/loop.go`, in place of the exchanger in L4, with n from `chilling` in `plant/chiller.go`. W is the heat that
+each takes at most, u how far it has come up, 0 to 1, t_ramp its `ramp`, and P_x the heat that they took. A chiller without
+power, or that is off, is at 0 at once. Once it has both again it waits for its restart, and then u rises in a straight line. The
+mean is that of the line, so a step may go past its end. With a `ramp` of 0 a chiller takes all of W from one instant to the next.
+At rest u = 1.
 
-- **From:** the definition of COP, and a balance of heat (ours).
+- **From:** the definition of COP, and a balance of heat (ours). The straight line is ours too, and 180 s, which stands where a
+  file says no `ramp`, is **invented**.
 - **A real one is not like that:** its W and COP hang on the temperatures of the water and of what it rejects heat to, and on
-  its load. It loads up over minutes and does not run at all below some part of its load. None of it is here.
+  its load. It starts one compressor after another and does not run at all below some part of its load. None of it is here.
 - **The restart is not known to us.** So a file has to say it.
-- **Compared with nothing.** The tests hold that no heat is lost, and that steps of 1 min and of 0.1 s agree within 0.5 K.
+- **Compared with nothing.** The tests hold that no heat is lost, and that steps of 1 min and of 0.1 s agree within 0.5 K, and
+  on the way up steps of 1 s and of 0.5 s within 0.05 K.
 
 ### L6. Dew point
 

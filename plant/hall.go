@@ -979,7 +979,7 @@ func (r *PodRun) breathe(hall room.Reply) {
 		t.s.Rooms[i].Air, t.out.Rooms[i], port = r.p.pod.Step(was, in, hall, &r.flows, t.h)
 		t.air.Port, t.air.OutOfRange = &port, t.out.Rooms[i].OutOfRange
 	}
-	inputs := m.loopInputs(&t.s, t.live, &t.out)
+	inputs := m.loopInputs(&t.s, t.live, t.h, &t.out)
 	t.air.Branches = []edge.Branch{}
 	for _, tap := range r.p.taps {
 		t.air.Branches = append(t.air.Branches,
@@ -1006,8 +1006,8 @@ func (m *Model) makes(t *try) (watts float64) {
 	for i := range m.rooms {
 		h, in := &m.rooms[i], m.roomInput(&t.s, i, t.live, &t.out)
 		for n, u := range h.units {
-			if in.Units[n].On {
-				watts += float64(u.fan * cube(in.Units[n].Speed))
+			if has(u.feed, t.live) {
+				watts += m.fanWatts(&t.s, i, n, t.live)
 			}
 		}
 		for n, r := range h.racks {

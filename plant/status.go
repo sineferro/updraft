@@ -125,6 +125,11 @@ type AirHandlerStatus struct {
 	Return float64 `json:"return"` // C
 	Supply float64 `json:"supply"` // C
 	Watts  float64 `json:"watts"`  // to its water
+	// How fast its fan turns now, and what it is set to, 0 to 1.
+	Speed float64 `json:"speed"`
+	Set   float64 `json:"set"`
+	// C of the metal of its coil and the water in it. Left out for a coil that stores nothing.
+	Metal *float64 `json:"metal,omitempty"`
 }
 
 // RackStatus is what happens behind the devices of a rack.
@@ -232,6 +237,8 @@ type ChillerStatus struct {
 	Runs bool `json:"runs"`
 	Live bool `json:"live"`          // it has power
 	Off  bool `json:"off,omitempty"` // as chiller/off has it
+	// How far it has come up, 0 to 1: the part of all that it can that it takes.
+	Up float64 `json:"up"`
 	// Seconds with power until it cools again.
 	Waits float64 `json:"waits,omitempty"`
 }
@@ -259,7 +266,7 @@ func (m *Model) loopStatus(i int, s *State, out *Output, live []bool) *LoopStatu
 		for n, c := range state.Chillers {
 			on := m.powered(s, i, n, live)
 			status.Chillers = append(status.Chillers, ChillerStatus{Runs: on && c.Wait == 0, Off: c.Off, Waits: c.Wait,
-				Live: len(l.chillOn) == 0 || live[l.chillOn[n]]})
+				Up: m.up(s, i, n, live), Live: len(l.chillOn) == 0 || live[l.chillOn[n]]})
 		}
 	} else {
 		status.Far = &FarStatus{Supply: result.Far.Temperature, Flow: result.Far.Flow / litre}
@@ -326,7 +333,12 @@ func (m *Model) Status(s State, out Output) (Status, error) {
 		}
 		for n, u := range h.units {
 			d := result.Units[n]
-			status.AirHandlers[u.name] = &AirHandlerStatus{d.Flow, d.Return, d.Supply, d.Heat}
+			one := &AirHandlerStatus{Flow: d.Flow, Return: d.Return, Supply: d.Supply, Watts: d.Heat,
+				Speed: m.fanSpeed(&s, i, n, live), Set: s.Rooms[i].AirHandlers[n].Speed}
+			if h.spec.Units[n].Stores > 0 {
+				one.Metal = new(s.Rooms[i].Air.Metal[n])
+			}
+			status.AirHandlers[u.name] = one
 		}
 		for n, r := range h.racks {
 			st.Racks[m.racks[r].name] = rackStatus(result.Racks[n], m.racks[r].door != nil)

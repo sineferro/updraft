@@ -56,7 +56,7 @@ has shown what it does, updraft assumes something. This page lists that for what
 | Which outlet a cord gets that names none | A free one of the bank that has the most, in the order of the devices |
 | What a machine that is off does with a fan inside a supply | It stands, though the supply is plugged in |
 | The valve on the far side of an exchanger | It passes what holds the set point, at once. The return that is told is of all the water that comes, mixed |
-| What a chiller does | All that it can or what is asked for, at one COP. It stops and starts from one instant to the next |
+| What a chiller does | All that it can or what is asked for, at one COP. It stops from one instant to the next, and comes up in a straight line by its `ramp`, 180 s where a file says none. Invented |
 | What it rejects its heat to | Nothing that is told. Neither weather nor a tower changes what it does |
 | How long a chiller takes to start again | What the file says, each time the same, also after a gap of milliseconds |
 | How warm it is by height in front of a rack | The same everywhere. A probe can have an `error` for it |
@@ -82,7 +82,8 @@ has shown what it does, updraft assumes something. This page lists that for what
 | What a door's fans push | What the drop of the door at its rated flow is, unless somebody has their curve |
 | What air handlers do against a pressure | They move a fixed flow up to a pressure, and share a plenum evenly |
 | The coil of an air handler that stores heat | One temperature for its metal and water. Its valve acts at once, and is shut while no air goes forward |
-| How the fan of an air handler runs up and down | In a straight line, by the ramp that it has |
+| How the fan of an air handler runs up and down | In a straight line, by the `ramp` that it has, 30 s where a file says none. Invented. Switched off or without its feed it draws nothing while it runs out. It draws by the speed that it had at the end of the step before |
+| How much the coil of an air handler stores | What its file says, else 15 s of what passes from its air to its metal and from there to its water. Invented. A coil that is large for its air passes nearly all that its air can carry, and that rule then gives it a store far beyond any metal and water: say `stores` for such a one |
 | A closed aisle without supply | No answer. It is marked as out of range when less than half of what the machines move comes from anything but their own racks, and no temperature above 100 C or below -40 C is told. The half is ours |
 | What stores heat in a hall | Two bodies of one temperature each: one touches the open room, the other the air that units blow. Fitted in one laboratory, invented for any other hall |
 | Warm air that rises, moisture | None. A coil is dry |

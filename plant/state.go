@@ -114,6 +114,7 @@ type ChillerState struct {
 	Off     bool    `json:"off,omitempty"`
 	Wait    float64 `json:"wait,omitempty"`    // s with power until it cools
 	Stopped bool    `json:"stopped,omitempty"` // it did not cool in the last step
+	Up      float64 `json:"up,omitempty"`      // how far it has come up, 0 to 1. Only of one with a ramp
 }
 
 // Seconds returns how much time has passed.
@@ -288,11 +289,12 @@ func (m *Model) check(s *State) error {
 	for i := range s.Rooms {
 		r, h := &s.Rooms[i], &m.rooms[i]
 		if len(r.Air.Aisles) != len(h.aisles) || len(r.Opened) != len(h.aisles) || len(r.AirHandlers) != len(h.units) ||
-			len(r.Doors) != len(h.racks) || len(r.Air.Doors) != len(h.racks) {
+			len(r.Doors) != len(h.racks) || len(r.Air.Doors) != len(h.racks) ||
+			len(r.Air.Metal) != h.byUnitIf(storing) || len(r.Air.Speeds) != h.byUnitIf(ramping) {
 			return errOther
 		}
 		good = good && finite(r.Air.Room, r.Air.Structure, r.Air.Supply, r.Air.Floor, r.Air.Ceiling) && finite(r.Air.Aisles...) &&
-			finite(r.Air.Doors...)
+			finite(r.Air.Doors...) && finite(r.Air.Metal...) && !slices.ContainsFunc(r.Air.Speeds, notPart)
 		for _, u := range r.AirHandlers {
 			good = good && part(u.Speed) && finite(u.Set) && u.Water.check() == nil
 		}
@@ -311,7 +313,7 @@ func (m *Model) check(s *State) error {
 				return errOther
 			}
 			for _, c := range l.Chillers {
-				good = good && c.Wait >= 0 && c.Wait <= m.loops[i].restart
+				good = good && c.Wait >= 0 && c.Wait <= m.loops[i].restart && part(c.Up)
 			}
 			good = good && finite(l.Chilled) && l.Chilled >= 0
 		}
@@ -377,6 +379,20 @@ func goodWindow(w window.Window, values int) bool {
 func either(n, whole int) bool { return n == 0 || n == whole }
 
 func part(x float64) bool { return x >= 0 && x <= 1 }
+
+func notPart(x float64) bool { return !part(x) }
+
+func storing(u room.Unit) bool { return u.Stores > 0 }
+
+func ramping(u room.Unit) bool { return u.Ramp > 0 }
+
+// byUnitIf is how long a list of a room's state is that has one for each air handler, if any of them is of the kind.
+func (h *hall) byUnitIf(kind func(room.Unit) bool) int {
+	if slices.ContainsFunc(h.spec.Units, kind) {
+		return len(h.spec.Units)
+	}
+	return 0
+}
 
 func finite(numbers ...float64) bool {
 	for _, x := range numbers {

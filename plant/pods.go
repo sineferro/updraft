@@ -633,6 +633,9 @@ func (p *share) cut(s *State) State {
 		was := &s.Rooms[r.room[0]]
 		air := was.Air
 		air.Aisles, air.Doors = pick(air.Aisles, r.aisles), pick(air.Doors, r.racks)
+		if len(r.units) == 0 { // the metal and the fans of the units go with them
+			air.Metal, air.Speeds = nil, nil
+		}
 		to.Rooms = append(to.Rooms, RoomState{Air: air, AirHandlers: pick(was.AirHandlers, r.units),
 			Opened: pick(was.Opened, r.aisles), Doors: pick(was.Doors, r.racks),
 			OutOfRange: was.OutOfRange && !r.shell && p.pod == nil}) // the other part tells of it
@@ -650,10 +653,16 @@ func (p *share) put(s *State, from State, hall bool) {
 		lay(to.Air.Aisles, r.own(), was.Air.Aisles)
 		lay(to.Air.Doors, r.racks, was.Air.Doors)
 		lay(to.AirHandlers, r.units, was.AirHandlers)
+		if len(r.units) > 0 {
+			to.Air.Metal, to.Air.Speeds = was.Air.Metal, was.Air.Speeds
+		}
 		lay(to.Opened, r.own(), was.Opened)
 		lay(to.Doors, r.racks, was.Doors)
 		if hall && !r.shell || !hall && p.pod == nil {
 			was.Air.Aisles, was.Air.Doors = to.Air.Aisles, to.Air.Doors
+			if len(r.units) == 0 {
+				was.Air.Metal, was.Air.Speeds = to.Air.Metal, to.Air.Speeds
+			}
 			to.Air, to.OutOfRange = was.Air, was.OutOfRange
 		}
 	}

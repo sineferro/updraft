@@ -18,7 +18,7 @@ func chain() Plant {
 			"cdu": {Coolant: "pg25", Volume: 100, Pumps: 1, Pump: Pump{Head: 200, Falls: 100, At: 100}, Passes: 20,
 				Exchanger: Exchanger{UA: 20e3, Flow: 100, Water: 100}},
 			"chilled": {Coolant: "water", Volume: 1000, Pumps: 1, Pump: Pump{Head: 200, Falls: 100, At: 300},
-				Chillers: &Chillers{Number: 2, Watts: 60e3, COP: 4, Restart: new(120.)}},
+				Chillers: &Chillers{Number: 2, Watts: 60e3, COP: 4, Restart: new(120.), Ramp: new(0.)}},
 		}},
 		Feeds:   map[string]Feed{"it": {}, "mech": {}},
 		Devices: map[string]Device{"t{1..20}": {Kind: "tray", Feeds: []string{"it"}, Loops: []string{"plates"}}},

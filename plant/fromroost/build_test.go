@@ -135,7 +135,7 @@ func TestFrozen(t *testing.T) {
 	}
 }
 
-// pinned is a plant with every fan at full speed, as all were before they had curves, which the frozen numbers are from.
+// pinned is a plant with every fan at full speed and all that cools there at once, as it was when the frozen numbers were taken.
 func pinned(t *testing.T, b *fromroost.Built) *fromroost.Built {
 	t.Helper()
 	pin := func(devices map[string]plant.Device) {
@@ -149,6 +149,16 @@ func pinned(t *testing.T, b *fromroost.Built) *fromroost.Built {
 	pin(b.Plant.Devices)
 	for _, r := range b.Plant.Racks {
 		pin(r.Devices)
+	}
+	// Nor had air handlers metal or a ramp, or chillers one.
+	for name, k := range b.Plant.Kinds.AirHandlers {
+		k.Stores, k.Ramp = new(0.0), new(0.0)
+		b.Plant.Kinds.AirHandlers[name] = k
+	}
+	for _, k := range b.Plant.Kinds.Loops {
+		if k.Chillers != nil {
+			k.Chillers.Ramp = new(0.0)
+		}
 	}
 	m, err := plant.New(b.Plant)
 	if err != nil {

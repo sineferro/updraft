@@ -31,4 +31,4 @@ PROBE     C     AT
 r1-front  none  r1 front U40
 r1-rear   35.3  r1 rear U8
 
-numbers in the roost: 68 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 40
+numbers in the roost: 69 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 41

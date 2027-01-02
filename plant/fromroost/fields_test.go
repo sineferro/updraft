@@ -79,7 +79,7 @@ func TestAllOfAPlant(t *testing.T) {
 	h.Room.Physics.Ceiling = &layoutfile.Plenum{Volume: 30, Leak: 12}
 	p.Halls["room"] = h
 	kind := p.Kinds.AirHandlers["crah"]
-	kind.Standing = 30
+	kind.Standing, kind.Stores, kind.Ramp = 30, 5000, 12
 	p.Kinds.AirHandlers["crah"] = kind
 	probe := p.Probes["r1-front"]
 	probe.Offset, probe.Error = [3]float64{100, 200, 300}, 0.5
@@ -93,6 +93,8 @@ func TestAllOfAPlant(t *testing.T) {
 	is(t, "the floor", room.Floor, &plant.Plenum{Volume: 20, Leak: 0.1})
 	is(t, "the ceiling", room.Ceiling, &plant.Plenum{Volume: 30, Leak: 0.2})
 	is(t, "what passes a fan that stands", b.Kinds.AirHandlers["crah"].Standing, 0.5)
+	unit := b.Kinds.AirHandlers["crah"]
+	is(t, "the metal and the ramp of a handler", []any{unit.Stores, unit.Ramp}, []any{new(5000.), new(12.)})
 	is(t, "the probe", []any{b.Probes["r1-front"].Offset, b.Probes["r1-front"].Error}, []any{[3]float64{0.1, 0.2, 0.3}, 0.5})
 }
 

@@ -58,11 +58,12 @@ func coil() Exchanger { return Exchanger{UA: 60e3, Flow: 4, Water: 500} }
 func aHall(rows int, contained, door string) Plant {
 	p := Plant{
 		Kinds: Kinds{
-			Breakers:    map[string]BreakerKind{"row": {Points: curve}},
-			Devices:     map[string]DeviceKind{"server": server(), "tray": tray()},
-			Racks:       map[string]RackKind{"rack": {Leak: new(0.016), Gap: 0.003, HotShare: new(0.1)}},
-			Aisles:      map[string]AisleKind{"doors": {Leak: 0.05, Opening: 3}},
-			AirHandlers: map[string]AirHandlerKind{"crah": {Flow: 9, Fan: 4000, Coil: coil(), Passes: 100}},
+			Breakers: map[string]BreakerKind{"row": {Points: curve}},
+			Devices:  map[string]DeviceKind{"server": server(), "tray": tray()},
+			Racks:    map[string]RackKind{"rack": {Leak: new(0.016), Gap: 0.003, HotShare: new(0.1)}},
+			Aisles:   map[string]AisleKind{"doors": {Leak: 0.05, Opening: 3}},
+			AirHandlers: map[string]AirHandlerKind{"crah": {Flow: 9, Fan: 4000, Coil: coil(), Passes: 100,
+				Stores: new(0.), Ramp: new(0.)}},
 			Doors: map[string]DoorKind{"passive": {Coil: Exchanger{UA: 1925, Flow: 1.11, Water: 40}, Stores: 50e3,
 				Drag: [2]float64{2.5, 6.8}, Passes: 6}},
 			Loops: map[string]LoopKind{"cdu": {Coolant: "water", Volume: 300, Pumps: 2, Pump: Pump{Head: 200, Falls: 100, At: 400,

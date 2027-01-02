@@ -36,4 +36,4 @@ r4-front     20.0  r4 front U18
 r4-rear      27.0  r4 rear U18
 under-floor  20.0  small floor
 
-numbers in the roost: 128 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 69
+numbers in the roost: 130 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 70

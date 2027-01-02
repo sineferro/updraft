@@ -7,6 +7,7 @@ AT       WHAT              OF
 1m15s    transfer/other    board
 1m15.1s  ups/on-mains      critical
 4m15.1s  chiller/runs      facility/1, facility/2
+7m16s    chiller/full      facility/1, facility/2
 11m      > feed/on         utility
 21m      ups/on-battery    critical
 21m      transfer/back     board
@@ -14,6 +15,7 @@ AT       WHAT              OF
 21m      chiller/stopped   facility/1, facility/2
 21m0.1s  ups/on-mains      critical
 24m0.1s  chiller/runs      facility/1, facility/2
+27m1s    chiller/full      facility/1, facility/2
 
 Do not plan by the times in which air gets warm. They hang on leaks and stored heat that few halls know,
 and were off by many times against real rooms.
@@ -45,7 +47,7 @@ small     28.9
   crah2   20.0    1.80  28.9  19.8
 
 LOOP      SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
-facility  12.0      12.8      672.3       143.5     100 %  39.7
+facility  12.0      12.9      672.3       143.5     100 %  39.8
 
 CHILLERS OF  COOL  DRAW kW
 facility     2     9.9
@@ -53,4 +55,4 @@ facility     2     9.9
 RACK      kW   INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
 r1 to r4  9.7  20.0     204 %  25.9               n1/cpu1       63.5
 
-numbers in the roost: 83 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 42
+numbers in the roost: 85 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 43

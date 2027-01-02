@@ -73,6 +73,7 @@ const (
 
 	ChillerStopped What = "chiller/stopped" // it is off or has no power, or waits to start again
 	ChillerRuns    What = "chiller/runs"
+	ChillerFull    What = "chiller/full" // it has come all the way up its ramp
 
 	TransferOther   What = "transfer/other" // to the other feed
 	TransferBack    What = "transfer/back"
@@ -278,7 +279,7 @@ func (m *Model) advance(s *State, h float64, out *Output, x *exchange) (float64,
 		return 0, err
 	}
 	out.Loops = make([]loop.Output, len(m.loops))
-	inputs := m.loopInputs(s, live, out)
+	inputs := m.loopInputs(s, live, h, out)
 	x.branches(inputs, h)
 	for _, i := range m.coolest {
 		l := &s.Loops[i]
@@ -286,7 +287,7 @@ func (m *Model) advance(s *State, h float64, out *Output, x *exchange) (float64,
 		l.Flows, l.Speed = out.Loops[i].Branches, out.Loops[i].Speed
 		m.passOn(i, l, &out.Loops[i], inputs)
 	}
-	m.settleChillers(s, live, h)
+	m.settleChillers(s, live, h, out)
 	m.hand(s, out)
 	m.settleProbes(s, h, out)
 	m.mark(s, out)
@@ -437,9 +438,7 @@ func (m *Model) drawn(s *State, live []bool, out *Output) []float64 {
 	for i := range m.rooms {
 		h := &m.rooms[i]
 		for n, u := range h.units {
-			if state := s.Rooms[i].AirHandlers[n]; !state.Off {
-				add(u.feed, float64(u.fan*cube(state.Speed)))
-			}
+			add(u.feed, m.fanWatts(s, i, n, live))
 		}
 		for n, r := range h.racks {
 			if door := m.racks[r].door; door != nil {
@@ -462,12 +461,39 @@ func (m *Model) drawn(s *State, live []bool, out *Output) []float64 {
 		if len(l.chillOn) == 0 || s.Loops[i].Chilled == 0 {
 			continue
 		}
-		run := m.chillers(s, i, live)
+		run, all := m.chillers(s, i, live), 0.0
+		for _, n := range run {
+			all += m.share(s, i, n)
+		}
 		for _, n := range run { // the heat is of the last step too
-			add(l.chillOn[n], s.Loops[i].Chilled/l.chills.COP/float64(len(run)))
+			share, of := m.share(s, i, n), all
+			if all == 0 { // none had come up at all
+				share, of = 1, float64(len(run))
+			}
+			add(l.chillOn[n], float64(s.Loops[i].Chilled/l.chills.COP*share)/of)
 		}
 	}
 	return drawn
+}
+
+// fanSpeed returns how fast the fan of an air handler turns. One with a ramp still runs out without power.
+func (m *Model) fanSpeed(s *State, i, n int, live []bool) float64 {
+	u, set := m.rooms[i].units[n], s.Rooms[i].AirHandlers[n]
+	switch {
+	case m.rooms[i].spec.Units[n].Ramp > 0:
+		return s.Rooms[i].Air.Speeds[n]
+	case set.Off || !has(u.feed, live):
+		return 0
+	}
+	return set.Speed
+}
+
+// fanWatts returns what that fan draws from its feed, if that has power: nothing while it is off, though it may run out.
+func (m *Model) fanWatts(s *State, i, n int, live []bool) float64 {
+	if s.Rooms[i].AirHandlers[n].Off {
+		return 0
+	}
+	return float64(m.rooms[i].units[n].fan * cube(m.fanSpeed(s, i, n, live)))
 }
 
 // cube is how the draw of a fan or a pump goes with its speed.
@@ -523,7 +549,7 @@ func (m *Model) roomInput(s *State, i int, live []bool, out *Output) room.Input 
 }
 
 // loopInputs gathers what the branches of all loops did in this step.
-func (m *Model) loopInputs(s *State, live []bool, out *Output) []loop.Input {
+func (m *Model) loopInputs(s *State, live []bool, h float64, out *Output) []loop.Input {
 	all := make([]loop.Input, len(m.loops))
 	for i := range m.loops {
 		l, state := &m.loops[i], &s.Loops[i]
@@ -532,7 +558,7 @@ func (m *Model) loopInputs(s *State, live []bool, out *Output) []loop.Input {
 			Passes: make([]float64, n), Heat: make([]float64, n), DewPoint: -273,
 			Facility: m.water(s, l.water, state.Water)}
 		if l.chills != nil {
-			all[i].Chill = float64(float64(len(m.chillers(s, i, live))) * l.chills.Watts)
+			all[i].Chill = float64(m.chilling(s, i, live, h) * l.chills.Watts)
 		}
 		for r := range l.rooms {
 			all[i].DewPoint = max(all[i].DewPoint, m.rooms[r].dewPoint)
@@ -714,8 +740,8 @@ func (m *Model) rest(s State, told Told) (State, Output, int, error) {
 	next.Feeds, _ = m.tree.Rest(next.Feeds, feeds.Input{On: next.On, Drawn: make([]float64, len(m.feeds))})
 	live := m.tree.Live(next.Feeds, next.On)
 	m.restSupplies(&next, live, nil)
-	m.settleChillers(&next, live, math.Inf(1))
 	out := Output{of: m.digest}
+	m.settleChillers(&next, live, math.Inf(1), &out)
 	for round := 1; round <= 1000; round++ {
 		moved, err := m.settle(&next, live, &out)
 		if err != nil {
@@ -770,7 +796,7 @@ func (m *Model) settle(s *State, live []bool, out *Output) (moved float64, err e
 		}
 	}
 	flows := false // of a loop have changed
-	inputs := m.loopInputs(s, live, out)
+	inputs := m.loopInputs(s, live, math.Inf(1), out)
 	for _, i := range m.coolest {
 		l, was := &s.Loops[i], s.Loops[i]
 		var rests bool
