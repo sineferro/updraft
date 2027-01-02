@@ -352,8 +352,10 @@ func (s *sampler) line(st plant.Status) error {
 	}
 	for name, p := range st.Probes {
 		values["probes/"+name] = math.NaN()
-		if p.Temperature != nil {
-			values["probes/"+name] = *p.Temperature
+		for _, value := range []*float64{p.Temperature, p.Pressure, p.Flow} {
+			if value != nil {
+				values["probes/"+name] = *value
+			}
 		}
 	}
 	for _, name := range s.of {

@@ -230,8 +230,13 @@ func tables(st plant.Status) (all []table) {
 	probes := table{{"PROBE", "C", "AT"}}
 	for _, name := range names(st.Probes) {
 		p, reads := st.Probes[name], "none"
-		if p.Temperature != nil {
+		switch {
+		case p.Temperature != nil:
 			reads = tenths(*p.Temperature)
+		case p.Pressure != nil:
+			reads = tenths(*p.Pressure) + " Pa"
+		case p.Flow != nil:
+			reads = strconv.FormatFloat(*p.Flow, 'f', 3, 64) + " m3/s"
 		}
 		at := p.At
 		if p.Side != "" {

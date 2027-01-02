@@ -186,6 +186,8 @@ type DeviceStatus struct {
 	Speed *float64 `json:"speed,omitempty"`
 	// Air is blown through it from its hot side to its cold one.
 	Backwards bool `json:"backwards,omitempty"`
+	// C of what it blows out. Left out where it moves next to nothing, stands in no room or is worked out elsewhere.
+	Outlet *float64 `json:"outlet,omitempty"`
 	// l/min by circuit.
 	Coolant []float64 `json:"coolant,omitempty"`
 	// By part, what its sensor shows, C. Left out for a device that is worked out elsewhere.
@@ -202,6 +204,7 @@ type DeviceStatus struct {
 type LoopStatus struct {
 	Supply float64 `json:"supply"` // C
 	Return float64 `json:"return"` // C
+	Cooled float64 `json:"cooled"` // C of what leaves its chillers or its exchanger, and of the supply if none flows
 	Flow   float64 `json:"flow"`   // l/min
 	Speed  float64 `json:"speed"`  // of the pumps that run
 	Push   float64 `json:"push"`   // kPa
@@ -287,7 +290,8 @@ type FarStatus struct {
 
 func (m *Model) loopStatus(i int, s *State, out *Output, live []bool) *LoopStatus {
 	l, state, result := &m.loops[i], &s.Loops[i], &out.Loops[i]
-	status := &LoopStatus{Supply: state.Coolant.Supply, Return: state.Coolant.Return, Flow: result.Flow / litre,
+	status := &LoopStatus{Supply: state.Coolant.Supply, Return: state.Coolant.Return, Cooled: result.Cooled,
+		Flow:  result.Flow / litre,
 		Speed: result.Speed, Push: result.Push / kilopascal, Watts: result.Heat, Wet: state.Wet, Set: state.Set,
 		Pumps: make([]PumpStatus, l.spec.Pumps)}
 	for n := range status.Pumps {
@@ -386,11 +390,7 @@ func (m *Model) Status(s State, out Output) (Status, error) {
 		}
 		for n, r := range h.racks {
 			rack := rackStatus(result.Racks[n], m.racks[r].door != nil)
-			for _, a := range []int{m.racks[r].kind.Cold, m.racks[r].kind.Hot} {
-				if a != room.Open {
-					rack.Drop += result.Aisles[a].Push
-				}
-			}
+			rack.Drop = m.drop(r, result)
 			st.Racks[m.racks[r].name] = rack
 		}
 		// What passes a rack and not its devices goes past them.
@@ -480,6 +480,9 @@ func (m *Model) deviceStatus(i int, s *State, out *Output, caps [][]float64) *De
 		}
 		status.Flow, status.Free, status.Speed = &flow, &free, new(result.Out.Speed)
 		if d.machine != none {
+			if blown, ok := m.outlet(i, s, out); ok && d.kind.inside != nil {
+				status.Outlet = &blown
+			}
 			status.Backwards = out.Rooms[d.room].Machines[d.machine].Intake < -float64(edge.Still*d.kind.face.Intake.Full)
 		}
 	}

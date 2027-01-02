@@ -343,7 +343,7 @@ func (sp *Split) part(at int, of, rackOf []int) (*share, error) {
 		return nil, fmt.Errorf("plant: %s: %w", name, err)
 	}
 	sp.programs(p, at, of)
-	if err := sp.probes(p, at, rackOf); err != nil {
+	if err := sp.probes(p, at, of, rackOf); err != nil {
 		return nil, fmt.Errorf("plant: %s: %w", name, err)
 	}
 	if at != none {
@@ -517,12 +517,15 @@ func (sp *Split) programs(p *share, at int, of []int) {
 	}
 }
 
-func (sp *Split) probes(p *share, at int, rackOf []int) error {
+func (sp *Split) probes(p *share, at int, of, rackOf []int) error {
 	m := sp.whole
 	for i, one := range m.probes {
 		owner, given := none, one.given
 		if given.Rack != "" {
 			owner = rackOf[m.byRack[given.Rack]]
+		}
+		if given.Device != "" {
+			owner = of[m.byDevice[given.Device]]
 		}
 		for n, pod := range m.pods {
 			if pod.room == none {

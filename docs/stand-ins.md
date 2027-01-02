@@ -59,8 +59,8 @@ has shown what it does, updraft assumes something. This page lists that for what
 | What a chiller does | All that it can or what is asked for, at one COP. It stops from one instant to the next, and comes up in a straight line by its `ramp`, 180 s where a file says none. Invented |
 | What it rejects its heat to | Nothing that is told. Neither weather nor a tower changes what it does |
 | How long a chiller takes to start again | What the file says, each time the same, also after a gap of milliseconds |
-| How warm it is by height in front of a rack | The same everywhere. A probe can have an `error` for it |
-| What a probe behind a rack reads | The mean of what the device at its height blows out, or that of the rack if nothing does |
+| How warm it is by height in front of a rack | One temperature for each layer of air of the hall. A probe can have an `error` for it |
+| What a probe behind a rack reads | What the device at its height blows out, or the layer there, or the mean of the rack without a unit |
 | What a loop that caps devices knows | Exact means, at every instant. No reading is lost, late by itself, or wrong |
 | How long a cap takes | One time, the same for all devices and each time |
 | Whom a loop caps | All by their weights at once, and no group before another. Two loops know nothing of each other |

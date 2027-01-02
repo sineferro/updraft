@@ -335,7 +335,8 @@ moves less air. If many do so in a contained aisle, the push in it changes as we
 
 ## Probes
 
-A probe reads one temperature, as those do that are plugged into a PDU. It names its place:
+A probe reads one temperature, pressure or flow, and a temperature if it does not say, as those do that are plugged into a PDU.
+It names its place:
 
 ```yaml
 probes:
@@ -346,10 +347,15 @@ probes:
 - **At a rack** it has a side (`front`, `rear`, or `door` for behind a cooled door), a rack unit `unit`, and an `offset` in
   millimetres from the middle of that unit: to the right, away from the rack, and up. Behind the rack it reads what the device
   at that height blows out, which the slots of a rack say.
-- **In front of a rack the height changes nothing**, and neither do the first two offsets anywhere. Updraft has one temperature
-  there, though the top of a real rack is often some degrees off. If you know by how much, say it with `error`.
-- **Elsewhere:** in a room, its floor or its ceiling, in an aisle, at an air handler, or in a loop.
-- **`lag`** is how long it takes to follow, and **`feed`** is the PDU without which it reads nothing.
+- **Height** counts by the layers of air of the hall. In front of a rack, in an aisle and in the open room a probe with a `unit`
+  reads the layer of that unit, and one without reads the mean. The first two offsets change nothing.
+- **Elsewhere:** in a room, its floor or its ceiling, in an aisle, at an air handler (`supply` or `return`), in a loop (also
+  `cooled`, what leaves its chillers or its exchanger), or at a `device` (`inlet` or `outlet`).
+- **`reads: pressure`** is in Pa against the open room: of a `floor` or `ceiling`, of an aisle, or of a rack, where it is the
+  push that its fans have with them or against them, and has no side.
+- **`reads: flow`** is in m3/s: at an air handler, at a device, or what an aisle is supplied with.
+- **`lag`** is how long it takes to follow, **`error`** how much it reads too much in the unit of what it reads, and **`feed`**
+  the PDU without which it reads nothing.
 
 A scenario may take one away (`probe/off`), or have it show the same for ever (`probe/stick`). `--series` has all of them.
 

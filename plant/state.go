@@ -184,8 +184,12 @@ func (m *Model) Start(temperature float64) State {
 	for i := range m.jobs {
 		s.Jobs = append(s.Jobs, m.jobs[i].begin())
 	}
-	for range m.probes {
-		s.Probes = append(s.Probes, ProbeState{Temperature: temperature})
+	for i := range m.probes {
+		has := 0.0 // nothing pushes or flows before the first step
+		if m.probes[i].given.Reads == readsTemperature {
+			has = temperature
+		}
+		s.Probes = append(s.Probes, ProbeState{Temperature: has})
 	}
 	if len(m.cappers) > 0 {
 		s.Capping = make([]CappingState, len(m.cappers))

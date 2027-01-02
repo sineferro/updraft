@@ -650,12 +650,13 @@ type Device struct {
 	Aside bool `yaml:"aside,omitempty" json:",omitempty"`
 }
 
-// Probe reads a temperature: at a rack, or else in a room, in an aisle, at an air handler or in a loop. It names one of them.
+// Probe reads a temperature, a pressure or a flow: at a rack, or else in a room, in an aisle, at an air handler, in a loop or
+// at a device. It names one of them.
 type Probe struct {
 	// The rack that it hangs at.
 	Rack string `yaml:"rack"`
-	// The rack unit at whose middle it hangs, from 1 at the bottom. Behind a rack it reads what the device there blows out. If
-	// it is left out it reads the mean of the rack.
+	// The rack unit at whose middle it hangs, from 1 at the bottom, at a rack, or else in a room or an aisle. It reads the layer
+	// of air there, and behind a rack what the device there blows out. If it is left out it reads the mean of the place.
 	RU int `yaml:"ru"`
 	// m from there: to the right as one looks at the front of the rack, away from the rack, and up. Up is what may bring it to
 	// another device. The others change nothing, as there is one temperature in front of a rack and one for an aisle.
@@ -668,15 +669,21 @@ type Probe struct {
 	AirHandler string `yaml:"airHandler"`
 	// The loop.
 	Loop string `yaml:"loop"`
+	// A device, by its name.
+	Device string `yaml:"device"`
 	// Of a rack: `front`, `rear`, or `door` for behind its cooled door. Of a room: `floor` or `ceiling` for a plenum, or
-	// nothing. Of an air handler or a loop: `supply` or `return`.
+	// nothing. Of a device: `inlet` or `outlet`. Of an air handler or a loop: `supply` or `return`, and of a loop `cooled` for
+	// what leaves its chillers or its exchanger. Only a temperature and the plenum of a pressure have a side.
 	Side string `yaml:"side"`
+	// `temperature` in C, `pressure` in Pa against the open room, as the status has `push` and `drop`, or `flow` in m3/s.
+	// Temperature if it is left out.
+	Reads string `yaml:"reads"`
 	// The feed without which it reads nothing, as that of the PDU that it is plugged into. It draws nothing itself. The mains
 	// if it is left out.
 	Feed string `yaml:"feed"`
 	// s by which it trails what is around it: after that time it has gone 63 % of the way. None if it is left out.
 	Lag float64 `yaml:"lag"`
-	// K that it reads too much, or too little below 0.
+	// How much it reads too much, or too little below 0, in the unit of what it reads.
 	Error float64 `yaml:"error"`
 }
 

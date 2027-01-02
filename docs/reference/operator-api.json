@@ -955,6 +955,9 @@
           "outOfRange": {
             "type": "boolean"
           },
+          "outlet": {
+            "type": "number"
+          },
           "parts": {
             "additionalProperties": {
               "type": "number"
@@ -1467,6 +1470,9 @@
             },
             "type": "array"
           },
+          "cooled": {
+            "type": "number"
+          },
           "far": {
             "$ref": "#/components/schemas/FarStatus"
           },
@@ -1510,6 +1516,7 @@
         "required": [
           "supply",
           "return",
+          "cooled",
           "flow",
           "speed",
           "push",
@@ -1814,6 +1821,9 @@
           "feed": {
             "type": "string"
           },
+          "flow": {
+            "type": "number"
+          },
           "offset": {
             "items": {
               "type": "number"
@@ -1821,6 +1831,9 @@
             "maxItems": 3,
             "minItems": 3,
             "type": "array"
+          },
+          "pressure": {
+            "type": "number"
           },
           "ru": {
             "type": "integer"

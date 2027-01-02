@@ -53,7 +53,7 @@ func (b *builder) plant() error {
 			offset[i] = mm / millimetre
 		}
 		return plant.Probe{Rack: v.Rack, RU: v.Unit, Offset: offset, Room: v.Hall, Aisle: v.Aisle, AirHandler: v.AirHandler,
-			Loop: v.Loop, Side: v.Side, Feed: v.Feed, Lag: v.Lag, Error: v.Error}
+			Loop: v.Loop, Device: v.Device, Side: v.Side, Reads: v.Reads, Feed: v.Feed, Lag: v.Lag, Error: v.Error}
 	})
 	return nil
 }

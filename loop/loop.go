@@ -72,12 +72,15 @@ type State struct {
 
 // Output is what went on during a step. The temperatures are in the state.
 type Output struct {
-	Flow      float64         // of all branches together
-	Branches  []float64       // flow of each
-	Speed     float64         // of the pumps that run, 0 to 1
-	Push      float64         // of the pumps
-	Beyond    float64         // the part of Push that is left beyond Unit
-	Heat      float64         // to the facility, or into the chillers, W
+	Flow     float64   // of all branches together
+	Branches []float64 // flow of each
+	Speed    float64   // of the pumps that run, 0 to 1
+	Push     float64   // of the pumps
+	Beyond   float64   // the part of Push that is left beyond Unit
+	Heat     float64   // to the facility, or into the chillers, W
+	// Cooled is what leaves the chillers or the exchanger, C, and the supply where nothing flows. A saved output has no use for
+	// it.
+	Cooled    float64         `json:"-"`
 	Far       exchanger.Fluid // that took it: the facility's water as it came
 	FarReturn float64         // C, of all of that water as it leaves. It says nothing if none flows
 	Wet       bool            // the supply is below the dew point, so water forms on what is cold
@@ -256,6 +259,7 @@ func (m *Model) Step(s State, in Input, seconds float64) (State, Output) {
 	supplyStill := float64(keeps / (keeps + hot.Heat) * s.Supply)
 	still := (float64(keeps*s.Return) + heat + float64(hot.Heat*supplyStill)) / (keeps + hot.Heat)
 	next := State{Supply: s.Supply, Return: still}
+	out.Cooled = s.Supply
 	if hot.Heat > 0 {
 		set, follows := max(in.Set, in.DewPoint+AboveDew), float64(ofCooled*ofCooled)
 		var leaves float64
@@ -268,7 +272,7 @@ func (m *Model) Step(s State, in Input, seconds float64) (State, Output) {
 			next.Return = exchanger.Settle(still, follows, []exchanger.Cooled{cooled})
 			leaves = cooled.Out(next.Return)
 		}
-		next.Supply = supplyStill + float64(ofCooled*leaves)
+		next.Supply, out.Cooled = supplyStill+float64(ofCooled*leaves), leaves
 		out.Heat = float64(hot.Heat * (next.Return - leaves))
 	}
 	out.Wet, out.Far = next.Supply < in.DewPoint, in.Facility
