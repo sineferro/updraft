@@ -108,16 +108,24 @@ func (m *Manager) fits() error {
 		return nil // no plant, or none of a roost: one may be loaded
 	}
 	for _, t := range m.config.Things {
-		p := shot.PDUs[t.Name]
-		switch {
-		case p == nil:
-			return fmt.Errorf("things: %s is no PDU of the plant", t.Name)
-		case !t.SNMP.IsValid():
-		case p.Kind.Manage == nil || p.Kind.Manage.SNMP == "":
-			return fmt.Errorf("things: the kind of %s names no SNMP table", t.Name)
-		case p.table == nil:
-			return m.described.wrong[p.Kind.Manage.SNMP]
+		if err := m.unfit(shot, t); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+// unfit says why the plant of a Shot does not have a thing as it is to answer, nil if it does.
+func (m *Manager) unfit(shot *Shot, t Thing) error {
+	p := shot.PDUs[t.Name]
+	switch {
+	case p == nil:
+		return fmt.Errorf("things: %s is no PDU of the plant", t.Name)
+	case !t.SNMP.IsValid():
+	case p.Kind.Manage == nil || p.Kind.Manage.SNMP == "":
+		return fmt.Errorf("things: the kind of %s names no SNMP table", t.Name)
+	case p.table == nil:
+		return m.described.wrong[p.Kind.Manage.SNMP]
 	}
 	return nil
 }
@@ -146,9 +154,7 @@ func (m *Manager) Serve(ctx context.Context) {
 	defer context.AfterFunc(ctx, m.closeSNMP)()
 	var wg sync.WaitGroup
 	defer wg.Wait()
-	if len(m.config.Accounts) > 0 {
-		wg.Go(func() { m.watch(ctx) })
-	}
+	wg.Go(func() { m.watch(ctx) })
 	for _, t := range m.things {
 		if t.conn == nil {
 			continue

@@ -482,6 +482,40 @@ func TestLoadedAnotherPlant(t *testing.T) {
 	}
 }
 
+// A thing that a loaded plant does not have is said at the load, without anybody asking for it.
+func TestAThingThatALoadLeavesOutIsLogged(t *testing.T) {
+	dir := roost(t, nil)
+	h := hosted(t, dir)
+	var said strings.Builder
+	m, err := Open(config("a1", "b"), h, secret.Files{}, slog.New(slog.NewTextHandler(&said, nil)), clock.NewDriven(start))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.settled = make(chan struct{})
+	ctx, cancel := context.WithCancel(context.Background())
+	over := make(chan struct{})
+	go func() { defer close(over); m.Serve(ctx) }()
+	t.Cleanup(func() { cancel(); <-over })
+	looked := func() {
+		t.Helper()
+		select {
+		case <-m.settled:
+		case <-time.After(10 * time.Second): // only so that a test cannot hang
+			t.Fatal("the plant was not looked at")
+		}
+	}
+	looked()
+	if said.Len() != 0 {
+		t.Fatalf("said of a plant that fits: %s", said.String())
+	}
+	write(t, filepath.Join(dir, "plants/strips.yaml"), strings.Replace(strips, "  b: {kind: strip, on: row-2}\n", "", 1))
+	loaded(t, h, dir)
+	looked()
+	if got := said.String(); !strings.Contains(got, "b is no PDU of the plant") || strings.Contains(got, "a1 ") {
+		t.Errorf("said %s", got)
+	}
+}
+
 func loaded(t *testing.T, h *counted, dir string) {
 	t.Helper()
 	r, err := roostdir.Open(dir)

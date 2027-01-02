@@ -104,6 +104,8 @@ func (m *Manager) take() {
 			m.log.Error("no PDU is shown by it", "error", err)
 		}
 	}
+	// What the first plant does not have is refused by Open.
+	loaded := m.shot != nil && m.shot.Model != look.Model
 	m.shot = &Shot{Mark: look.Mark, PDUs: map[string]*PDU{}}
 	st, err := look.View.Model.Status(look.View.State, look.View.Output)
 	if err != nil {
@@ -123,6 +125,14 @@ func (m *Manager) take() {
 			p.table = m.described.tables[p.Kind.Manage.SNMP]
 		}
 		m.shot.PDUs[name] = p
+	}
+	if !loaded {
+		return
+	}
+	for _, t := range m.config.Things {
+		if err := m.unfit(m.shot, t); err != nil {
+			m.log.Error("a PDU says nothing", "thing", t.Name, "error", err)
+		}
 	}
 }
 

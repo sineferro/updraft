@@ -674,6 +674,8 @@ was refused. The outlets of a kind that is not `switched` refuse every command w
   before its own breaker, so one whose breaker has tripped still answers, and one on a dead feed does not. With power back
   it answers at once, its `sysUpTime` from then, by the plant's time, and its engine with more boots. After a restore of a
   snapshot it counts from the start of the plant.
+- **Another plant that is loaded** may lack a PDU of the file of `--manage`, or a table for one. That one says nothing from then
+  on, and the log says why.
 - **The table is invented.** No maker's MIB is copied, and 32473 is the number that RFC 5612 keeps for examples. Another can be
   given: it is a file `snmp/NAME.yaml` of the roost, which a kind of PDU names by `manage: {snmp: NAME}`, and `roost check` holds
   it. [This one](../examples/roost/snmp/strip.yaml) shows the form.
