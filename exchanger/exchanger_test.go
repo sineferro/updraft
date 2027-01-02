@@ -118,6 +118,38 @@ func TestOutOfMetalThatIsCold(t *testing.T) {
 	}
 }
 
+func TestSettleApartByHand(t *testing.T) {
+	// One draws 30 C and holds 20. The other draws 10 + m/2 and its coil stands still.
+	m := SettleApart([]Cooled{
+		{Heat: 1, Set: 20, Full: Line{Part: 1, To: 0}, Still: 30},
+		{Heat: 3, Set: 20, Still: 10, Follows: 0.5},
+	})
+	if math.Abs(m-20) > 1e-12 {
+		t.Errorf("the mean is %v, want 20", m)
+	}
+}
+
+// Streams of places of their own have one mean, on whichever lines they are.
+func TestSettleApart(t *testing.T) {
+	random := rand.New(rand.NewPCG(5, 2))
+	for range 3000 {
+		cooled := make([]Cooled, 1+random.IntN(5))
+		for i := range cooled {
+			cooled[i] = Cooled{Heat: 1 + random.Float64()*1000, Warmer: random.Float64() * 2, Set: 10 + random.Float64()*30,
+				Full: Line{Part: random.Float64(), To: random.Float64() * 20}, Shut: Line{Part: random.Float64() * 0.5, To: 20},
+				Still: random.Float64() * 30, Follows: random.Float64() * float64(random.IntN(2))}
+		}
+		m := SettleApart(cooled)
+		sum, heat := 0.0, 0.0
+		for _, c := range cooled {
+			sum, heat = sum+c.Heat*c.Out(c.Still+c.Follows*m), heat+c.Heat
+		}
+		if math.Abs(sum/heat-m) > 1e-9 {
+			t.Fatalf("%+v: the mean is %v, and %v comes of it", cooled, m, sum/heat)
+		}
+	}
+}
+
 func TestSettle(t *testing.T) {
 	random := rand.New(rand.NewPCG(1, 4))
 	pieces := map[int]int{}

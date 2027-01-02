@@ -22,12 +22,12 @@ import (
 // Open is the side of a rack that stands in no aisle, but in the open room.
 const Open = -1
 
-// MostLayers is how many layers the air of an aisle may have.
+// MostLayers is how many layers the air of an aisle and of the open room may have.
 const MostLayers = 8
 
 // Spec says what a hall is made of. Input, state and output go by the same numbers.
 type Spec struct {
-	// Layers is how many the air of each aisle has, one above the other, all as large. 0 is 1.
+	// Layers is how many the air of each aisle and of the open room has, one above the other, all as large. 0 is 1.
 	Layers    int
 	Volume    float64   // of the open room, m3
 	Structure Structure // that the air of the room touches: walls, racks, what stands about
@@ -61,6 +61,9 @@ type Unit struct {
 	Coil     exchanger.Exchanger
 	Stores   float64 // of its metal and the water in it, J/K. 0 for a coil that is there at once
 	Ramp     float64 // s that its fan takes from standing to full speed, and back. 0 for at once
+	// Draws and Blows are the layers of the open room that it takes air from and gives it to, from 0 at the bottom. Draws
+	// counts in a hall without a Ceiling, and Blows in one without a Floor.
+	Draws, Blows int
 }
 
 // Aisle is the space between rows that machines breathe from (cold) or blow into (hot).
@@ -128,7 +131,7 @@ type MachineInput struct {
 
 // State is the temperatures that a hall remembers.
 type State struct {
-	Room      float64 `json:"room"`
+	Room      float64 `json:"room"` // of the bottom layer of the open room
 	Structure float64 `json:"structure"`
 	Supply    float64 `json:"supply"`
 	Floor     float64 `json:"floor"`
@@ -140,6 +143,10 @@ type State struct {
 	// the hall has Stores, or a Ramp.
 	Metal  []float64 `json:"metal,omitempty"`
 	Speeds []float64 `json:"speeds,omitempty"`
+	// Above has the layers of the open room over the bottom one, and StructureAbove the structure that each of them touches.
+	// Both are nil in a hall of one layer.
+	Above          []float64 `json:"above,omitempty"`
+	StructureAbove []float64 `json:"structureAbove,omitempty"`
 }
 
 // Output is what went on during a step.
@@ -154,8 +161,10 @@ type Output struct {
 	// the rise of the air that it has before it comes to the machines (SHI). Outlets count before the door. Both are 0 without a
 	// running unit or machine.
 	ReturnIndex, SupplyHeat float64
-	Room                    float64   // temperature of the open room
+	Room                    float64   // temperature of the open room, the mean of its layers
 	Took                    []float64 `json:",omitempty"` // by port, the net heat that came from the pod, W
+	// Layers is those of the open room, from the bottom up, and nil in a hall of one. Their FromRoom is 0.
+	Layers []LayerOutput `json:",omitempty"`
 	// OutOfRange says that there is no answer here. Either air is outside of -40 to 100 C, and then the temperatures here stop at
 	// those, while State goes on. Or a closed aisle has machines that run, and less than half of what they move comes from
 	// or goes to anything but their own racks: how warm they get then hangs on leaks that hardly anybody knows.
@@ -182,7 +191,7 @@ type AisleOutput struct {
 	Layers []LayerOutput `json:",omitempty"`
 }
 
-// LayerOutput is one layer of an aisle. Flows are in m3/s.
+// LayerOutput is one layer of an aisle or of the open room. Flows are in m3/s.
 type LayerOutput struct {
 	Temperature float64
 	FromRoom    float64 // below 0 for what goes there
@@ -217,9 +226,11 @@ type Model struct {
 	parts   [][]float64 // of each machine, that is in each layer
 	inRack  [][]int     // machines
 	atAisle [][]int     // racks
-	order   []int       // of the zones, those with the fewest neighbours first
-	pod     bool        // room and floor are as they are told
-	shared  []int       // and these aisles too
+	floor   int         // the zone of it, after those of the room. The ceiling and the aisles follow
+	ceiling int
+	order   []int // of the zones, those with the fewest neighbours first
+	pod     bool  // room and floor are as they are told
+	shared  []int // and these aisles too
 }
 
 func finite(least float64, numbers ...float64) bool {
@@ -249,12 +260,16 @@ func New(spec Spec) (*Model, error) {
 	}
 	m := &Model{spec: spec, layers: max(spec.Layers, 1), inRack: make([][]int, len(spec.Racks)),
 		atAisle: make([][]int, len(spec.Aisles))}
+	m.floor, m.ceiling = m.layers, m.layers+1
 	for i, u := range spec.Units {
 		if !(u.Flow > 0) || !finite(0, u.Flow, u.Standing, u.Fan, u.Stores, u.Ramp) {
 			return nil, fmt.Errorf("room: unit %d has to move air, and a leak, a fan, a heat store and a ramp of 0 or more", i)
 		}
 		if err := u.Coil.Check(); err != nil {
 			return nil, fmt.Errorf("room: unit %d: %w", i, err)
+		}
+		if u.Draws < 0 || u.Draws >= m.layers || u.Blows < 0 || u.Blows >= m.layers {
+			return nil, fmt.Errorf("room: unit %d draws from and blows into a layer that there is", i)
 		}
 	}
 	for i, a := range spec.Aisles {
@@ -360,6 +375,10 @@ func (m *Model) Start(temperature float64) State {
 	}
 	for i := range s.Doors {
 		s.Doors[i] = temperature
+	}
+	if m.layers > 1 {
+		s.Above = slices.Repeat([]float64{temperature}, m.layers-1)
+		s.StructureAbove = slices.Clone(s.Above)
 	}
 	// The fans of units with a ramp stand, and start with the first step.
 	if slices.ContainsFunc(m.spec.Units, func(u Unit) bool { return u.Stores > 0 }) {
@@ -482,6 +501,9 @@ func apart(a, b State) float64 {
 	}
 	for i := range a.Metal {
 		most = max(most, math.Abs(a.Metal[i]-b.Metal[i]))
+	}
+	for i := range a.Above {
+		most = max(most, math.Abs(a.Above[i]-b.Above[i]), math.Abs(a.StructureAbove[i]-b.StructureAbove[i]))
 	}
 	return most
 }

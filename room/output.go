@@ -117,6 +117,9 @@ func (o *Output) bound() (had bool) {
 		}
 	}
 	keep(&o.Room)
+	for l := range o.Layers {
+		keep(&o.Layers[l].Temperature)
+	}
 	for i := range o.Units {
 		keep(&o.Units[i].Return, &o.Units[i].Supply)
 	}

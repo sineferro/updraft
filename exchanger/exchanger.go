@@ -145,6 +145,9 @@ type Cooled struct {
 	Set    float64 // C
 	Full   Line
 	Shut   Line // the zero value where nothing stores heat
+	// Still and Follows are read by SettleApart alone: the place that the stream is drawn from has Still + Follows m, where m
+	// is the mean of what leaves all of the streams. 0 <= Follows < 1.
+	Still, Follows float64
 }
 
 // Out returns the temperature of the stream as it leaves, for that of the place it is drawn from.
@@ -205,15 +208,7 @@ func Settle(still, follows float64, cooled []Cooled) float64 {
 			}
 		}
 	}
-	within := 0.0
-	switch low, high := !math.IsInf(from, -1), !math.IsInf(to, 1); {
-	case low && high:
-		within = from/2 + to/2
-	case low:
-		within = from + 1
-	case high:
-		within = to - 1
-	}
+	within := between(from, to)
 	slope, at0 := 0.0, 0.0
 	for _, c := range cooled {
 		part := c.Heat / heat
@@ -223,6 +218,65 @@ func Settle(still, follows float64, cooled []Cooled) float64 {
 		at0 += float64(part * (float64(left*c.Warmer) + float64((1-left)*line.To)))
 	}
 	return (still + float64(follows*at0)) / (1 - float64(follows*slope))
+}
+
+// between returns a number inside of a piece, which may be open at either end.
+func between(from, to float64) float64 {
+	switch low, high := !math.IsInf(from, -1), !math.IsInf(to, 1); {
+	case low && high:
+		return from/2 + to/2
+	case low:
+		return from + 1
+	case high:
+		return to - 1
+	}
+	return 0
+}
+
+// SettleApart is Settle for streams that are drawn from places of their own, by their Still and Follows. It returns the mean of
+// what leaves them, and there is one.
+func SettleApart(cooled []Cooled) float64 {
+	heat := 0.0
+	for _, c := range cooled {
+		heat += c.Heat
+	}
+	mean := func(m float64) float64 {
+		sum := 0.0
+		for _, c := range cooled {
+			sum += float64(c.Heat * c.Out(c.Still+float64(c.Follows*m)))
+		}
+		return sum / heat
+	}
+	// The bends of all streams as values of the mean. One whose place does not follow it has none.
+	var bends []float64
+	for _, c := range cooled {
+		for _, bend := range c.bends() {
+			if at := (bend - c.Still) / c.Follows; c.Follows > 0 && !math.IsNaN(at) && !math.IsInf(at, 0) {
+				bends = append(bends, at)
+			}
+		}
+	}
+	from, to := math.Inf(-1), math.Inf(1)
+	for _, bend := range bends {
+		if bend > from && bend-mean(bend) <= 0 {
+			from = bend
+		}
+	}
+	for _, bend := range bends {
+		if bend > from && bend < to {
+			to = bend
+		}
+	}
+	within := between(from, to)
+	slope, at0 := 0.0, 0.0
+	for _, c := range cooled {
+		part := c.Heat / heat
+		line := c.at(c.Still + float64(c.Follows*within))
+		left := 1 - line.Part
+		slope += float64(part * float64(left*c.Follows))
+		at0 += float64(part * (float64(left*(c.Still+c.Warmer)) + float64((1-left)*line.To)))
+	}
+	return at0 / (1 - slope)
 }
 
 // Mean returns the mean temperature of what leaves some streams that are drawn from one place.

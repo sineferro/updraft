@@ -3,6 +3,7 @@
 package room
 
 import (
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -37,8 +38,8 @@ func long(t testing.TB, spec Spec, in Input, temperature float64) (State, Output
 	s := m.Start(temperature)
 	s.Floor = 20
 	var out Output
-	for range 4 {
-		s, out = m.Step(s, in, 1e9)
+	for range 4 { // longer steps lose the store of a room without bound in what its still air changes
+		s, out = m.Step(s, in, 1e7)
 	}
 	return s, out
 }
@@ -195,6 +196,122 @@ func TestStillAirEvensOut(t *testing.T) {
 	}
 }
 
+// hall is a cold and a hot aisle, both open, with machines of 1 m3/s in each of three layers, each of which warms its air by
+// 20 K. A unit blows at 20 C into the bottom and draws at the top. Without a floor there are no tiles either.
+func hall(flow float64, floored bool, leak, volume float64) (Spec, Input) {
+	spec, in := oneRack(1)
+	spec.Volume, spec.Units[0].Flow, spec.Units[0].Draws = volume, flow, 2
+	spec.Aisles = append(spec.Aisles, Aisle{Hot: true, Volume: 30})
+	spec.Racks[0] = Rack{Cold: 0, Hot: 1}
+	spec.Floor.Leak = leak
+	if !floored {
+		spec.Floor, spec.Aisles[0].Opening = nil, 0
+	}
+	in.Opened = make([]bool, 2)
+	for i := range in.Machines {
+		in.Machines[i].Exhaust = 20 * edge.AirPerDegree
+	}
+	return spec, in
+}
+
+// The air behind a rack is one here, so all layers of the hot aisle have the mean of what leaves the machines.
+func TestAHallByHand(t *testing.T) {
+	for _, one := range []struct {
+		name             string
+		floored          bool
+		units            float64
+		leak, volume     float64
+		cold, hot, room  [3]float64
+		up               [2]float64
+		oneCold, oneRoom float64
+	}{
+		{"no floor, 4.5", false, 4.5, 0, 30, [3]float64{20, 20, 100. / 3}, [3]float64{400. / 9, 400. / 9, 400. / 9},
+			[3]float64{20, 20, 100. / 3}, [2]float64{3.5, 2.5}, 100. / 3, 100. / 3},
+		{"no floor, 3", false, 3, 0, 30, [3]float64{20, 20, 40}, [3]float64{140. / 3, 140. / 3, 140. / 3}, [3]float64{20, 20, 40},
+			[2]float64{2, 1}, 40, 40},
+		{"no floor, 2", false, 2, 0, 30, [3]float64{20, 20, 50}, [3]float64{50, 50, 50}, [3]float64{20, 20, 50},
+			[2]float64{1, 0}, 50, 50},
+		{"no floor, 1", false, 1, 0, 30, [3]float64{20, 80, 80}, [3]float64{80, 80, 80}, [3]float64{20, 80, 80},
+			[2]float64{0, -1}, 80, 80},
+		{"a floor, 3", true, 3, 0, 30, [3]float64{20, 20, 20}, [3]float64{40, 40, 40}, [3]float64{40, 40, 40},
+			[2]float64{0, 0}, 20, 40},
+		{"a floor, 2", true, 2, 0, 30, [3]float64{20, 20, 50}, [3]float64{50, 50, 50}, [3]float64{50, 50, 50},
+			[2]float64{0, 0}, 30, 50},
+		{"a floor that leaks", true, 3.3, 1, 30, [3]float64{20, 20, 20}, [3]float64{40, 40, 40},
+			[3]float64{20, 20, 38.18}, [2]float64{0.3, 0.3}, 20, 38.18},
+		{"the same in a large room", true, 3.3, 1, 900, [3]float64{20, 20, 20}, [3]float64{40, 40, 40},
+			[3]float64{22.91, 27.27, 38.18}, [2]float64{0.3, 0.3}, 20, 38.18},
+	} {
+		spec, in := hall(one.units, one.floored, one.leak, one.volume)
+		_, out := long(t, spec, in, 30)
+		for l := range 3 {
+			near(t, one.name+": the cold aisle", out.Aisles[0].Layers[l].Temperature, one.cold[l], 0.01)
+			near(t, one.name+": the hot aisle", out.Aisles[1].Layers[l].Temperature, one.hot[l], 0.01)
+			near(t, one.name+": the room", out.Layers[l].Temperature, one.room[l], 0.01)
+		}
+		for l, want := range one.up {
+			near(t, one.name+": up the room", out.Layers[l].Up, want, 1e-9)
+		}
+		near(t, one.name+": the mean of the room", out.Room, (one.room[0]+one.room[1]+one.room[2])/3, 0.01)
+		spec.Layers, spec.Units[0].Draws, spec.Machines[0].Layers, spec.Machines[1].Layers, spec.Machines[2].Layers =
+			1, 0, nil, nil, nil
+		_, out = long(t, spec, in, 30)
+		near(t, one.name+": one layer, the cold aisle", out.Aisles[0].Temperature, one.oneCold, 0.01)
+		near(t, one.name+": one layer, the room", out.Room, one.oneRoom, 0.01)
+		if out.Layers != nil {
+			t.Errorf("%s: one layer has layers: %+v", one.name, out.Layers)
+		}
+	}
+}
+
+func TestUnitsThatDrawAtDifferentHeights(t *testing.T) {
+	spec, in := hall(1, false, 0, 30)
+	spec.Units = []Unit{{Flow: 1, Coil: coil}, {Flow: 2, Coil: coil, Draws: 2, Blows: 1}}
+	in.Units = append(in.Units, in.Units[0])
+	in.Units[0].Set, in.Units[1].Set = 18, 24
+	_, out := long(t, spec, in, 30)
+	bottom, top := out.Units[0], out.Units[1]
+	near(t, "what the lower one draws", bottom.Return, out.Layers[0].Temperature, 1e-9)
+	near(t, "what the upper one draws", top.Return, out.Layers[2].Temperature, 1e-9)
+	near(t, "what the lower one gives", bottom.Supply, 18, 1e-9)
+	near(t, "what the upper one gives", top.Supply, 24, 1e-9)
+	if !(top.Return > bottom.Return+1) {
+		t.Errorf("both draw alike: %v and %v", bottom.Return, top.Return)
+	}
+	// All that they give is one mean, whichever layer it is blown into: the lower layers are alone at 18 and 24.
+	near(t, "the bottom of the room", out.Layers[0].Temperature, 22, 1e-9)
+}
+
+// Racks that stand in the open breathe the layers of the room, and the hot air round them comes from its top.
+func TestRacksInTheOpenRoom(t *testing.T) {
+	spec, in := oneRack(0)
+	spec.Units, in.Units, spec.Floor, spec.Aisles, in.Opened = nil, nil, nil, nil, nil
+	spec.Racks[0] = Rack{Cold: Open, Hot: Open, HotShare: 0.3}
+	m := model(t, spec)
+	s := m.Start(20)
+	s.Above[1] = 40
+	_, out := m.Step(s, in, 1e-9)
+	for l, want := range []float64{20, 20, 40} {
+		near(t, "what a machine breathes", out.Machines[l].Inlet, want, 1e-6)
+	}
+	s.Room, s.Above[1] = 40, 20
+	_, out = m.Step(s, in, 1e-9)
+	for l, want := range []float64{40, 20, 20} {
+		near(t, "what a machine breathes of a room that is warm below", out.Machines[l].Inlet, want, 1e-6)
+	}
+	near(t, "the share of the rack", out.Racks[0].HotShare, 0.3, 0)
+}
+
+func TestTheStructureHasLayers(t *testing.T) {
+	spec, in := hall(1, false, 0, 30)
+	spec.Structure = Structure{Stores: 3e4, Passes: 300}
+	s, out := long(t, spec, in, 30)
+	for l, body := range []float64{s.Structure, s.StructureAbove[0], s.StructureAbove[1]} {
+		near(t, "the body of a layer", body, out.Layers[l].Temperature, 1e-6)
+	}
+	near(t, "the top one", s.StructureAbove[1], 80, 1e-6)
+}
+
 // anyLayers is a random hall of some layers, and what it is told.
 func anyLayers(random *rand.Rand) (Spec, Input) {
 	spec, in := combination([]float64{0, sealed, delivered}[random.IntN(3)])
@@ -207,6 +324,9 @@ func anyLayers(random *rand.Rand) (Spec, Input) {
 	}
 	if random.IntN(4) == 0 {
 		spec.Ceiling = nil
+	}
+	for i := range spec.Units {
+		spec.Units[i].Draws, spec.Units[i].Blows = random.IntN(spec.Layers), random.IntN(spec.Layers)
 	}
 	for i := range spec.Machines {
 		if random.IntN(4) > 0 {
@@ -267,7 +387,63 @@ func TestAnyLayersKeepHeatAndAir(t *testing.T) {
 				}
 				near(t, "over the top", below, 0, 0)
 			}
+			keptRoomAir(t, m, in, out)
 		}
+	}
+}
+
+// keptRoomAir adds up again what comes into each layer of the open room and what leaves it.
+func keptRoomAir(t testing.TB, m *Model, in Input, out Output) {
+	t.Helper()
+	n := m.layers
+	comes, moved := make([]float64, n), 1.0
+	add := func(l int, flow float64) { comes[l], moved = comes[l]+flow, moved+math.Abs(flow) }
+	below := 0.0
+	for l, layer := range out.Layers {
+		add(l, below-layer.Up-layer.ToRacks)
+		below = layer.Up
+	}
+	toFloor, toCeiling := 0.0, 0.0
+	for _, u := range out.Units {
+		toFloor += u.Flow
+		toCeiling -= u.Flow
+	}
+	for i, u := range out.Units {
+		if m.spec.Floor == nil {
+			add(m.spec.Units[i].Blows, u.Flow)
+		}
+		if m.spec.Ceiling == nil {
+			add(m.spec.Units[i].Draws, -u.Flow)
+		}
+	}
+	for a, aisle := range out.Aisles {
+		spec := m.spec.Aisles[a]
+		for l, layer := range aisle.Layers {
+			at := l
+			if !m.closed(in, a) && (spec.Hot || spec.Opening > 0 && m.spec.Floor != nil) {
+				at = n - 1
+			}
+			add(at, -layer.FromRoom)
+		}
+		switch {
+		case spec.Hot && m.spec.Ceiling == nil:
+			add(n-1, aisle.Supplied)
+		case spec.Hot:
+			toCeiling += aisle.Supplied
+		case m.spec.Floor == nil:
+			add(0, -aisle.Supplied)
+		default:
+			toFloor -= aisle.Supplied
+		}
+	}
+	if m.spec.Floor != nil {
+		add(0, toFloor) // it leaks near the ground
+	}
+	if m.spec.Ceiling != nil {
+		add(n-1, toCeiling)
+	}
+	for l, left := range comes {
+		near(t, fmt.Sprintf("the air of layer %d of the room", l), left, 0, 1e-3+1e-9*moved)
 	}
 }
 
@@ -284,6 +460,9 @@ func TestLayersStayInTheRange(t *testing.T) {
 		for i := range s.Aisles {
 			s.Aisles[i] = 10 + random.Float64()*30
 		}
+		for i := range s.Above {
+			s.Above[i] = 10 + random.Float64()*30
+		}
 		anyInput(random, &in)
 		in.Heat = 0
 		for i := range in.Machines {
@@ -296,7 +475,7 @@ func TestLayersStayInTheRange(t *testing.T) {
 			in.Units[i].Set, in.Units[i].Water.Temperature = 20, 15
 		}
 		next, _ := m.Step(s, in, []float64{1e-9, 1, 60, 1e9}[random.IntN(4)])
-		for _, now := range append(next.Aisles, next.Room, next.Floor, next.Ceiling) {
+		for _, now := range append(slices.Concat(next.Aisles, next.Above), next.Room, next.Floor, next.Ceiling) {
 			if !(now >= 10-1e-9 && now <= 40+1e-9) {
 				t.Fatalf("something has %v C", now)
 			}
@@ -310,6 +489,8 @@ func TestLayersRefused(t *testing.T) {
 		"a machine with two of three":     func(s *Spec) { s.Machines[0].Layers = []float64{0.5, 0.5} },
 		"a machine that is not all there": func(s *Spec) { s.Machines[0].Layers = []float64{0.5, 0.4, 0} },
 		"a part below 0":                  func(s *Spec) { s.Machines[0].Layers = []float64{1.5, -0.5, 0} },
+		"a unit that draws over the top":  func(s *Spec) { s.Units[0].Draws = 3 },
+		"a unit that blows below":         func(s *Spec) { s.Units[0].Blows = -1 },
 	} {
 		spec, _ := oneRack(1)
 		wrong(&spec)

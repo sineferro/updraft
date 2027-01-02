@@ -76,8 +76,9 @@ has shown what it does, updraft assumes something. This page lists that for what
 | What a UPS does to a swing | It passes it on while its feed has power, and smooths nothing |
 | How the draw of a device that is outside goes with a job | All of it goes up and down, in proportion to `high` and `low`. What is told is its mean |
 | Whom a program in a plant caps, and how far | All of its group, by the same part of what lies between the least and the most that each may draw |
-| Where in an aisle it is hot | One temperature for each layer of an aisle, or for the aisle in a hall of one layer, and one behind each rack |
-| What moves air up and down an aisle | What comes in and goes out at each height, and no buoyancy. Still air evens out by a constant of 10 minutes, invented |
+| Where in an aisle or the open room it is hot | One temperature for each layer of each, or for the whole in a hall of one layer, and one behind each rack |
+| What moves air up and down an aisle or the room | What comes in and goes out at each height, and no buoyancy. Still air evens out by a constant of 10 minutes, invented |
+| Cold air that goes over the top of an aisle with too much supply | It goes into the top layer of the room, and does not sink there |
 | How the share of hot air in an open row goes with the supply | It stays, or the share of the mix does, by a switch. Nobody measured it |
 | What a door's fans push | What the drop of the door at its rated flow is, unless somebody has their curve |
 | What air handlers do against a pressure | They move a fixed flow up to a pressure, and share a plenum evenly |

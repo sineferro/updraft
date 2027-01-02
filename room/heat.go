@@ -10,20 +10,16 @@ import (
 	"github.com/sineferro/updraft/exchanger"
 )
 
-// The zones that are mixed air, by their row in the balance. Layer l of aisle a has row aisles + a layers + l.
-const (
-	open = iota
-	floor
-	ceiling
-	aisles
-)
+// open is the zone of the bottom layer of the open room. The zones that are mixed air, by their row in the balance, are the
+// layers of the room, then the floor, the ceiling, and the layers of each aisle.
+const open = 0
 
-// zone returns the zone of a layer of an aisle, and the room for Open.
+// zone returns the zone of a layer of an aisle, or of the room for Open.
 func (m *Model) zone(aisle, layer int) int {
 	if aisle == Open {
-		return open
+		return layer
 	}
-	return aisles + aisle*m.layers + layer
+	return m.ceiling + 1 + aisle*m.layers + layer
 }
 
 // zones returns those of all layers beside a rack.
@@ -34,20 +30,24 @@ func (m *Model) zones(aisle int) (zones [MostLayers]int) {
 	return zones
 }
 
-// eliminationOrder lists the zones by how many racks join them to others. The open room, which all of them touch, is the last.
+// eliminationOrder lists the zones by how many racks join them to others. The open room, which all of them touch, comes last.
 func (m *Model) eliminationOrder() []int {
 	byRacks := make([]int, len(m.spec.Aisles))
 	for a := range byRacks {
 		byRacks[a] = a
 	}
 	slices.SortStableFunc(byRacks, func(a, b int) int { return len(m.atAisle[a]) - len(m.atAisle[b]) })
-	order := make([]int, 0, aisles+len(m.spec.Aisles)*m.layers)
+	order := make([]int, 0, m.ceiling+1+len(m.spec.Aisles)*m.layers)
 	for _, a := range byRacks {
 		for l := range m.layers {
 			order = append(order, m.zone(a, l))
 		}
 	}
-	return append(order, floor, ceiling, open)
+	order = append(order, m.floor, m.ceiling)
+	for l := range m.layers {
+		order = append(order, m.zone(Open, l))
+	}
+	return order
 }
 
 // mix is a temperature as a sum of parts of those of the layers on either side of a rack, and a number. Its methods go over the
@@ -92,6 +92,7 @@ type balance struct {
 	heat  []float64   // W
 	units []float64   // W/K of the air that comes from running units, whose temperature is found last
 	gains []float64   // m3/s that a zone gets and does not give so far
+	still []float64   // W/K that still air of a zone changes with others, which is on its diagonal too
 }
 
 func (b *balance) move(from, to int, passes float64) {
@@ -140,6 +141,8 @@ func (b *balance) mingle(zone, other int, heat float64) {
 	if !(heat > 0) {
 		return
 	}
+	b.still[zone] += heat
+	b.still[other] += heat
 	b.lines[zone][zone] += heat
 	b.lines[zone][other] -= heat
 	b.lines[other][other] += heat
@@ -147,8 +150,8 @@ func (b *balance) mingle(zone, other int, heat float64) {
 }
 
 // aisle settles what the layers of an aisle still get or lack. Air passes between it and the room: over the top of an open one,
-// but along the floor into a cold one that has no tiles, and through the gaps of a closed one at any height. What a layer then
-// has too much goes up. It returns both flows by layer.
+// but along the floor into a cold one that has no tiles, and through the gaps of a closed one at any height, each from or to the
+// layer of the room at the same height. What a layer then has too much goes up. It returns both flows by layer.
 func (m *Model) aisle(b *balance, in Input, a int, stores []float64, seconds float64) (fromRoom, up [MostLayers]float64) {
 	aisle, n := m.spec.Aisles[a], m.layers
 	first, top := m.zone(a, 0), m.zone(a, n-1)
@@ -166,7 +169,7 @@ func (m *Model) aisle(b *balance, in Input, a int, stores []float64, seconds flo
 		case l == n-1:
 			fromRoom[l] = total
 		}
-		b.move(open, first+l, fromRoom[l])
+		b.move(m.zone(Open, l), first+l, fromRoom[l])
 	}
 	for l := range n - 1 {
 		up[l] = b.gains[first+l]
@@ -182,9 +185,28 @@ func (m *Model) aisle(b *balance, in Input, a int, stores []float64, seconds flo
 		b.mingle(first+l, first+l+1, changes-min(passed[l], passed[l+1]))
 	}
 	if !closed {
-		b.mingle(top, open, changes-passed[n-1])
+		b.mingle(top, m.zone(Open, n-1), changes-passed[n-1])
 	}
 	return fromRoom, up
+}
+
+// room passes up what a layer of the open room has too much, and has still layers change air. arrived is the diagonal of each
+// line before any air came.
+func (m *Model) room(b *balance, arrived []float64) (up [MostLayers]float64) {
+	n := m.layers
+	for l := range n - 1 {
+		up[l] = b.gains[l]
+		b.move(l, l+1, up[l])
+	}
+	var passed [MostLayers]float64
+	for l := range n {
+		passed[l] = b.lines[l][l] - arrived[l] - b.still[l]
+	}
+	changes := float64(m.spec.Volume/float64(n)*edge.AirPerDegree) / alone
+	for l := range n - 1 {
+		b.mingle(l, l+1, changes-min(passed[l], passed[l+1]))
+	}
+	return up
 }
 
 // behind has what the balance needs of a rack: its air, as parts of the zones beside it.
@@ -199,27 +221,46 @@ type behind struct {
 }
 
 func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Output) {
-	n := aisles + len(m.spec.Aisles)*m.layers
-	before := append([]float64{s.Room, s.Floor, s.Ceiling}, s.Aisles...)
+	layers, first := m.layers, m.ceiling+1
+	even := 1 / float64(layers)
+	n := first + len(m.spec.Aisles)*layers
+	before := make([]float64, 0, n)
+	before = append(append(before, s.Room), s.Above[:layers-1]...)
+	before = append(append(before, s.Floor, s.Ceiling), s.Aisles...)
 	stores := m.stores()
-	b := balance{lines: make([][]float64, n), heat: make([]float64, n), units: make([]float64, n), gains: make([]float64, n)}
+	b := balance{lines: make([][]float64, n), heat: make([]float64, n), units: make([]float64, n), gains: make([]float64, n),
+		still: make([]float64, n)}
 	cells := make([]float64, n*n)
 	for i := range n {
 		b.lines[i] = cells[i*n : (i+1)*n]
 		b.lines[i][i] = stores[i] / seconds
 		b.heat[i] = float64(b.lines[i][i] * before[i])
 	}
-	b.heat[open] += in.Heat
-	for _, machine := range in.Machines {
+	for l := range layers {
+		b.heat[l] += float64(in.Heat * even)
+	}
+	for i, machine := range in.Machines {
 		if machine.In {
-			b.heat[open] += machine.Shed
+			for l, part := range m.parts[i] {
+				b.heat[l] += float64(machine.Shed * part)
+			}
 		}
 	}
 
-	structure := b.touch(open, m.spec.Structure, s.Structure, seconds)
+	var structures, joins [MostLayers]float64
+	structures[0] = s.Structure
+	copy(structures[1:layers], s.StructureAbove)
+	of := Structure{m.spec.Structure.Stores / float64(layers), m.spec.Structure.Passes / float64(layers)}
+	for l := range layers {
+		joins[l] = b.touch(l, of, structures[l], seconds)
+	}
 	supply := b.touch(m.given(), m.spec.Supply, s.Supply, seconds)
+	var arrived [MostLayers]float64
+	for l := range layers {
+		arrived[l] = b.lines[l][l]
+	}
 	speeds := m.speeds(s, in, seconds)
-	cooled, coils := m.units(&b, s, in, f, speeds, seconds)
+	cooled, coils, draws := m.units(&b, s, in, f, speeds, seconds)
 	for a, aisle := range m.spec.Aisles {
 		if slices.Contains(m.shared, a) {
 			continue // the hall supplies it
@@ -237,10 +278,9 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 	}
 	ports := m.ports(&b, in, f)
 	// What a zone still gets or lacks passes between it and the room.
-	for i := floor; i < aisles; i++ {
-		if !m.pod { // the plenums of a pod are the hall's
-			b.move(open, i, -b.gains[i])
-		}
+	if !m.pod { // the plenums of a pod are the hall's
+		b.move(open, m.floor, -b.gains[m.floor])                       // it leaks near the ground
+		b.move(m.zone(Open, layers-1), m.ceiling, -b.gains[m.ceiling]) // and this one at the top
 	}
 	fromRoom, up := make([][MostLayers]float64, len(m.spec.Aisles)), make([][MostLayers]float64, len(m.spec.Aisles))
 	for a := range m.spec.Aisles {
@@ -248,27 +288,31 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 			fromRoom[a], up[a] = m.aisle(&b, in, a, stores, seconds)
 		}
 	}
+	up0 := m.room(&b, arrived[:])
 	var gives []given
 	if m.pod {
 		gives = m.fix(&b, before)
 	}
 
 	still, follows := b.solve(m.order)
-	from := m.drawn()
-	at := exchanger.Settle(still[from], follows[from], cooled)
-	given := 0.0
-	if len(cooled) > 0 {
-		given = exchanger.Mean(cooled, at)
-	}
+	// returns is the temperature that each running unit draws, and given the mean of what they all give.
+	returns, given := settle(cooled, draws, still, follows)
 	now := still
 	for i := range now {
 		now[i] += float64(follows[i] * given)
 	}
 
-	next := State{Room: now[open], Floor: now[floor], Ceiling: now[ceiling], Aisles: now[aisles:], Doors: slices.Clone(s.Doors),
-		Structure: s.Structure + float64(structure*(now[open]-s.Structure)),
+	next := State{Room: now[open], Floor: now[m.floor], Ceiling: now[m.ceiling], Aisles: now[first:],
+		Doors:     slices.Clone(s.Doors),
+		Structure: s.Structure + float64(joins[0]*(now[open]-s.Structure)),
 		Supply:    s.Supply + float64(supply*(now[m.given()]-s.Supply)),
 		Metal:     slices.Clone(s.Metal), Speeds: speeds}
+	if layers > 1 {
+		next.Above = slices.Clone(now[1:layers])
+		for l := 1; l < layers; l++ {
+			next.StructureAbove = append(next.StructureAbove, structures[l]+float64(joins[l]*(now[l]-structures[l])))
+		}
+	}
 	out := m.output(f)
 	for a := range out.Aisles {
 		for l := range m.layers {
@@ -278,9 +322,10 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 	running := 0
 	for i := range out.Units {
 		u := &out.Units[i]
+		from, to := m.draws(i), m.blows(i)
 		switch {
 		case u.Flow > 0:
-			c := cooled[running]
+			c, at := cooled[running], returns[running]
 			u.Return, u.Supply = at, c.Out(at)
 			metal, heat := coils[running].after(c, at, u.Supply, seconds)
 			u.Heat = heat
@@ -289,14 +334,23 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 			}
 			running++
 		default: // backwards, as it is
-			u.Return, u.Supply = now[from], now[m.given()]
+			u.Return, u.Supply = now[from], now[to]
 		}
 	}
 	for r, rack := range racks {
 		m.outputRack(r, rack, in, f, now, &next, &out)
 	}
 	out.ReturnIndex, out.SupplyHeat = m.indices(&out, in, given)
-	out.Room = next.Room
+	sum := 0.0
+	for _, t := range now[:layers] {
+		sum += t
+	}
+	out.Room = sum / float64(layers)
+	if layers > 1 {
+		for l, t := range now[:layers] {
+			out.Layers = append(out.Layers, LayerOutput{Temperature: t, ToRacks: toRacks[l], Up: up0[l]})
+		}
+	}
 	if m.pod {
 		breathed := m.breathed(f)
 		for i := range gives {
@@ -306,7 +360,7 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 		}
 		out.gives = gives
 	}
-	under := now[floor]
+	under := now[m.floor]
 	if m.spec.Floor == nil {
 		under = now[open]
 	}
@@ -315,7 +369,7 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 		if len(p.Shared) > 0 {
 			shares = in.Shares[i]
 		}
-		out.Took = append(out.Took, p.took(now[open], under, now[aisles:], shares))
+		out.Took = append(out.Took, p.took(now[open], under, now[first:], shares))
 	}
 	for a := range out.Aisles {
 		layers := next.Aisles[a*m.layers : (a+1)*m.layers]
@@ -337,32 +391,72 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 	return next, out
 }
 
-// drawn is the zone that units draw from, and given the one that they blow into.
+// drawn is the zone that a hot aisle gives its air to, and given the one that a cold one has it from: a plenum, or else the room
+// at the top and at the bottom.
 func (m *Model) drawn() int {
 	if m.spec.Ceiling != nil {
-		return ceiling
+		return m.ceiling
 	}
-	return open
+	return m.zone(Open, m.layers-1)
 }
 
 func (m *Model) given() int {
 	if m.spec.Floor != nil {
-		return floor
+		return m.floor
 	}
 	return open
 }
 
+// draws is the zone that a unit draws from, and blows the one that it blows into.
+func (m *Model) draws(unit int) int {
+	if m.spec.Ceiling != nil {
+		return m.ceiling
+	}
+	return m.zone(Open, m.spec.Units[unit].Draws)
+}
+
+func (m *Model) blows(unit int) int {
+	if m.spec.Floor != nil {
+		return m.floor
+	}
+	return m.zone(Open, m.spec.Units[unit].Blows)
+}
+
+// settle returns the temperature of the zone that each running unit draws from, and the mean of what they all give.
+func settle(cooled []exchanger.Cooled, draws []int, still, follows []float64) (returns []float64, given float64) {
+	if len(cooled) == 0 {
+		return nil, 0
+	}
+	returns = make([]float64, len(cooled))
+	if from := draws[0]; !slices.ContainsFunc(draws, func(z int) bool { return z != from }) {
+		at := exchanger.Settle(still[from], follows[from], cooled)
+		for i := range returns {
+			returns[i] = at
+		}
+		return returns, exchanger.Mean(cooled, at)
+	}
+	for i, z := range draws {
+		cooled[i].Still, cooled[i].Follows = still[z], follows[z]
+	}
+	given = exchanger.SettleApart(cooled)
+	for i, c := range cooled {
+		returns[i] = c.Still + float64(c.Follows*given)
+	}
+	return returns, given
+}
+
 // stores returns the heat that the air of each zone keeps, J/K. A plenum that is not there has some too, and no air.
 func (m *Model) stores() []float64 {
-	stores := []float64{float64(m.spec.Volume * edge.AirPerDegree), 1, 1}
+	room := float64(m.spec.Volume*edge.AirPerDegree) / float64(m.layers)
 	if m.pod { // what comes to the room is the hall's to store
-		stores[open] = 0
+		room = 0
 	}
+	stores := append(slices.Repeat([]float64{room}, m.layers), 1, 1)
 	if m.spec.Floor != nil {
-		stores[floor] = float64(m.spec.Floor.Volume * edge.AirPerDegree)
+		stores[m.floor] = float64(m.spec.Floor.Volume * edge.AirPerDegree)
 	}
 	if m.spec.Ceiling != nil {
-		stores[ceiling] = float64(m.spec.Ceiling.Volume * edge.AirPerDegree)
+		stores[m.ceiling] = float64(m.spec.Ceiling.Volume * edge.AirPerDegree)
 	}
 	for i, a := range m.spec.Aisles {
 		of := float64(a.Volume*edge.AirPerDegree) / float64(m.layers)
@@ -374,11 +468,12 @@ func (m *Model) stores() []float64 {
 	return stores
 }
 
-// units brings in what the units move, and returns those that air passes on its way to the machines, and their coils.
+// units brings in what the units move, and returns those that air passes on its way to the machines, their coils, and the
+// zones that they draw from.
 func (m *Model) units(b *balance, s State, in Input, f *flows, speeds []float64, seconds float64) (cooled []exchanger.Cooled,
-	coils []handling) {
-	from, to := m.drawn(), m.given()
+	coils []handling, draws []int) {
 	for i, u := range m.spec.Units {
+		from, to := m.draws(i), m.blows(i)
 		passes, its := f.units[i], in.Units[i]
 		fan := 0.0
 		if its.On {
@@ -390,7 +485,13 @@ func (m *Model) units(b *balance, s State, in Input, f *flows, speeds []float64,
 		}
 		if passes <= 0 {
 			b.move(to, from, -passes)
-			b.heat[open] += fan
+			if m.spec.Ceiling == nil {
+				b.heat[from] += fan
+			} else {
+				for l := range m.layers {
+					b.heat[l] += float64(fan * (1 / float64(m.layers)))
+				}
+			}
 			continue
 		}
 		air, water := exchanger.Of(passes, edge.AirPerDegree), exchanger.Of(its.Water.Flow, exchanger.Water)
@@ -404,13 +505,13 @@ func (m *Model) units(b *balance, s State, in Input, f *flows, speeds []float64,
 		} else {
 			c.Full = exchanger.Line{Part: u.Coil.Passes(air, water) / air.Heat, To: its.Water.Temperature}
 		}
-		cooled, coils = append(cooled, c), append(coils, h)
+		cooled, coils, draws = append(cooled, c), append(coils, h), append(draws, from)
 		b.lines[to][to] += air.Heat
 		b.units[to] += air.Heat
 		b.gains[to] += passes
 		b.gains[from] -= passes
 	}
-	return cooled, coils
+	return cooled, coils, draws
 }
 
 // racks brings in what passes the racks.

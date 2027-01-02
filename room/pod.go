@@ -109,10 +109,10 @@ func (m *Model) ports(b *balance, in Input, f *flows) []Port {
 		p.Above += float64(float64(k*more) * (from - p.Room))
 		p.Out = max(p.Out+more, p.Supplied, 0)
 		if m.spec.Floor != nil {
-			b.gains[floor] -= p.Supplied
+			b.gains[m.floor] -= p.Supplied
 			if back := -p.Supplied; back > 0 {
-				b.lines[floor][floor] += float64(back * k)
-				b.heat[floor] += float64(float64(back*k) * p.Aisle)
+				b.lines[m.floor][m.floor] += float64(back * k)
+				b.heat[m.floor] += float64(float64(back*k) * p.Aisle)
 			}
 		}
 		b.lines[open][open] += float64(k * p.Out)
@@ -264,7 +264,7 @@ func (m *Model) fix(b *balance, before []float64) []given {
 		all[n].In = b.lines[z][z] / edge.AirPerDegree
 		all[n].Takes = all[n].In - b.gains[z]
 	}
-	for _, z := range append(zones, floor) {
+	for _, z := range append(zones, m.floor) {
 		clear(b.lines[z])
 		b.lines[z][z], b.heat[z] = 1, before[z]
 	}
