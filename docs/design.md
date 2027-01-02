@@ -320,6 +320,13 @@ the end than at the start.
   last step, but never with more than comes up in it. So where it is lost as all fans stop, the heat that was still in its
   devices is missing in the hall until it is back.
 
+### 4.12 A device in another program
+`updraft serve --link` makes a unit of the plant outside and asks the program that has it, by the contract of `edgeapi`: what it
+is given from now on goes, and what it does comes back, in one exchange for each device and step. Each link has one request at
+a time, outside the host's lock, so a slow device delays no other. A free plant never waits; a stepped one waits for all that
+are not lost, and asks after each step for the next. A lost one goes on as heard last, dark where its cords are.
+[The guide](guides/links.md) has the rest.
+
 ## 5. Seams
 What a program that embeds updraft does for it:
 - It builds a `plant.Plant`, from a file or from what it knows, and steps it in its own time.

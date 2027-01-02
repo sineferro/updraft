@@ -130,7 +130,7 @@ type Rack {
 
 type Device {
   name: String!
-  "The instant that it is told as of, if its pod is lost. Null for that of the answer."
+  "The instant that it is told as of, if its pod or its link is lost. Null for that of the answer."
   asOf: String
   live: Boolean!
   watts: Float!
@@ -148,6 +148,20 @@ type Device {
   feeds: [Feed!]!
   "The loop of each circuit."
   loops: [Loop!]!
+  "What is known of it if another program has it, and null if none does."
+  link: Link
+}
+
+"A device that another program has, by the calls under /v0/edge."
+type Link {
+  "waits, linked or lost."
+  state: String!
+  "Why it is not linked."
+  why: String
+  "The instant of the plant of what it was last heard to do. Null before that."
+  at: String
+  "How fast its time went then, 0 where it stood."
+  scale: Float!
 }
 
 type Feed {

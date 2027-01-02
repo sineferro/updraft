@@ -92,6 +92,8 @@ and the same inputs are to give the same bits on every processor.
   [the heat inside a device](docs/math/inside.md), [rooms and cooled doors](docs/math/room.md), [loops](docs/math/loop.md). For
   the heat most numbers of a real device are not known, and are invented
 - [When an air handler is lost](docs/containment-and-doors.md): what containment and doors do, with numbers
+- [Machines in other programs](docs/guides/links.md): servers of
+  tyto or of `updraft device` in a plant.
 - [A plant in several processes](docs/guides/pods.md): a hall and its pods, and [what they ask of each
   other](docs/reference/pod-api.json)
 - [Stand-ins](docs/stand-ins.md): what the model assumes because nobody has shown it

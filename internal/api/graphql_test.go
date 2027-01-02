@@ -235,7 +235,7 @@ const everything = `{
 	feeds {name live watts off on {name} other {name} feeds {name} doors {name}
 		chillers {number runs live feed {name} loop {name}}
 		breaker {open load opensEarly opensLate} ups {gives} generator {runs} pdu {name}}
-	devices {name live watts inlet outlet speed backwards room {name} rack {name}}
+	devices {name live watts inlet outlet speed backwards room {name} rack {name} link {state why at scale}}
 	pdus {name feed {name pdu {name}} outlets {number on live watts of pdu {name}}}
 	upses {feed {name} gives onBattery charge bridges}
 	generators {feed {name} runs starts}

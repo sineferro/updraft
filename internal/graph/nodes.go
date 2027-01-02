@@ -121,6 +121,33 @@ func (u airHandler) AsOf() *string { return u.asOf("airHandler") }
 func (r rackNode) AsOf() *string   { return r.asOf("rack") }
 func (d deviceNode) AsOf() *string { return d.asOf("device") }
 
+type linkNode struct {
+	q  *question
+	is Link
+}
+
+// Link is null for a device that the plant works out, or is told of.
+func (d deviceNode) Link() *linkNode {
+	is, linked := d.q.Links[d.name]
+	if !linked {
+		return nil
+	}
+	return &linkNode{d.q, is}
+}
+
+func (l linkNode) State() string  { return l.q.Text(l.is.State) }
+func (l linkNode) Scale() float64 { return l.is.Scale }
+func (l linkNode) Why() *string   { return l.text(l.is.Why) }
+func (l linkNode) At() *string    { return l.text(l.is.At) }
+
+func (l linkNode) text(s string) *string {
+	if s == "" {
+		return nil
+	}
+	s = l.q.Text(s)
+	return &s
+}
+
 func (root) Rooms(ctx context.Context) []*roomNode {
 	q := of(ctx)
 	return nodes(q, names(q.all.Rooms, func(l plant.RoomLayout) string { return l.Name }), asRoom)

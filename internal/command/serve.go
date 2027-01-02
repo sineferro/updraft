@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -25,6 +27,7 @@ import (
 
 	"github.com/sineferro/updraft/internal/api"
 	"github.com/sineferro/updraft/internal/host"
+	"github.com/sineferro/updraft/internal/link"
 	"github.com/sineferro/updraft/internal/podapi"
 )
 
@@ -39,6 +42,11 @@ type serveConfig struct {
 	podToken      string            // file
 	podCA         string            // file
 	podTimeout    time.Duration
+	links         []string // NAMES=ADDRESSES
+	linkToken     string   // file
+	linkCA        string   // file
+	linksFile     string
+	linkTimeout   time.Duration
 }
 
 func serveCommand() *cobra.Command {
@@ -54,6 +62,10 @@ until then. The call takes the JSON that "roost plant NAME --json" prints.
 
 A plant that names pods can be worked out by several processes. Start one with --as-pod and no file for each pod, and then the
 hall, with the plant and --pod NAME=ADDRESS for each. Without --pod the plant is worked out here, whole.
+
+A device of the plant may be worked out by another program, a machine of tyto or "updraft device", which --link or
+--links names. A stepped plant waits for its linked devices at each step, and a free one never waits. "GET plant" says of
+each whether it is linked.
 
 It prints one line of JSON on stdout once it serves: api is the URL of the API, and tokenFile the file of its token, or
 token the token that was made for this run.`}
@@ -71,10 +83,18 @@ token the token that was made for this run.`}
 	fl.StringVar(&c.podCA, "pod-ca", "", "the file of the CA that signs the certificates of pods at https addresses, PEM. "+
 		"Without it those are trusted that the system trusts")
 	fl.DurationVar(&c.podTimeout, "pod-timeout", 5*time.Second, "how long a pod may take to answer before it counts as lost")
+	fl.StringArrayVar(&c.links, "link", nil, "a device of the plant that another program has, as `NAMES=ADDRESSES`, "+
+		"as 'r1/n{1..8}=http://127.0.0.1:{9443..9450}'. It may be given again")
+	fl.StringVar(&c.linkToken, "link-token-file", "", "the file of the token that the devices of --link take, mode 0600")
+	fl.StringVar(&c.linkCA, "link-ca", "", "the file of the CA that signs the certificates of the devices of --link at https "+
+		"addresses, PEM. Without it those are trusted that the system trusts")
+	fl.StringVar(&c.linksFile, "links", "", "a file of links, each with its address, tokenFile and ca")
+	fl.DurationVar(&c.linkTimeout, "link-timeout", link.DefaultTimeout,
+		"how long a linked device may give no good answer before it counts as lost")
 	fl.BoolVar(&c.graphql, "graphql", true, "answer questions in GraphQL about what hangs on what")
 	cmd.MarkFlagsRequiredTogether("cert", "key")
 	cmd.MarkFlagsRequiredTogether("pod", "pod-token-file")
-	for _, other := range []string{"pod", "pod-ca", "driven"} {
+	for _, other := range []string{"pod", "pod-ca", "driven", "link", "links"} {
 		cmd.MarkFlagsMutuallyExclusive("as-pod", other)
 	}
 	cmd.MarkFlagsMutuallyExclusive("as-pod", "roost")
@@ -113,8 +133,8 @@ func open(e endpoint.Config) (*endpoint.Server, error) {
 
 func serve(ctx context.Context, c serveConfig, names []string, stdout, stderr io.Writer) error {
 	program.OutliveReaders()
-	if c.parentTimeout <= 0 || c.podTimeout <= 0 {
-		return exitcode.Usagef("--parent-timeout and --pod-timeout are more than 0")
+	if c.parentTimeout <= 0 || c.podTimeout <= 0 || c.linkTimeout <= 0 {
+		return exitcode.Usagef("--parent-timeout, --pod-timeout and --link-timeout are more than 0")
 	}
 	log := slog.New(slog.NewTextHandler(stderr, nil))
 	of := host.Config{Base: libclock.Real(), Driven: c.driven, ParentTimeout: c.parentTimeout, PodTimeout: c.podTimeout, Log: log}
@@ -171,10 +191,15 @@ func podCA(c serveConfig) (*tls.Config, error) {
 
 // plantOf is a host of the plant that names has, or of none.
 func plantOf(ctx context.Context, c serveConfig, of host.Config, names []string) (*host.Host, error) {
+	links, err := dialLinks(c)
+	if err != nil {
+		return nil, exitcode.Usage.Of(err)
+	}
+	of.Links, of.LinkTimeout = links, c.linkTimeout
 	name := "no plant"
 	if len(names) == 1 {
 		name = names[0]
-		l, err := c.from.read(name, nil)
+		l, err := c.from.read(name, nil, slices.Sorted(maps.Keys(links))...)
 		if err != nil {
 			return nil, err
 		}

@@ -33,6 +33,15 @@ func New() *Graph { return &Graph{gqlguard.New(schema, &root{}, MaxAnswer)} }
 type Known struct {
 	Why []string          // the plant is not valid
 	Old map[string]string // by kind and name, as plant.Split.Things has them, the instant of what is not of now
+	// Links are what is known of each device that another program has, by name.
+	Links map[string]Link
+}
+
+// Link is what is known of a device that another program has.
+type Link struct {
+	State, Why string
+	At         string // "" before it was first heard
+	Scale      float64
 }
 
 // Ask answers a question about a plant at one instant. Its errors are those of gqlguard.

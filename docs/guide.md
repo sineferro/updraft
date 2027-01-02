@@ -553,6 +553,8 @@ An answer is of one moment, and `extensions.seq` is the number of the newest cha
 question that asks for too much is refused, by [the limits](reference/bounds.md). `--graphql=false` answers none.
 [Look at the air](guides/air.md) asks for what is needed to draw a room: pressures, layers and every path of its air.
 
+[Machines in other programs](guides/links.md) tells of a plant whose servers another program works out, by `--link`.
+
 ## Send it a plant
 
 Without `--roost` and a plant the service waits for one, and its status says `no-plant` until it has it. Until then

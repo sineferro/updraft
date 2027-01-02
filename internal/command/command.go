@@ -69,7 +69,7 @@ func (s *source) flag(cmd *cobra.Command) {
 }
 
 // read makes the model of a plant of the roost, with steps of another length in seconds than its own, but for nil.
-func (s *source) read(name string, step *float64) (loaded, error) {
+func (s *source) read(name string, step *float64, linked ...string) (loaded, error) {
 	var l loaded
 	if s.roost == "" {
 		return l, exitcode.Usagef("--roost says where the plant is")
@@ -82,7 +82,7 @@ func (s *source) read(name string, step *float64) (loaded, error) {
 	if err != nil {
 		return l, exitcode.Usage.Of(err)
 	}
-	if l.built, err = fromroost.Build(resolved); err != nil {
+	if l.built, err = fromroost.Build(resolved, linked...); err != nil {
 		return l, exitcode.Usage.Of(fmt.Errorf("%s: %w", name, err))
 	}
 	l.m, l.filled = l.built.Model, l.built.Filled

@@ -261,6 +261,10 @@ until then. The call takes the JSON that "roost plant NAME --json" prints.
 A plant that names pods can be worked out by several processes. Start one with --as-pod and no file for each pod, and then the
 hall, with the plant and --pod NAME=ADDRESS for each. Without --pod the plant is worked out here, whole.
 
+A device of the plant may be worked out by another program, a machine of tyto or "updraft device", which --link or
+--links names. A stepped plant waits for its linked devices at each step, and a free one never waits. "GET plant" says of
+each whether it is linked.
+
 It prints one line of JSON on stdout once it serves: api is the URL of the API, and tokenFile the file of its token, or
 token the token that was made for this run.
 
@@ -282,6 +286,11 @@ Flags:
   -h, --help[=true|false]             help for serve
       --insecure-files[=true|false]   take the files of tokens and keys even if their group or others can read or write them
       --key string                    the file of the certificate's key, PEM
+      --link NAMES=ADDRESSES          a device of the plant that another program has, as NAMES=ADDRESSES, as 'r1/n{1..8}=http://127.0.0.1:{9443..9450}'. It may be given again
+      --link-ca string                the file of the CA that signs the certificates of the devices of --link at https addresses, PEM. Without it those are trusted that the system trusts
+      --link-timeout duration         how long a linked device may give no good answer before it counts as lost (default 2s)
+      --link-token-file string        the file of the token that the devices of --link take, mode 0600
+      --links string                  a file of links, each with its address, tokenFile and ca
       --listen string                 the address of the API: IP:PORT, or unix:/path for a socket of mode 0600. Without a certificate IP is of loopback, as the API is in plain text then (default "127.0.0.1:0")
       --parent-timeout duration       how long a driven plant hears nothing before it says that it has no parent (default 10s)
       --pod NAME=ADDRESS              where a pod or hall of the plant is worked out, as NAME=ADDRESS, with the address that the pod prints as api. It may be given again (default [])
