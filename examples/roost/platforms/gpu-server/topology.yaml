@@ -1,0 +1,4 @@
+apiVersion: roost/v1
+kind: Topology
+controllers:
+  bmc: {family: example, exposed: [oob], levels: [L1]}

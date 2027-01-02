@@ -1,0 +1,38 @@
+# One rack of four GPU servers in a room with an air handler, on two feeds with a switched PDU on each. Every value is invented
+# unless `from` says otherwise.
+apiVersion: roost/v1
+kind: Plant
+kinds:
+  breakers:
+    bank: {from: read-off-a-figure, points: [[1.11, 1100], [1.2, 310], [1.395, 100], [1.55, 60], [1.8, 33]]}
+  airHandlers:
+    crah: {from: invented, flow: 120, fan: 1000, passes: 30, coil: {ua: 6000, flow: 120, water: 100}}
+  pdus:
+    strip:
+      from: invented
+      volts: 230
+      manage: {maker: Example, model: Strip-8, firmware: "1.0", switched: true, cycleSeconds: 5, snmp: strip}
+      banks:
+        - {breaker: bank, rating: 11000, outlets: 8, line: L1}
+feeds:
+  "row-{1..2}": {}
+  cooling: {}                   # the air handler's own, which a lost feed of the servers leaves alone
+pdus:
+  r1-a: {kind: strip, on: row-1}
+  r1-b: {kind: strip, on: row-2}
+halls:
+  gpu-room:
+    airHandlers:
+      crah1: {kind: crah, set: 22, feed: cooling, water: {temperature: 10, flow: 100}}
+probes:
+  r1-front: {rack: r1, side: front, unit: 24, feed: r1-a, lag: 30}
+  r1-rear: {rack: r1, side: rear, unit: 24, feed: r1-b, lag: 30}
+stands:
+  racks:
+    r1:
+      at: gpu-room/row/1
+      slots:
+        n1: {feeds: [r1-a/1, r1-b/1]}
+        n2: {feeds: [r1-a/2, r1-b/2]}
+        n3: {feeds: [r1-a/3, r1-b/3]}
+        n4: {feeds: [r1-a/4, r1-b/4]}

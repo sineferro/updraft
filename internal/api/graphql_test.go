@@ -254,7 +254,7 @@ func TestGraphQLAnOpenAisle(t *testing.T) {
 
 // Every field of the schema has a value that can be given, on the plants that have one of each kind.
 func TestGraphQLAllFields(t *testing.T) {
-	for _, name := range []string{"chain", "generator", "pdus", "power"} {
+	for _, name := range []string{"chain", "generator", "gpu", "pdus", "power"} {
 		_, ask := serving(t, example(t, name), true)
 		status, got := ask(http.MethodPost, everything)
 		if status != 200 || len(got.Errors) != 0 {

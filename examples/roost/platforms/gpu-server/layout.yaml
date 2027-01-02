@@ -1,0 +1,13 @@
+# Where the parts of the server are, 4 units high. Every value is invented.
+apiVersion: roost/v1
+kind: Layout
+from: invented
+size: [440, 176, 800]
+parts:
+  "fan{1..4}": {at: [10, 10, 20], size: [90, 150, 60], step: [105, 0, 0]}
+  "cpu{1..2}": {at: [60, 10, 120], size: [100, 60, 100], step: [220, 0, 0]}
+  "gpu{1..4}": {at: [10, 10, 260], size: [90, 150, 300], step: [105, 0, 0]}
+  "psu{1..2}": {at: [10, 10, 600], size: [100, 70, 180], step: [110, 0, 0]}
+  bmc: {at: [320, 10, 600], size: [80, 40, 120]}
+air:
+  main: {fans: ["fan{1..4}"], past: ["cpu{1..2}", "gpu{1..4}", ["psu{1..2}", bmc]]}
