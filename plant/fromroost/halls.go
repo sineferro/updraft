@@ -30,7 +30,11 @@ func (b *builder) halls() error {
 		b.places["/rooms/"+name+"/aisles"] = at + "/aisles"
 		for _, a := range air.Aisles {
 			kind := name + "/" + a.Name
-			aisles[kind] = plant.AisleKind{Origin: origin(air.From), Leak: airflow(a.Leak), Opening: airflow(a.Opening)}
+			made := plant.AisleKind{Origin: origin(air.From), Leak: airflow(a.Leak), Opening: airflow(a.Opening)}
+			if a.HoldsTo > 0 {
+				made.Holds = new(a.HoldsTo)
+			}
+			aisles[kind] = made
 			b.places["/kinds/aisles/"+kind] = at + "/aisles/" + a.Name
 			room.Aisles[a.Name] = plant.Aisle{Kind: kind, Side: a.Holds, Contained: a.Contained, Volume: a.Volume}
 		}

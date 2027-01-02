@@ -44,4 +44,4 @@ row4-1 to row4-4  0.0  22.4           28.6      2.6      n6/gpu1       29.8
 row5-1 to row5-4  0.0  22.6           31.5               n6/gpu1       32.9
 row6-1 to row6-4  0.0  22.8           33.1      2.3      n6/gpu1       34.6
 
-numbers in the roost: 251 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 100
+numbers in the roost: 252 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 100

@@ -49,6 +49,8 @@ type Event struct {
 	At   float64 `json:"at"`
 	What What    `json:"what"`
 	Of   string  `json:"of"`
+	// Of AisleBurst alone: Pa against the room under which the containment gave way.
+	Pressure float64 `json:"pressure,omitempty"`
 }
 
 // What happened.
@@ -70,6 +72,10 @@ const (
 	// of what stands in it until it has one again says nothing.
 	RoomOutOfRange What = "room/out-of-range"
 	RoomInRange    What = "room/in-range"
+
+	// The containment of an aisle was under more pressure than it holds, either way, and the aisle is open from here on, until
+	// an act shuts it.
+	AisleBurst What = "aisle/burst"
 
 	ChillerStopped What = "chiller/stopped" // it is off or has no power, or waits to start again
 	ChillerRuns    What = "chiller/runs"
@@ -93,7 +99,7 @@ const (
 )
 
 func (o *Output) note(at float64, what What, of string) {
-	o.Events = append(o.Events, Event{at, what, of})
+	o.Events = append(o.Events, Event{At: at, What: what, Of: of})
 }
 
 // instant is the shortest time in seconds that counts as one.
@@ -685,7 +691,7 @@ func (m *Model) mark(s *State, out *Output) {
 		}
 		*was = now
 		if what := map[bool]What{true: begins, false: ends}[now]; what != "" {
-			out.Events = append(out.Events, Event{at, what, strings.Join(of, "/")})
+			out.note(at, what, strings.Join(of, "/"))
 		}
 	}
 	for i := range m.rooms {
@@ -718,11 +724,39 @@ func (m *Model) mark(s *State, out *Output) {
 	for i := range out.Loops { // a pod has none
 		turn(&s.Loops[i].Wet, out.Loops[i].Wet, LoopWet, LoopDry, m.loops[i].name)
 	}
+	m.burst(s, out)
+}
+
+// burst opens each closed aisle that is under more pressure than its containment holds, and says whether it opened one.
+func (m *Model) burst(s *State, out *Output) (did bool) {
+	for i := range m.rooms {
+		h, state := &m.rooms[i], &s.Rooms[i]
+		for a, holds := range h.holds {
+			if holds == 0 || state.Opened[a] {
+				continue
+			}
+			pressure := againstRoom(out.Rooms[i].Aisles[a].Push, h.spec.Aisles[a].Hot)
+			if math.Abs(pressure) > holds {
+				state.Opened[a], did = true, true
+				out.Events = append(out.Events,
+					Event{At: m.Seconds(*s), What: AisleBurst, Of: h.name + "/" + h.aisles[a].name, Pressure: pressure})
+			}
+		}
+	}
+	return did
+}
+
+// Holds says whether a containment of the plant can give way.
+func (m *Model) Holds() bool {
+	return slices.ContainsFunc(m.rooms, func(h hall) bool {
+		return slices.ContainsFunc(h.holds, func(holds float64) bool { return holds > 0 })
+	})
 }
 
 // Rest returns the plant as it is after a long time with what is switched and set as in a state, and what goes on then. No time
 // passes in it. A breaker that is open stays so, and one that has more to carry than its rating is as warm as one that carries
-// that, so a step from there will open it. There may be no rest, as where heat goes into a room and nothing takes it out.
+// that, so a step from there will open it. An aisle under more pressure at rest than it holds is open, and the rest is that
+// with it open. There may be no rest, as where heat goes into a room and nothing takes it out.
 func (m *Model) Rest(s State, told Told) (State, Output, error) {
 	next, out, _, err := m.rest(s, told)
 	return next, out, err
@@ -748,6 +782,9 @@ func (m *Model) rest(s State, told Told) (State, Output, int, error) {
 			return State{}, Output{}, 0, err
 		}
 		if moved < 1e-7 {
+			if m.burst(&next, &out) {
+				continue // the rest is that with the aisle open
+			}
 			next.Feeds, out.Feeds = m.tree.Rest(next.Feeds, feeds.Input{On: next.On, Drawn: m.drawn(&next, live, &out),
 				Swings: m.swings(&out)})
 			m.restSupplies(&next, live, &out)

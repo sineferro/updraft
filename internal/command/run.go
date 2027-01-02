@@ -235,7 +235,11 @@ func (r *runner) table() table {
 		h := r.happened[i]
 		var of []string
 		for ; i < len(r.happened) && r.happened[i].At == h.At && r.happened[i].What == h.What && r.happened[i].Act == h.Act; i++ {
-			of = append(of, r.happened[i].Of)
+			one := r.happened[i].Of
+			if r.happened[i].What == plant.AisleBurst {
+				one += " at " + fixed(r.happened[i].Pressure, 2) + " Pa"
+			}
+			of = append(of, one)
 			if h.Act {
 				i++
 				break

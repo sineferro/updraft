@@ -5,6 +5,7 @@ package command
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -134,6 +135,10 @@ aisle.`,
 			return err
 		}
 		m, w := l.m, cmd.OutOrStdout()
+		burst, err := burstAtRest(m)
+		if err != nil {
+			return err
+		}
 		has := map[string]int{"feeds": written(m), "rooms": len(m.Rooms()), "devices": len(m.Devices()),
 			"loops": len(m.Loops())}
 		pdus := ""
@@ -141,14 +146,21 @@ aisle.`,
 			has["pdus"], pdus = n, fmt.Sprintf(", PDUs %d", n)
 		}
 		if asJSON {
-			return writeJSON(w, map[string]any{"has": has, "numbers": m.Origins(), "filled": l.filled,
+			told := map[string]any{"has": has, "numbers": m.Origins(), "filled": l.filled,
 				"unmoving": m.Unmoving(), "paired": l.built.Paired, "uncooled": l.built.Uncooled, "aside": l.built.Aside,
-				"defaults": l.built.Defaults})
+				"defaults": l.built.Defaults}
+			if len(burst) > 0 {
+				told["burst"] = burst
+			}
+			return writeJSON(w, told)
 		}
 		fmt.Fprintf(w, "%s: feeds %d%s, rooms %d, devices %d, loops %d\n%s\n", args[0], has["feeds"], pdus, has["rooms"],
 			has["devices"], has["loops"], numbers(l))
 		if still := m.Unmoving(); len(still) > 0 {
 			fmt.Fprintf(w, "in no stage of the air, so these fans move none: %s\n", strings.Join(still, ", "))
+		}
+		for _, e := range burst {
+			fmt.Fprintf(w, "at rest the containment of %s gives way, at %s Pa, and the aisle is open\n", e.Of, number(e.Pressure))
 		}
 		for _, said := range slices.Concat(l.built.Paired, l.built.Uncooled) {
 			fmt.Fprintln(w, said)
@@ -163,6 +175,24 @@ aisle.`,
 		return rows.write(w)
 	}
 	return cmd
+}
+
+// burstAtRest has each containment that does not hold at rest. Only a plant with one that can give way is taken to its rest,
+// and one that has no rest says nothing of them.
+func burstAtRest(m *plant.Model) (burst []plant.Event, err error) {
+	if !m.Holds() {
+		return nil, nil
+	}
+	_, out, err := m.Rest(m.Start(begins), nil)
+	if errors.Is(err, plant.ErrNoRest) {
+		return nil, nil
+	}
+	for _, e := range out.Events {
+		if e.What == plant.AisleBurst {
+			burst = append(burst, e)
+		}
+	}
+	return burst, err
 }
 
 // written counts the feeds that a file names, without what PDUs are made of.

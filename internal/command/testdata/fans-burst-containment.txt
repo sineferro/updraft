@@ -1,0 +1,46 @@
+AT   WHAT         OF
+10s  > fan/speed  row{5..6}-{1..4}/n{1..8} to 1
+11s  aisle/burst  hall/hot-5 at 6.87 Pa
+
+Do not plan by the times in which air gets warm. They hang on leaks and stored heat that few halls know,
+and were off by many times against real rooms.
+
+After 10m:
+
+FEED     kW     LOAD  OPENS EARLY  LATE
+a        156.4  64 %  never        never
+b        156.4  64 %  never        never
+cooling  15.9
+
+ROOM          C  PRESSURE Pa  FLOW m3/s  RETURN C  kW
+hall          23.9
+  cold-3      27.9  0.9
+  hot-5       27.7  0.0
+  row1/front  22.0  0.0
+  row1/rear   40.7  0.0
+  row2/front  22.4  0.0
+  row2/rear   20.5  0.0
+  row3/rear   40.2  0.0
+  row4/rear   20.4  0.0
+  row5/front  22.0  0.0
+  row6/front  22.5  0.0
+  row7/front  23.8  0.0
+  row7/rear   23.8  0.0
+  unit-1      22.0    6.60  27.5  47.1
+  unit-2      22.0    6.60  27.5  47.1
+  unit-3      22.0    6.60  27.5  47.1
+
+LOOP     SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
+chilled  18.0      20.7      757.9       115.5     100 %  141.9
+plates   36.0      49.6      40.8        74.2      81 %   37.4
+
+RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
+liquid            42.5  23.9            23.8               t1/gpu1       72.8
+row1-1 to row1-4  11.1  25.3     100 %  43.2               n5/gpu1       66.9
+row2-1 to row2-4  11.1  22.8     97 %   42.9      11.4     n6/gpu1       65.8
+row3-1 to row3-4  11.1  22.9     101 %  41.9               n5/gpu1       65.4
+row4-1 to row4-4  11.1  22.9     98 %   42.8      11.6     n5/gpu1       65.7
+row5-1 to row5-4  11.5  23.4     100 %  34.3               n6/gpu1       57.2
+row6-1 to row6-4  11.5  23.7     98 %   34.8      12.5     n6/gpu1       57.8
+
+numbers in the roost: 252 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 100

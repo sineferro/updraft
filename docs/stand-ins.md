@@ -93,6 +93,7 @@ has shown what it does, updraft assumes something. This page lists that for what
 | How the fan of an air handler runs up and down | In a straight line, by the `ramp` that it has, 30 s where a file says none. Invented. Switched off or without its feed it draws nothing while it runs out. It draws by the speed that it had at the end of the step before |
 | How much the coil of an air handler stores | What its file says, else 60 s of the UA of its coil. Invented: metal goes by the size of a coil, and where both sides of it resist alike this is 15 s of what each passes. Say `stores` for a coil that you know |
 | A closed aisle without supply | No answer. It is marked as out of range when less than half of what the machines move comes from anything but their own racks, and no temperature above 100 C or below -40 C is told. The half is ours |
+| When a containment gives way | At the pressure that its file says, all of it at once, as if it were opened. Nobody measured what a panel bears. Without one no breach is worked out |
 | What stores heat in a hall | Two bodies of one temperature each: one touches the open room, the other the air that units blow. Fitted in one laboratory, invented for any other hall |
 | Warm air that rises, moisture | None. A coil is dry |
 | Coolers that stand in a row of racks | None |

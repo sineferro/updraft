@@ -41,6 +41,10 @@
             "description": "What it happened to.",
             "type": "string"
           },
+          "pressure": {
+            "description": "Pa against the room under which a containment gave way.",
+            "type": "number"
+          },
           "reason": {
             "description": "Why an act that waited was refused.",
             "type": "string"

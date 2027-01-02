@@ -398,6 +398,7 @@ func (sp *Split) room(p *share, at, i int, rackOf []int, newRack map[int]int) er
 	for n, a := range from.aisles {
 		newAisle[a], h.byAisle[was.aisles[a].name] = n, n
 		h.aisles, h.spec.Aisles = append(h.aisles, was.aisles[a]), append(h.spec.Aisles, was.spec.Aisles[a])
+		h.holds = append(h.holds, was.holds[a])
 	}
 	if units == at {
 		for n, u := range was.units {

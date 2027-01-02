@@ -130,6 +130,7 @@ type hall struct {
 	aisles   []entry[Aisle]
 	units    []unit
 	byAisle  index
+	holds    []float64 // by aisle, Pa against the room, 0 for one that never gives way
 	byUnit   index
 	racks    []int
 	machines []int // devices
@@ -749,13 +750,25 @@ func (c *compiler) aisle(h *hall, a entry[Aisle]) error {
 		return errors.New("/side: cold or hot")
 	}
 	made := room.Aisle{Hot: a.spec.Side == "hot", Volume: a.spec.Volume, Contained: a.spec.Contained}
+	holds := 0.0
 	if a.spec.Kind != "" {
 		kind, known := c.plant.Kinds.Aisles[a.spec.Kind]
 		if !known {
 			return fmt.Errorf("/kind: there is no kind of aisle %q", a.spec.Kind)
 		}
 		made.Leak, made.Opening = kind.Leak, kind.Opening
+		if kind.Holds != nil {
+			switch {
+			case !(*kind.Holds > 0):
+				return fmt.Errorf("/kind: the kind %q: holds: above 0", a.spec.Kind)
+			case !made.Contained:
+				return fmt.Errorf("/kind: the kind %q holds a pressure, and an aisle that is open has nothing to give way",
+					a.spec.Kind)
+			}
+			holds = *kind.Holds
+		}
 	}
+	h.holds = append(h.holds, holds)
 	h.spec.Aisles = append(h.spec.Aisles, made)
 	return nil
 }

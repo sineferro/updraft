@@ -1,6 +1,6 @@
 # What containment does to the air
 
-Four stories of the two closed aisles of [the plant `hall`](../../examples/roost/plants/hall.yaml): the hot one of the rows 5
+Six stories of the two closed aisles of [the plant `hall`](../../examples/roost/plants/hall.yaml): the hot one of the rows 5
 and 6, and the cold one of the rows 3 and 4. Pressures are in Pa against the open room, above 0 where it is higher. The hall is
 invented: the stories show which way things go, and no more. A test holds them to that, and that the
 [paths of the air](air.md#the-paths) are the same all along.
@@ -79,3 +79,63 @@ AT   WHAT    OF
 
 Their fans slow down, more comes through the tiles than they take, and the aisle rises. Cold air is lost through the gaps to the
 room, in every layer.
+
+## What a containment holds
+
+A containment is mostly acrylic and tape. One that gives way shows more often a fault of how it was put up than a limit that
+was passed, though a limit can be passed too. `holds` of an aisle is the pressure against the room, either way, that its weakest
+panel bears. Above it the aisle is open from the next step on, as if somebody had opened it, with the event `aisle/burst`. It
+stays open until the act `aisle/shut`, and holds no more than before then.
+
+Without `holds` no breach is worked out. That does not say that a panel never goes: in a sound containment the fans of the
+servers are in trouble from the back pressure long before one does.
+
+In this hall one panel of the hot aisle was put up badly and goes at 4 Pa. The number is invented. A sound one would bear far
+more than anything that this hall can make.
+
+## The air handlers stop, and a panel goes
+
+[All three air handlers stop](../../examples/scenarios/burst-containment.yaml).
+
+```console
+$ updraft run --roost examples/roost hall examples/scenarios/burst-containment.yaml
+AT     WHAT              OF
+10s    > airHandler/off  hall/unit-{1..3}
+30s    inlet/over-limit  row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
+...
+3m33s  aisle/burst       hall/hot-5 at 4.04 Pa
+...
+  hot-5       37.0  0.0
+...
+```
+
+The hall gets warm whether the aisle holds or not, as nothing cools it. The hot aisle still lets air out, through the grilles to
+the ceiling, through units that stand, and through its gaps. So its pressure rises and settles, and does not grow without end.
+
+- The servers of the aisle work against it: each moves less at the same speed of its fans, here some 2 %. Their fans turn faster,
+  mostly for the warmth, so their flow may still rise.
+- The panel goes. The pressure and what leaks past the racks go to 0, and the servers have their flow back.
+- The hot air goes to the room over the top: the upper servers of the open rows get warmer than they would have, and the lower
+  ones hardly at all.
+
+With a sound containment the same goes on to some 4.7 Pa and stays there: the fans go on working against it, and the parts of
+the servers end hotter than behind the breach.
+
+## Somebody pins the fans at full speed
+
+Nothing fails. [An operator sets the fans](../../examples/scenarios/fans-burst-containment.yaml) of the servers of the hot aisle
+to full.
+
+```console
+$ updraft run --roost examples/roost hall examples/scenarios/fans-burst-containment.yaml
+AT   WHAT         OF
+10s  > fan/speed  row{5..6}-{1..4}/n{1..8} to 1
+11s  aisle/burst  hall/hot-5 at 6.87 Pa
+...
+  hot-5       27.7  0.0
+...
+```
+
+The servers give more than the air handlers take and the grilles pass at little pressure, so the panel goes at once. In the
+story before the cause is the cooling, and here it is the operator. The air handlers run, so the chips of the aisle are cool, by
+their fans, while the top of the room and of the racks at the aisle gets warmer with the hot air that now goes there.

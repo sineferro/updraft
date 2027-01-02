@@ -114,32 +114,34 @@ func tiny(t *testing.T, part, plant string) string {
 // What the examples print is held in full. After a change that is meant, make reference writes it anew: read the difference.
 func TestStories(t *testing.T) {
 	for name, args := range map[string][]string{
-		"check":                on("check", hall),
-		"rest":                 on("rest", hall),
-		"lost-feed":            on("run", hall, story("lost-feed")),
-		"lost-feed-shed":       on("run", hall, story("lost-feed-shed")),
-		"lost-air-handler":     on("run", hall, story("lost-air-handler")),
-		"lost-pump":            on("run", hall, story("lost-pump")),
-		"hot-aisle-short":      on("run", hall, story("hot-aisle-short")),
-		"hot-aisle-opened":     on("run", hall, story("hot-aisle-opened")),
-		"cold-aisle-short":     on("run", hall, story("cold-aisle-short")),
-		"cold-aisle-over":      on("run", hall, story("cold-aisle-over")),
-		"power-capped":         on("run", power, story("power-capped")),
-		"power-small-supplies": on("run", power, story("power-small-supplies")),
-		"power-battery":        on("run", power, story("power-battery")),
-		"power-swing":          on("run", power, story("power-swing")),
-		"power-steady":         on("run", power, story("power-steady")),
-		"chain-rest":           on("rest", "chain"),
-		"lost-chillers":        on("run", "chain", story("lost-chillers")),
-		"lost-chillers-series": on("run", "chain", story("lost-chillers"), "--series", "csv"),
-		"lost-utility":         on("run", "generator", story("lost-utility")),
-		"lost-utility-series":  on("run", "generator", story("lost-utility"), "--series", "csv"),
-		"lost-pdu":             on("run", "pdus", story("lost-pdu")),
-		"lost-pdu-series":      on("run", "pdus", story("lost-pdu"), "--series", "csv"),
-		"check-pdus":           on("check", "pdus"),
-		"report":               on("report", power, story("power-small-supplies")),
-		"power-rest":           on("rest", power),
-		"lost-pump-series":     on("run", hall, story("lost-pump"), "--series", "csv", "--of", "liquid/t1"),
+		"check":                  on("check", hall),
+		"rest":                   on("rest", hall),
+		"lost-feed":              on("run", hall, story("lost-feed")),
+		"lost-feed-shed":         on("run", hall, story("lost-feed-shed")),
+		"lost-air-handler":       on("run", hall, story("lost-air-handler")),
+		"lost-pump":              on("run", hall, story("lost-pump")),
+		"hot-aisle-short":        on("run", hall, story("hot-aisle-short")),
+		"hot-aisle-opened":       on("run", hall, story("hot-aisle-opened")),
+		"cold-aisle-short":       on("run", hall, story("cold-aisle-short")),
+		"cold-aisle-over":        on("run", hall, story("cold-aisle-over")),
+		"burst-containment":      on("run", hall, story("burst-containment")),
+		"fans-burst-containment": on("run", hall, story("fans-burst-containment")),
+		"power-capped":           on("run", power, story("power-capped")),
+		"power-small-supplies":   on("run", power, story("power-small-supplies")),
+		"power-battery":          on("run", power, story("power-battery")),
+		"power-swing":            on("run", power, story("power-swing")),
+		"power-steady":           on("run", power, story("power-steady")),
+		"chain-rest":             on("rest", "chain"),
+		"lost-chillers":          on("run", "chain", story("lost-chillers")),
+		"lost-chillers-series":   on("run", "chain", story("lost-chillers"), "--series", "csv"),
+		"lost-utility":           on("run", "generator", story("lost-utility")),
+		"lost-utility-series":    on("run", "generator", story("lost-utility"), "--series", "csv"),
+		"lost-pdu":               on("run", "pdus", story("lost-pdu")),
+		"lost-pdu-series":        on("run", "pdus", story("lost-pdu"), "--series", "csv"),
+		"check-pdus":             on("check", "pdus"),
+		"report":                 on("report", power, story("power-small-supplies")),
+		"power-rest":             on("rest", power),
+		"lost-pump-series":       on("run", hall, story("lost-pump"), "--series", "csv", "--of", "liquid/t1"),
 	} {
 		got, _ := run(t, exitcode.Done, args...)
 		path := filepath.Join("internal/command/testdata", name+".txt")
@@ -596,5 +598,22 @@ func TestARunThatIsStopped(t *testing.T) {
 	r := runner{m: l.m, state: l.m.Start(20)}
 	if err := r.forward(ctx, 7200, true); !errors.Is(err, context.Canceled) {
 		t.Errorf("it ends with %v", err)
+	}
+}
+
+// A containment that does not hold what its aisle is under at rest is open in that rest, which only check would not show.
+func TestCheckSaysWhichContainmentGivesWayAtRest(t *testing.T) {
+	loose := changed(t, "halls/hall.yaml", "holds: 4", "holds: 0.5")
+	got, _ := run(t, exitcode.Done, "check", "--roost", loose, hall)
+	if !strings.Contains(got, "at rest the containment of hall/hot-5 gives way, at 1.05") {
+		t.Errorf("it prints:\n%s", got)
+	}
+	text, _ := run(t, exitcode.Done, "check", "--roost", loose, hall, "--json")
+	var is struct{ Burst []plant.Event }
+	if err := json.Unmarshal([]byte(text), &is); err != nil || len(is.Burst) != 1 || is.Burst[0].Of != "hall/hot-5" {
+		t.Errorf("as JSON it is %+v: %v", is.Burst, err)
+	}
+	if got, _ := run(t, exitcode.Done, on("check", hall)...); strings.Contains(got, "gives way") {
+		t.Errorf("one that holds at rest is told of:\n%s", got)
 	}
 }

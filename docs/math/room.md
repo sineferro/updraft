@@ -63,6 +63,9 @@ units move a flow that no pressure changes, as far as they hold it (`UnitsPush`)
 - **It holds** for a push that is the same all along an aisle. [2] and [16] saw that it is not.
 - **No aisle on either side of a rack may be contained together with the other**, so that each search has one unknown.
 
+A containment that gives way is not part of these. Where a file says what an aisle holds, `plant` compares the size of
+p - p_a with it at the end of a step, and from the next one on the aisle is open, which is p_a = 0. Ours.
+
 ### R4. A rack with a door
 
     V_r = sum of V_i (p - p_b) + C_r (p - p_b),    p_b = a V_r + b V_r |V_r| - p_f s_d^2

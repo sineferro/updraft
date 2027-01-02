@@ -17,15 +17,31 @@ type instant struct {
 	paths []plant.Flow
 }
 
+// sound takes from the example hall what its containments hold, so that no breach is worked out.
+func sound(p *plant.Plant) {
+	for name, k := range p.Kinds.Aisles {
+		k.Holds = nil
+		p.Kinds.Aisles[name] = k
+	}
+}
+
 // story runs a story on the example hall, and returns it at rest and after each of some seconds. It holds that the paths of its
 // air are the same at all of them.
 func story(t *testing.T, name string, after ...int) []instant {
+	t.Helper()
+	return storyOf(t, func(*plant.Plant) {}, name, after...)
+}
+
+// storyOf is story with the example hall changed.
+func storyOf(t *testing.T, change func(*plant.Plant), name string, after ...int) []instant {
 	t.Helper()
 	read, err := scenario.Read("../../examples/scenarios/" + name + ".yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m, err := plant.New(*example(t, "hall"))
+	p := *example(t, "hall")
+	change(&p)
+	m, err := plant.New(p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,5 +175,72 @@ func TestAColdAisleThatGetsTooMuch(t *testing.T) {
 		if was, is := rest.path(t, "room", "aisle/cold-3", l), end.path(t, "room", "aisle/cold-3", l); !(is < was && is < 0) {
 			t.Errorf("layer %d: %v goes from the room to the aisle, and was %v", l, is, was)
 		}
+	}
+}
+
+// hottest is the part of a device that is hottest.
+func (i instant) hottest(device string) (most float64) {
+	for _, at := range i.Devices[device].Parts {
+		most = max(most, at)
+	}
+	return most
+}
+
+func TestAContainmentBurstsWhenTheAirHandlersStop(t *testing.T) {
+	held := story(t, "burst-containment", 200, 300, 600)
+	whole := storyOf(t, sound, "burst-containment", 200, 300, 600, 900)
+	rest, before, after, end := held[0], held[1], held[2], held[3]
+	const server = "row5-1/n3"
+	if !(before.pressure("hot-5") > rest.pressure("hot-5")+1 && before.Racks["row5-1"].Leaks < rest.Racks["row5-1"].Leaks) {
+		t.Errorf("the aisle is at %v Pa before it goes, and was at %v", before.pressure("hot-5"), rest.pressure("hot-5"))
+	}
+	if !(before.perTurn(server) < rest.perTurn(server) && *before.Devices[server].Speed > *rest.Devices[server].Speed) {
+		t.Errorf("a server moves %v of its free flow at %v, and moved %v at %v", before.perTurn(server),
+			*before.Devices[server].Speed, rest.perTurn(server), *rest.Devices[server].Speed)
+	}
+	if after.pressure("hot-5") != 0 || after.Racks["row5-1"].Leaks != 0 || !(after.perTurn(server) > before.perTurn(server)) {
+		t.Errorf("after it went the aisle is at %v Pa, and a server moves %v of its free flow", after.pressure("hot-5"),
+			after.perTurn(server))
+	}
+	// The open rows warm from the top: by what they are warmer than behind a sound containment.
+	more := func(device string) float64 { return after.Devices[device].Inlet - whole[2].Devices[device].Inlet }
+	if !(more("row1-1/n8") > 0.3 && more("row1-1/n8") > more("row1-1/n1")+0.3) {
+		t.Errorf("the top of an open row is warmer by %v K, and its bottom by %v", more("row1-1/n8"), more("row1-1/n1"))
+	}
+
+	// A sound one: the aisle still lets air out, so the pressure settles.
+	early, late, last := whole[1], whole[3], whole[4]
+	if !(late.pressure("hot-5") > before.pressure("hot-5") && last.pressure("hot-5")-late.pressure("hot-5") < 0.2 &&
+		late.pressure("hot-5")-early.pressure("hot-5") < 1) {
+		t.Errorf("the pressure goes %v, %v, %v Pa", early.pressure("hot-5"), late.pressure("hot-5"), last.pressure("hot-5"))
+	}
+	if !(late.perTurn(server) < rest.perTurn(server) && *late.Devices[server].Speed > *end.Devices[server].Speed &&
+		late.hottest(server) > end.hottest(server) && late.hottest(server) > rest.hottest(server)) {
+		t.Errorf("a server moves %v of its free flow, its fans turn %v and it is at %v C, and behind the breach at %v and %v C",
+			late.perTurn(server), *late.Devices[server].Speed, late.hottest(server), *end.Devices[server].Speed,
+			end.hottest(server))
+	}
+}
+
+func TestAContainmentBurstsWhenTheFansArePinned(t *testing.T) {
+	held := story(t, "fans-burst-containment", 11, 600)
+	whole := storyOf(t, sound, "fans-burst-containment", 600)
+	rest, gone, end := held[0], held[1], held[2]
+	const server = "row5-1/n3"
+	if !(gone.pressure("hot-5") > rest.pressure("hot-5")+1 && end.pressure("hot-5") == 0) {
+		t.Errorf("the aisle is at %v Pa as it goes and %v after, and was at %v", gone.pressure("hot-5"), end.pressure("hot-5"),
+			rest.pressure("hot-5"))
+	}
+	if !(end.hottest(server) < rest.hottest(server)) {
+		t.Errorf("the hottest part of a server of the aisle is %v, and was %v", end.hottest(server), rest.hottest(server))
+	}
+	top := func(i instant) float64 { l := i.Rooms["hall"].Layers; return l[len(l)-1] }
+	if !(top(end) > top(rest)+0.5 && end.Devices["row5-1/n8"].Inlet > rest.Devices["row5-1/n8"].Inlet+0.3) {
+		t.Errorf("the top of the room is %v, and was %v, and at the top of a rack %v, and was %v", top(end), top(rest),
+			end.Devices["row5-1/n8"].Inlet, rest.Devices["row5-1/n8"].Inlet)
+	}
+	if w := whole[1]; !(w.pressure("hot-5") == gone.pressure("hot-5") && w.perTurn(server) < end.perTurn(server)) {
+		t.Errorf("behind a sound containment the aisle stays at %v Pa, and a server moves %v of its free flow",
+			w.pressure("hot-5"), w.perTurn(server))
 	}
 }

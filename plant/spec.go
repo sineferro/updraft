@@ -444,6 +444,9 @@ type AisleKind struct {
 	Leak float64 `yaml:"leak"`
 	// m3/s through its tiles from the floor, or its grilles to the ceiling, at 1 Pa.
 	Opening float64 `yaml:"opening"`
+	// Pa against the room, either way, above which its weakest panel goes and the aisle is open. Left out, no breach is
+	// worked out: in a sound containment the fans of the servers are in trouble from back pressure long before a panel goes.
+	Holds *float64 `yaml:"holds"`
 }
 
 // AirHandlerKind is a fan with a coil.

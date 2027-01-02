@@ -204,7 +204,7 @@ func TestABreakerOpensAtItsInstant(t *testing.T) {
 		t.Fatalf("it opens after %v s", opens)
 	}
 	s, out := step(t, m, act(t, m, s, Act{Do: FeedOff, Of: "a"}), 200)
-	want := []Event{{opens, BreakerOpened, "b"}, {opens, DeviceDark, "d"}, {opens, DeviceDark, "other"}}
+	want := []Event{{opens, BreakerOpened, "b", 0}, {opens, DeviceDark, "d", 0}, {opens, DeviceDark, "other", 0}}
 	if len(out.Events) != 3 || !slices.EqualFunc(out.Events, want, func(a, b Event) bool {
 		return a.What == b.What && a.Of == b.Of && math.Abs(a.At-b.At) < 1e-6
 	}) {
@@ -233,7 +233,7 @@ func TestClosedWhileHot(t *testing.T) {
 	s.Feeds.Breakers[1].Heat = [2]float64{10, 10} // as after a short circuit
 	s = act(t, m, s, Act{Do: BreakerClose, Of: "b"})
 	next, out := step(t, m, s, 5)
-	if len(out.Events) == 0 || out.Events[0] != (Event{100, BreakerOpened, "b"}) || m.Seconds(next) != 105 || !(hot > 0) {
+	if len(out.Events) == 0 || out.Events[0] != (Event{100, BreakerOpened, "b", 0}) || m.Seconds(next) != 105 || !(hot > 0) {
 		t.Errorf("events are %v at %v", out.Events, m.Seconds(next))
 	}
 }

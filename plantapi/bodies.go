@@ -202,6 +202,8 @@ type Change struct {
 	To     *float64  `json:"to,omitempty" doc:"The number of an act."`
 	ActID  int       `json:"actId,omitempty" doc:"The number of an act that was scheduled."`
 	Reason string    `json:"reason,omitempty" doc:"Why an act that waited was refused."`
+	// Of the event aisle/burst alone.
+	Pressure float64 `json:"pressure,omitempty" doc:"Pa against the room under which a containment gave way."`
 }
 
 // Entry is an act that waits.

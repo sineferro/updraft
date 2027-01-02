@@ -364,7 +364,8 @@ func (h *Host) advance(to time.Time, seconds float64) (changes []plantapi.Change
 			for _, e := range out.Events {
 				ago := time.Duration(float64((h.model.Seconds(s) - e.At) * float64(time.Second)))
 				changes = append(changes,
-					plantapi.Change{At: next.Add(-ago), Kind: plantapi.ChangeEvent, Key: string(e.What), Of: e.Of})
+					plantapi.Change{At: next.Add(-ago), Kind: plantapi.ChangeEvent, Key: string(e.What), Of: e.Of,
+						Pressure: e.Pressure})
 			}
 			events = append(events, out.Events...)
 		}
@@ -408,7 +409,7 @@ func (h *Host) apply(acts []plant.Act, at time.Time, id int) (changes []plantapi
 	if len(acts) == 0 {
 		return nil, nil
 	}
-	if slices.ContainsFunc(acts, func(a plant.Act) bool { return a.Do == plant.SupplyReset }) {
+	if slices.ContainsFunc(acts, func(a plant.Act) bool { return a.Do == plant.SupplyReset || a.Do == plant.AisleShut }) {
 		if err := h.collect(); err != nil { // whether that does anything hangs on what the pods have come to
 			return nil, err
 		}

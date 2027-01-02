@@ -23,7 +23,8 @@ physics:
   ceiling: {volume: 200, leak: 300}
   aisles:
     cold-3: {leak: 1.8, opening: 120}
-    hot-5: {leak: 1.8, opening: 120}
+    # A panel of this aisle was put up badly: it goes at a few pascals, where a sound one would bear far more. Invented.
+    hot-5: {leak: 1.8, opening: 120, holds: 4}
     "row{1..2}/front": {opening: 120}
     "row{1..2}/rear": {opening: 120}
     "row{3..4}/rear": {opening: 120}

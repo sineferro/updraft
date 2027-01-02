@@ -82,7 +82,7 @@ func TestAChillerWaitsToStartAgain(t *testing.T) {
 		}
 		s = act(t, m, s, Act{Do: FeedOff, Of: "mech"})
 		s, out = step(t, m, s, 10)
-		want := []Event{{0, ChillerStopped, "facility/1"}, {0, ChillerStopped, "facility/2"}}
+		want := []Event{{0, ChillerStopped, "facility/1", 0}, {0, ChillerStopped, "facility/2", 0}}
 		if !slices.Equal(out.Events, want) {
 			t.Errorf("steps of %v s: %v, want %v", length, out.Events, want)
 		}

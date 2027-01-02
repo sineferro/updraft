@@ -105,7 +105,8 @@ func (p *Pod) hears() {
 // tell requires p.mu.
 func (p *Pod) tell(now time.Time, events []plant.Event) {
 	for _, e := range events {
-		p.log.Append(plantapi.Change{At: now.UTC(), Kind: plantapi.ChangeEvent, Key: string(e.What), Of: e.Of})
+		p.log.Append(plantapi.Change{At: now.UTC(), Kind: plantapi.ChangeEvent, Key: string(e.What), Of: e.Of,
+			Pressure: e.Pressure})
 	}
 }
 
