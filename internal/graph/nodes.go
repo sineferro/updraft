@@ -230,7 +230,7 @@ func (a aisleNode) Room() *roomNode {
 func (a aisleNode) Hot() bool              { return a.q.aisles[a.name].Hot }
 func (a aisleNode) Contained() bool        { return a.q.aisles[a.name].Contained }
 func (a aisleNode) Temperature() float64   { return a.status().Temperature }
-func (a aisleNode) Push() float64          { return a.status().Push }
+func (a aisleNode) Pressure() float64      { return a.status().Pressure }
 func (a aisleNode) Breathing() []*rackNode { return nodes(a.q, a.q.breathes[a.name], asRack) }
 func (a aisleNode) Blowing() []*rackNode   { return nodes(a.q, a.q.blows[a.name], asRack) }
 

@@ -55,8 +55,8 @@ type Aisle {
   contained: Boolean!
   "C."
   temperature: Float!
-  "Pa by which it helps the devices."
-  push: Float!
+  "Pa against the open room, above 0 where it is higher."
+  pressure: Float!
   "The racks whose devices breathe from it."
   breathing: [Rack!]!
   "The racks whose devices blow into it."

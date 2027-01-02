@@ -541,7 +541,7 @@ type Room struct {
 	Floor *Plenum `yaml:"floor"`
 	// The space that they draw from. The room if it is left out.
 	Ceiling *Plenum `yaml:"ceiling"`
-	// The most Pa that they hold between such a space and the room.
+	// The most Pa that they hold between such a space and the room: of a floor above it, of a ceiling below it.
 	Push float64 `yaml:"push"`
 	// C below which water forms on what is cold. Loops keep 2 K above that of the rooms that they serve. 10 if it is left out.
 	DewPoint *float64 `yaml:"dewPoint"`
@@ -675,7 +675,7 @@ type Probe struct {
 	// nothing. Of a device: `inlet` or `outlet`. Of an air handler or a loop: `supply` or `return`, and of a loop `cooled` for
 	// what leaves its chillers or its exchanger. Only a temperature and the plenum of a pressure have a side.
 	Side string `yaml:"side"`
-	// `temperature` in C, `pressure` in Pa against the open room, as the status has `push` and `drop`, or `flow` in m3/s.
+	// `temperature` in C, `pressure` in Pa against the open room, as the status has `pressure` and `drop`, or `flow` in m3/s.
 	// Temperature if it is left out.
 	Reads string `yaml:"reads"`
 	// The feed without which it reads nothing, as that of the PDU that it is plugged into. It draws nothing itself. The mains

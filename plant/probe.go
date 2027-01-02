@@ -222,11 +222,11 @@ func (m *Model) placeInRoom(p *probe) error {
 		}
 	case side == "floor" && h.spec.Floor != nil:
 		if p.reads = func(_ *Model, s *State, _ *Output) float64 { return told(s.Rooms[i].Air.Floor) }; pressure {
-			p.reads = func(_ *Model, _ *State, out *Output) float64 { return out.Rooms[i].FloorPush }
+			p.reads = func(_ *Model, _ *State, out *Output) float64 { return againstRoom(out.Rooms[i].FloorPush, false) }
 		}
 	case side == "ceiling" && h.spec.Ceiling != nil:
 		if p.reads = func(_ *Model, s *State, _ *Output) float64 { return told(s.Rooms[i].Air.Ceiling) }; pressure {
-			p.reads = func(_ *Model, _ *State, out *Output) float64 { return out.Rooms[i].CeilingPush }
+			p.reads = func(_ *Model, _ *State, out *Output) float64 { return againstRoom(out.Rooms[i].CeilingPush, true) }
 		}
 	default:
 		return errors.New("side: floor or ceiling if the room has that plenum, or nothing for a temperature")
@@ -248,7 +248,9 @@ func (m *Model) placeAtAisle(p *probe) error {
 	}
 	switch p.given.Reads {
 	case readsPressure:
-		p.reads = func(_ *Model, _ *State, out *Output) float64 { return out.Rooms[r].Aisles[a].Push }
+		p.reads = func(m *Model, _ *State, out *Output) float64 {
+			return againstRoom(out.Rooms[r].Aisles[a].Push, m.rooms[r].spec.Aisles[a].Hot)
+		}
 	case readsFlow:
 		p.reads = func(m *Model, _ *State, out *Output) float64 {
 			if m.rooms[r].spec.Aisles[a].Hot { // it leaves
@@ -387,7 +389,7 @@ func (m *Model) placeAtRack(p *probe) error {
 	return nil
 }
 
-// drop returns the push of the cold side of a rack and that of its hot side, which are both on the side of its fans.
+// drop returns the pressure in front of a rack less that behind it: the pushes of both sides, which are on the side of its fans.
 func (m *Model) drop(rack int, result *room.Output) (pa float64) {
 	for _, a := range []int{m.racks[rack].kind.Cold, m.racks[rack].kind.Hot} {
 		if a != room.Open {

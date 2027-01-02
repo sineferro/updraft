@@ -38,7 +38,7 @@ generator  stands
 UPS       kW    ON    CHARGE  BRIDGES
 critical  44.7  feed  100 %   7m11.9s
 
-ROOM      C  PUSH Pa  FLOW m3/s  RETURN C  kW
+ROOM      C  PRESSURE Pa  FLOW m3/s  RETURN C  kW
 small     23.0
   a/rear  28.3  0.0
   b/rear  28.3  0.0

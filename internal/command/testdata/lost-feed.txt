@@ -1,9 +1,7 @@
-AT       WHAT               OF
-0s       inlet/over-limit   row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
-10s      > feed/off         a
-1m30.1s  breaker/opened     b
-1m30.1s  device/dark        liquid/t1, liquid/t2, liquid/t3 and 197 more
-1m31s    inlet/under-limit  row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
+AT       WHAT            OF
+10s      > feed/off      a
+1m30.1s  breaker/opened  b
+1m30.1s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
 
 Do not plan by the times in which air gets warm. They hang on leaks and stored heat that few halls know,
 and were off by many times against real rooms.
@@ -15,10 +13,10 @@ a        dark
 b        open
 cooling  15.9
 
-ROOM          C  PUSH Pa  FLOW m3/s  RETURN C  kW
+ROOM          C  PRESSURE Pa  FLOW m3/s  RETURN C  kW
 hall          23.1
   cold-3      22.0  4.2
-  hot-5       25.5  1.7
+  hot-5       25.5  -1.7
   row1/front  22.0  0.0
   row1/rear   38.1  0.0
   row2/front  22.0  0.0

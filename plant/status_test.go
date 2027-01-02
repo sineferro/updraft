@@ -213,10 +213,15 @@ func TestTheStatusTellsPressures(t *testing.T) {
 		status := atRest(t, m, act(t, m, s, Act{Do: AirHandlerSpeed, Of: "hall/crah1", To: &c.speed},
 			Act{Do: FanSpeed, Of: "r1-1/n1", To: new(0.0)}))
 		hall, rack := status.Rooms["hall"], status.Racks["r1-1"]
-		if hall.FloorPush == nil || hall.CeilingPush == nil || !(*hall.FloorPush > 0) {
-			t.Fatalf("%s: the plenums push %v and %v", c.name, hall.FloorPush, hall.CeilingPush)
+		if hall.FloorPressure == nil || hall.CeilingPressure == nil || !(*hall.FloorPressure > 0) {
+			t.Fatalf("%s: the plenums are at %v and %v", c.name, hall.FloorPressure, hall.CeilingPressure)
 		}
-		near(t, c.name+": the drop", rack.Drop, hall.Aisles["c1"].Push+hall.Aisles["h1"].Push, 1e-12)
+		// Too little drawn: the hot aisle is above the room. Enough drawn: the units pull it and its ceiling below it.
+		if under := hall.Aisles["h1"].Pressure > 0; under != c.backwards || (*hall.CeilingPressure > 0) != c.backwards {
+			t.Errorf("%s: the hot aisle is at %v Pa, its ceiling at %v", c.name,
+				hall.Aisles["h1"].Pressure, *hall.CeilingPressure)
+		}
+		near(t, c.name+": the drop", rack.Drop, hall.Aisles["c1"].Pressure-hall.Aisles["h1"].Pressure, 1e-12)
 		near(t, c.name+": past the devices", rack.Leaks, math.Copysign(leak*math.Sqrt(math.Abs(rack.Drop)), rack.Drop), 1e-9)
 		if (rack.Drop < 0) != c.backwards || status.Devices["r1-1/n1"].Backwards != c.backwards ||
 			status.Devices["r1-1/n2"].Backwards {
@@ -228,8 +233,8 @@ func TestTheStatusTellsPressures(t *testing.T) {
 	change(open.Rooms, "hall", func(r *Room) { r.Floor = nil })
 	m = model(t, open)
 	s, _ = rest(t, m)
-	if hall := atRest(t, m, s).Rooms["hall"]; hall.FloorPush != nil || hall.CeilingPush != nil {
-		t.Errorf("without plenums they push %v and %v", hall.FloorPush, hall.CeilingPush)
+	if hall := atRest(t, m, s).Rooms["hall"]; hall.FloorPressure != nil || hall.CeilingPressure != nil {
+		t.Errorf("without plenums they are at %v and %v", hall.FloorPressure, hall.CeilingPressure)
 	}
 }
 

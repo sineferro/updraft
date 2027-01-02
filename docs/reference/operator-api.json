@@ -634,7 +634,7 @@
             },
             "type": "array"
           },
-          "push": {
+          "pressure": {
             "type": "number"
           },
           "supplied": {
@@ -658,7 +658,7 @@
         },
         "required": [
           "temperature",
-          "push"
+          "pressure"
         ],
         "type": "object"
       },
@@ -2013,10 +2013,10 @@
             },
             "type": "object"
           },
-          "ceilingPush": {
+          "ceilingPressure": {
             "type": "number"
           },
-          "floorPush": {
+          "floorPressure": {
             "type": "number"
           },
           "layers": {

@@ -1,9 +1,7 @@
-AT     WHAT               OF
-0s     inlet/over-limit   row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
-1m     > airHandler/off   hall/unit-3
-11m    > aisle/open       hall/cold-3
-11m1s  inlet/over-limit   row3-1/n5, row3-1/n6, row3-1/n7 and 29 more
-11m9s  inlet/under-limit  row4-1/n5, row4-1/n6, row4-1/n7 and 13 more
+AT     WHAT              OF
+1m     > airHandler/off  hall/unit-3
+11m    > aisle/open      hall/cold-3
+11m1s  inlet/over-limit  row3-1/n5, row3-1/n6, row3-1/n7 and 13 more
 
 Do not plan by the times in which air gets warm. They hang on leaks and stored heat that few halls know,
 and were off by many times against real rooms.
@@ -15,10 +13,10 @@ a        154.9  63 %  never        never
 b        154.9  63 %  never        never
 cooling  12.4
 
-ROOM          C  PUSH Pa  FLOW m3/s  RETURN C  kW
+ROOM          C  PRESSURE Pa  FLOW m3/s  RETURN C  kW
 hall          24.4
   cold-3      24.5  0.0
-  hot-5       31.6  -1.9
+  hot-5       31.6  1.9
   row1/front  22.0  0.0
   row1/rear   43.2  0.0
   row2/front  22.7  0.0

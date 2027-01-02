@@ -22,7 +22,7 @@ mechanical  17.2  29 %  never        never
 pdu         67.7  75 %  never        never
 pumps       6.7
 
-ROOM       C  PUSH Pa  FLOW m3/s  RETURN C  kW
+ROOM       C  PRESSURE Pa  FLOW m3/s  RETURN C  kW
 small      23.1
   a/rear   28.3  0.0
   b/rear   28.3  0.0

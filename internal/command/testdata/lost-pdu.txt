@@ -20,7 +20,7 @@ PDU   kW   BANKS             OUTLETS IN USE  SWITCHED OFF  AMPERES
 r1-a  0.0  dark, dark, dark  8 of 24                       L1 0.0, L2 0.0, L3 0.0
 r1-b  2.5  open, open, 76 %  8 of 24                       L1 12.0, L2 0.0, L3 12.0
 
-ROOM         C  PUSH Pa  FLOW m3/s  RETURN C  kW
+ROOM         C  PRESSURE Pa  FLOW m3/s  RETURN C  kW
 room         22.5
   row/front  22.8  0.0
   row/rear   34.0  0.0

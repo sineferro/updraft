@@ -3,10 +3,10 @@ a        154.8  63 %  never        never
 b        154.8  63 %  never        never
 cooling  15.9
 
-ROOM          C  PUSH Pa  FLOW m3/s  RETURN C  kW
+ROOM          C  PRESSURE Pa  FLOW m3/s  RETURN C  kW
 hall          23.5
   cold-3      27.9  0.9
-  hot-5       31.5  -1.1
+  hot-5       31.5  1.1
   row1/front  22.0  0.0
   row1/rear   40.8  0.0
   row2/front  22.4  0.0

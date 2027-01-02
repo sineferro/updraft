@@ -244,7 +244,8 @@ func TestAProbeAtAHeightReadsItsLayer(t *testing.T) {
 		"c": hall.Aisles["c1"].Temperature, "room": hall.Temperature, "rear": rack.Behind,
 		"rear3": blows("r1-1/low"), "rear21": blows("r1-1/mid"), "rear40": blows("r1-1/high"),
 		"idle": rack.Layers[2].Behind, "in": mid.Inlet, "out": blows("r1-1/mid"), "cooled": st.Loops["cdu"].Supply,
-		"floor": *hall.FloorPush, "ceiling": *hall.CeilingPush, "aisle": hall.Aisles["h1"].Push, "drop": rack.Drop + 2,
+		"floor": *hall.FloorPressure, "ceiling": *hall.CeilingPressure, "aisle": hall.Aisles["h1"].Pressure,
+		"drop": rack.Drop + 2,
 		"unit": hall.AirHandlers["crah1"].Flow, "device": *mid.Flow, "supply": *hall.Aisles["c1"].Supplied,
 		"leaves": *hall.Aisles["h1"].Supplied,
 	}

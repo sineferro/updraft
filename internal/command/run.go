@@ -334,7 +334,8 @@ func (s *sampler) line(st plant.Status) error {
 			values["rooms/"+name+"/outOfRange"] = 1
 		}
 		for aisle, a := range r.Aisles {
-			values["rooms/"+name+"/"+aisle+"/temperature"], values["rooms/"+name+"/"+aisle+"/push"] = a.Temperature, a.Push
+			at := "rooms/" + name + "/" + aisle
+			values[at+"/temperature"], values[at+"/pressure"] = a.Temperature, a.Pressure
 		}
 		for unit, u := range r.AirHandlers {
 			values["rooms/"+name+"/"+unit+"/supply"], values["rooms/"+name+"/"+unit+"/watts"] = u.Supply, u.Watts

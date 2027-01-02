@@ -19,10 +19,13 @@ Package `room`, file `room/flows.go`. A **push** is a pressure that helps the ma
 the room, that of a hot aisle or of the ceiling below it. So a hot aisle contained under a ceiling is the same equation as a cold
 one over a floor, and a **chimney** is a contained hot aisle of one rack.
 
-The status of a plant tells these: `floorPush` and `ceilingPush` of a room with that plenum, `push` of each aisle, of a rack
-`drop`, the push of its cold side plus that of its hot side, and `leaks`, what passes it but not through its machines, from cold
-to hot. A device is told as `backwards` where more than 1 % of its full air goes through it the other way. All are in whole
-aisles and plenums, and not by layer.
+A push is what the equations use. What a plant tells is the **pressure against the open room**, above 0 where it is higher: of a
+cold aisle and of the floor that is the push, and of a hot aisle and of the ceiling the push with the sign turned. So a closed hot
+aisle whose units take less than the machines give is above 0, and a closed cold one that gets too little is below 0. The status
+has `floorPressure` and `ceilingPressure` of a room with that plenum, `pressure` of each aisle, of a rack `drop`, the pressure of
+its front less that of its back, and `leaks`, what passes it but not through its machines, from front to back. A device is told as
+`backwards` where more than 1 % of its full air goes through it the other way. All are of whole aisles and plenums, and not by
+layer.
 
 ### R1. A machine
 

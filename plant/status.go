@@ -108,9 +108,10 @@ type BreakerStatus struct {
 // RoomStatus is the air of a room.
 type RoomStatus struct {
 	Temperature float64 `json:"temperature"` // of the open room
-	// Pa of the floor above the open room, and of the ceiling below it. Each is left out in a room without it.
-	FloorPush   *float64 `json:"floorPush,omitempty"`
-	CeilingPush *float64 `json:"ceilingPush,omitempty"`
+	// Pa of the floor and of the ceiling against the open room, above 0 where they are higher. Each is left out in a room
+	// without it.
+	FloorPressure   *float64 `json:"floorPressure,omitempty"`
+	CeilingPressure *float64 `json:"ceilingPressure,omitempty"`
 	// What follows up to Up is there in a hall with layers of air: its height in rack units, the temperatures of the open
 	// room from the bottom up, and the m3/s that go from each layer into the one above.
 	Units       int                          `json:"units,omitempty"`
@@ -125,7 +126,7 @@ type RoomStatus struct {
 // AisleStatus is the air of an aisle.
 type AisleStatus struct {
 	Temperature float64 `json:"temperature"`
-	Push        float64 `json:"push"` // Pa by which it helps the devices
+	Pressure    float64 `json:"pressure"` // Pa against the open room, above 0 where it is higher
 	// What follows is there in a hall with layers of air, from the bottom up, flows in m3/s. In each layer what comes from the
 	// room and from below, less what goes up, is what goes to the racks, with what is supplied at the bottom, or at the top of
 	// a hot aisle.
@@ -164,7 +165,7 @@ type RackStatus struct {
 	Behind float64  `json:"behind"`         // C, before a door
 	Out    float64  `json:"out"`            // C, after it
 	Door   *float64 `json:"door,omitempty"` // W to the water of the door
-	// Pa of its cold side over its hot one, which helps the fans of its devices, or below 0 works against them.
+	// Pa of its front less that of its back, which helps the fans of its devices, or below 0 works against them.
 	Drop float64 `json:"drop"`
 	// m3/s past its devices to the hot side. Below 0 hot air comes back.
 	Leaks float64 `json:"leaks"`
@@ -374,10 +375,10 @@ func (m *Model) Status(s State, out Output) (Status, error) {
 			status.Units, status.Layers, status.Up = m.units(i), temperatures(result.Layers), rising(result.Layers)
 		}
 		if h.spec.Floor != nil {
-			status.FloorPush = &result.FloorPush
+			status.FloorPressure = new(againstRoom(result.FloorPush, false))
 		}
 		if h.spec.Ceiling != nil {
-			status.CeilingPush = &result.CeilingPush
+			status.CeilingPressure = new(againstRoom(result.CeilingPush, true))
 		}
 		for n, u := range h.units {
 			d := result.Units[n]
@@ -428,7 +429,7 @@ func rackStatus(result room.RackOutput, door bool) *RackStatus {
 }
 
 func aisleStatus(result room.AisleOutput, hot bool) *AisleStatus {
-	status := &AisleStatus{Temperature: result.Temperature, Push: result.Push}
+	status := &AisleStatus{Temperature: result.Temperature, Pressure: againstRoom(result.Push, hot)}
 	if result.Layers == nil {
 		return status
 	}
@@ -441,6 +442,15 @@ func aisleStatus(result room.AisleOutput, hot bool) *AisleStatus {
 		status.FromRoom, status.ToRacks = append(status.FromRoom, l.FromRoom), append(status.ToRacks, l.ToRacks)
 	}
 	return status
+}
+
+// againstRoom returns the pressure against the open room of a place whose air helps the fans by a push: of a cold aisle and the
+// floor that is the push itself, and of a hot aisle and the ceiling, which are behind the fans, the push turned.
+func againstRoom(push float64, hot bool) float64 {
+	if hot {
+		return 0 - push // and not -push, as there is no -0 to tell
+	}
+	return push
 }
 
 func temperatures(layers []room.LayerOutput) (all []float64) {

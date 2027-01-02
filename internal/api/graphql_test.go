@@ -226,7 +226,7 @@ func TestGraphQLAllFields(t *testing.T) {
 
 const everything = `{
 	rooms {name temperature aisles {name} airHandlers {name flow supply return watts} racks {name behind out door} devices {name}}
-	aisles: rooms {aisles {hot temperature push}}
+	aisles: rooms {aisles {hot temperature pressure}}
 	feeds {name live watts off on {name} other {name} feeds {name} doors {name}
 		chillers {number runs live feed {name} loop {name}}
 		breaker {open load opensEarly opensLate} ups {gives} generator {runs} pdu {name}}

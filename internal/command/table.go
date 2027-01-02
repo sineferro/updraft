@@ -201,13 +201,13 @@ func tables(st plant.Status) (all []table) {
 		}
 		jobs = append(jobs, []string{name, load})
 	}
-	rooms := table{{"ROOM", "C", "PUSH Pa", "FLOW m3/s", "RETURN C", "kW"}}
+	rooms := table{{"ROOM", "C", "PRESSURE Pa", "FLOW m3/s", "RETURN C", "kW"}}
 	for _, name := range names(st.Rooms) {
 		r := st.Rooms[name]
 		rooms = append(rooms, []string{name, tenths(r.Temperature)})
 		for _, aisle := range names(r.Aisles) {
 			a := r.Aisles[aisle]
-			rooms = append(rooms, []string{"  " + aisle, tenths(a.Temperature), tenths(a.Push)})
+			rooms = append(rooms, []string{"  " + aisle, tenths(a.Temperature), tenths(a.Pressure)})
 		}
 		for _, unit := range names(r.AirHandlers) {
 			u := r.AirHandlers[unit]

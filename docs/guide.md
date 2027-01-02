@@ -80,18 +80,15 @@ with nothing in the way: a door takes some of it. `never` means that the breaker
 
 ```console
 $ updraft run --roost examples/roost hall examples/scenarios/lost-feed.yaml
-AT       WHAT               OF
-0s       inlet/over-limit   row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
-10s      > feed/off         a
-1m30.1s  breaker/opened     b
-1m30.1s  device/dark        liquid/t1, liquid/t2, liquid/t3 and 197 more
-1m31s    inlet/under-limit  row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
+AT       WHAT            OF
+10s      > feed/off      a
+1m30.1s  breaker/opened  b
+1m30.1s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
 ...
 ```
 
-The upper machines of the open row 1 are past their inlet limit from the start: see below. A `>` marks what the scenario did.
-The rest followed: feed `b` had to carry all, its breaker opened after 80 seconds, and the hall
-went dark.
+A `>` marks what the scenario did. The rest followed: feed `b` had to carry all, its breaker opened after 80 seconds, and the
+hall went dark.
 
 **Do not believe the 80 seconds.** The curve was read off a figure that does not say from what load the breaker was tested, so
 there are two readings of it. The file goes by the early one. With `runsOn: late` the same breaker holds for over eight minutes.
@@ -102,10 +99,9 @@ seconds after the feed went:
 
 ```console
 $ updraft run --roost examples/roost hall examples/scenarios/lost-feed-shed.yaml
-AT   WHAT              OF
-0s   inlet/over-limit  row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
-10s  > feed/off        a
-30s  > load            row{4..6}-{1..4}/n{1..8} to 0.1
+AT   WHAT        OF
+10s  > feed/off  a
+30s  > load      row{4..6}-{1..4}/n{1..8} to 0.1
 ...
 FEED     kW  LOAD  OPENS EARLY  LATE
 a        dark
@@ -122,12 +118,10 @@ contained cold aisle of the rows 3 and 4, to help.
 
 ```console
 $ updraft run --roost examples/roost hall examples/scenarios/lost-air-handler.yaml
-AT     WHAT               OF
-0s     inlet/over-limit   row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
-1m     > airHandler/off   hall/unit-3
-11m    > aisle/open       hall/cold-3
-11m1s  inlet/over-limit   row3-1/n5, row3-1/n6, row3-1/n7 and 29 more
-11m9s  inlet/under-limit  row4-1/n5, row4-1/n6, row4-1/n7 and 13 more
+AT     WHAT              OF
+1m     > airHandler/off  hall/unit-3
+11m    > aisle/open      hall/cold-3
+11m1s  inlet/over-limit  row3-1/n5, row3-1/n6, row3-1/n7 and 13 more
 ...
 RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
 liquid            42.5  24.4            24.3               t1/gpu1       72.9
@@ -143,11 +137,11 @@ row6-1 to row6-4  11.1  23.4     95 %   43.6      11.4     n5/gpu1       66.7
 Do not plan by such times: a room that a run calls out of range has no answer at all, and in others they were off by
 many times against real rooms, see [the comparisons](math/room.md#compared-with-what-others-published).
 
-The upper machines of the open row 1 are past their limit, 25 C in this file, before anything happens: what comes back
-over the row falls on the highest that stand there, and each also has a little of the heat of the one below it. No other
-inlet passes it while the cold aisle stays contained, as the fans of the servers follow their curves, draw less air than
-at full speed, and two units give enough. To open the aisle gives the others air back, and pushes row 3 over the limit.
-[When an air handler is lost](containment-and-doors.md) has more on what containment and doors do.
+No inlet passes its limit, 27 C in this file, while the cold aisle stays contained, as the fans of the servers follow their
+curves, draw less air than at full speed, and two units give enough. To open the aisle gives the others air back, and pushes
+the upper machines of row 3 over the limit. Row 1 is open all along, and its upper machines are the warmest before anything
+happens: what comes back over the row falls on the highest that stand there, and each also has a little of the heat of the one
+below it. [When an air handler is lost](containment-and-doors.md) has more on what containment and doors do.
 
 ## The pumps are lost
 
@@ -156,11 +150,10 @@ other.
 
 ```console
 $ updraft run --roost examples/roost hall examples/scenarios/lost-pump.yaml
-AT     WHAT              OF
-0s     inlet/over-limit  row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
-30s    > pumps/run       plates to 1
-1m30s  > pumps/run       plates to 0
-1m35s  part/over-limit   liquid/t1/gpu1, liquid/t1/gpu2, liquid/t1/gpu3 and 29 more
+AT     WHAT             OF
+30s    > pumps/run      plates to 1
+1m30s  > pumps/run      plates to 0
+1m35s  part/over-limit  liquid/t1/gpu1, liquid/t1/gpu2, liquid/t1/gpu3 and 29 more
 ...
 ```
 
@@ -330,7 +323,7 @@ air:
 A fan moves the air of the stream that has it in a stage. One that is in none only draws, and `updraft check` names it.
 
 `{at: 1m, do: supply/fail, of: r1/n1/psu1}` then puts the load on the other supply and its feed, and takes a fan away. The machine
-moves less air. If many do so in a contained aisle, the push in it changes as well, and with that the air of all others there.
+moves less air. If many do so in a contained aisle, the pressure in it changes as well, and with that the air of all others there.
 `supply/mend` undoes it. Without its feed such a fan stands too, and `fan/off` stops it alone, which the supply survives.
 
 ## Probes
@@ -352,7 +345,7 @@ probes:
 - **Elsewhere:** in a room, its floor or its ceiling, in an aisle, at an air handler (`supply` or `return`), in a loop (also
   `cooled`, what leaves its chillers or its exchanger), or at a `device` (`inlet` or `outlet`).
 - **`reads: pressure`** is in Pa against the open room: of a `floor` or `ceiling`, of an aisle, or of a rack, where it is the
-  push that its fans have with them or against them, and has no side.
+  pressure that its fans have with them or against them, and has no side.
 - **`reads: flow`** is in m3/s: at an air handler, at a device, or what an aisle is supplied with.
 - **`lag`** is how long it takes to follow, **`error`** how much it reads too much in the unit of what it reads, and **`feed`**
   the PDU without which it reads nothing.
