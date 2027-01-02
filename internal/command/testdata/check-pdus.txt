@@ -1,5 +1,5 @@
 pdus: feeds 2, PDUs 2, rooms 1, devices 8, loops 0
-numbers in the roost: 70 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 41
+numbers in the roost: 70 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 42
 /devices/pdu-server/movers/fan{1..4}/curve: left out, so they follow the default curve, which is invented
 /devices/pdu-server/parts/cpu{1..2}/die: left out, so their sensors jump with the load
   /halls/room/airHandlers/crah1/speed            1
@@ -18,6 +18,7 @@ numbers in the roost: 70 invented, 11 read-off-a-figure. Filled in where it says
   /halls/room/physics/aisles/row/front/opening   0
   /halls/room/physics/aisles/row/rear/depth      1200
   /halls/room/physics/aisles/row/rear/opening    0
+  /halls/room/physics/stack                      0.5
   /devices/pdu-server/air/intake                 0.1
   /devices/pdu-server/air/line                   0.6
   /devices/pdu-server/air/misreads               0

@@ -55,4 +55,4 @@ facility     2     9.9
 RACK      kW   INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
 r1 to r4  9.7  20.0     204 %  25.9               n1/cpu1       63.5
 
-numbers in the roost: 86 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 43
+numbers in the roost: 86 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 44
