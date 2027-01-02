@@ -141,12 +141,25 @@ func TestTheStatusClosesInEachLayer(t *testing.T) {
 		Layers, Up, FromRoom, ToRacks []float64
 		Supplied                      float64
 	}
-	for _, contained := range []string{"cold", "hot", ""} {
+	for _, c := range []struct {
+		contained string
+		pods      bool // which share their hot aisle with the hall
+	}{{"cold", false}, {"hot", false}, {"", false}, {"cold", true}, {"", true}} {
+		contained := c.contained
 		p := layered(aHall(2, contained, ""), 3)
 		change(p.Rooms, "hall", func(r *Room) { r.Ceiling = &Plenum{Volume: 100, Leak: 1} })
 		change(p.Kinds.Aisles, "doors", func(k *AisleKind) { k.Opening = 2 })
+		if c.pods {
+			p = inPods(p, 2)
+		}
 		m := model(t, p)
 		s, out := rest(t, m)
+		var parts apart
+		if c.pods {
+			parts = split(t, m)
+			parts.become(t, s, out)
+			s, out = parts.step(t, s, nil, 1)
+		}
 		for range 2 {
 			status, err := m.Status(s, out)
 			if err != nil {
@@ -196,7 +209,13 @@ func TestTheStatusClosesInEachLayer(t *testing.T) {
 			if rack := read.Racks["r1-1"].Layers; len(rack) != 3 || !(rack[0].Takes > 0 && rack[0].Inlet > 0) {
 				t.Errorf("%s: the rack is %+v", contained, rack)
 			}
-			s, out = step(t, m, act(t, m, s, Act{Do: AirHandlerOff, Of: "hall/crah1"}), 30)
+			off := Act{Do: AirHandlerOff, Of: "hall/crah1"}
+			if s = act(t, m, s, off); !c.pods {
+				s, out = step(t, m, s, 30)
+				continue
+			}
+			parts.hall.Tell(off)
+			s, out = parts.step(t, s, nil, 30)
 		}
 	}
 }

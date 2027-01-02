@@ -227,6 +227,13 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 		toRacks[z] -= b.gains[z]
 	}
 	ports := m.ports(&b, in, f)
+	for i, p := range in.Ports { // what a pod does to an aisle that it shares is what its racks do
+		for n, its := range p.Shared {
+			for l := range layers {
+				toRacks[m.zone(in.Shares[i][n], l)] += its.Takes[l] - its.In[l]
+			}
+		}
+	}
 	// What a zone still gets or lacks passes between it and the room.
 	if !m.pod { // the plenums of a pod are the hall's
 		b.move(open, m.floor, -b.gains[m.floor])                       // it leaks near the ground
