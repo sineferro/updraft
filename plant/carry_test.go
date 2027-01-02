@@ -131,7 +131,8 @@ func TestAUnitKeepsItsFanAndItsCoil(t *testing.T) {
 		kind.Stores, kind.Ramp = new(5e5), new(30.)
 		p.Kinds.AirHandlers["crah"] = kind
 		for _, name := range more {
-			p.Rooms["hall"].AirHandlers[name] = AirHandler{Kind: "crah", Set: 20, Feed: "1-main", Water: &Water{Temperature: 8, Flow: 600}}
+			p.Rooms["hall"].AirHandlers[name] = AirHandler{Kind: "crah", Set: 20, Feed: "1-main",
+				Water: &Water{Temperature: 8, Flow: 600}}
 		}
 		return p
 	}
@@ -144,10 +145,10 @@ func TestAUnitKeepsItsFanAndItsCoil(t *testing.T) {
 	}
 	_, at, got, c := carried(t, m, s, with("crah0"))
 	is, fresh := got.Rooms[0].Air, at.Rooms[0].Air
-	if want := append(fresh.Speeds[:1:1], was.Speeds...); !slices.Equal(is.Speeds, want) {
+	if want := slices.Concat(fresh.Speeds[:1], was.Speeds); !slices.Equal(is.Speeds, want) {
 		t.Errorf("the fans turn at %v, not %v", is.Speeds, want)
 	}
-	if want := append(fresh.Metal[:1:1], was.Metal...); !slices.Equal(is.Metal, want) {
+	if want := slices.Concat(fresh.Metal[:1], was.Metal); !slices.Equal(is.Metal, want) {
 		t.Errorf("the coils are at %v, not %v", is.Metal, want)
 	}
 	if len(c.Other) != 0 || is.Room != was.Room {

@@ -438,7 +438,8 @@ func TestRedfishOfWhatTheRoostSays(t *testing.T) {
 		Probes: map[string]*plant.ProbeStatus{"front": {Temperature: &warm}, "draught": {Flow: &warm}}}
 	r := p.redfish()
 	for path, want := range map[string]map[string]any{
-		pduPath:                                {"SerialNumber": "S-1", "UserLabel": "left", "Manufacturer": "Example", "Model": "M", "PartNumber": "P"},
+		pduPath: {"SerialNumber": "S-1", "UserLabel": "left", "Manufacturer": "Example", "Model": "M",
+			"PartNumber": "P"},
 		manager:                                {"FirmwareVersion": "1.0", "ManagerType": "Service"},
 		pduPath + "/Outlets/1":                 {"OutletType": "IEC_60320_C13"},
 		pduPath + "/Sensors/temperature-front": {"Reading": warm, "ReadingType": "Temperature", "ReadingUnits": "Cel"},
