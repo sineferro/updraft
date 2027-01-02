@@ -821,7 +821,8 @@ func (p *share) hide(out Output) Output {
 	for _, r := range p.rooms {
 		was := out.Rooms[r.room[0]]
 		was.Aisles, was.Racks, was.Units, was.Machines = pick(was.Aisles, r.aisles), pick(was.Racks, r.racks),
-			pick(was.Units, r.units), nil
+			pick(was.Units, r.units),
+			pick(was.Machines, r.machines)
 		some.Rooms = append(some.Rooms, was)
 	}
 	return some

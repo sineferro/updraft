@@ -688,7 +688,7 @@ func (p *share) show(out *Output, from Output, hall bool) {
 		lay(aisles, r.own(), was.Aisles)
 		lay(racks, r.racks, was.Racks)
 		lay(units, r.units, was.Units)
-		if len(was.Machines) == len(r.machines) { // what the hall hands round is without them
+		if len(was.Machines) == len(r.machines) { // a pod may not have worked yet
 			lay(machines, r.machines, was.Machines)
 		}
 		if hall && !r.shell || !hall && p.pod == nil {

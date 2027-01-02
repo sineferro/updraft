@@ -920,3 +920,26 @@ func TestWhatPassesTheDevicesOfAPodIsTold(t *testing.T) {
 		near(t, rack+": past the devices", apart.Racks[rack].Leaks, whole.Racks[rack].Leaks, 1e-3)
 	}
 }
+
+// A pod that is lost is shown as it was collected last, with what passes its devices as it was then.
+func TestWhatPassesTheDevicesOfALostPodStays(t *testing.T) {
+	m := model(t, inPods(aHall(2, "cold", ""), 2))
+	s, out := rest(t, m)
+	whole := statusOf(t, m, s, out)
+	parts := split(t, m)
+	parts.become(t, s, out)
+	parts.far.lost[0] = true
+	s, out, err := parts.hall.Step(s, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := parts.parts(t)
+	all[0] = nil
+	if s, out, err = parts.hall.Collect(s, out, all); err != nil {
+		t.Fatal(err)
+	}
+	apart := statusOf(t, m, s, out)
+	for _, rack := range []string{"r1-1", "r2-10"} {
+		near(t, rack+": past the devices", apart.Racks[rack].Leaks, whole.Racks[rack].Leaks, 1e-3)
+	}
+}
