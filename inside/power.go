@@ -27,6 +27,9 @@ type Part struct {
 	LeaksFrom     float64 // C
 	Lowest        float64 // W that no cap takes it below while it works
 	Body          Body
+	// Die is what the chip and its package store, J/K, beside what its sink stores, which is Body. Without it, or with nothing
+	// Within the body, the sensor moves at once with the watts.
+	Die float64
 }
 
 // Mover is a fan or a pump. While it is on it draws Still + Turning speed^3, with the speed as a part of its highest.

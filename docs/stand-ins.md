@@ -25,7 +25,7 @@ has shown what it does, updraft assumes something. This page lists that for what
 | How the draw follows the clock | By a power of 2, unless a part has its own exponent. 1.5 to 2.5 follow from two sources, by the work |
 | Leakage | None, unless a part has a number for it. Then a straight line |
 | What a load does within a step | It is steady, or a swing whose amplitude and variance are given. Two swings know nothing of each other. No measurement of a feed that is fast enough to check this was found |
-| How many temperatures a part has | One, and a sensor above it by its watts. No short time of its own for a chip |
+| How many temperatures a part has | One, and a sensor above it by its watts. With `die` two, the die and its sink, and what a die stores is invented: no test of a real chip gives it |
 | What a plate or a heat sink gives to the air with no flow | One number, `ToAir`, to the air around the device and not to the air inside it. Known for one processor, and invented for all else |
 | How the exchange with the air follows the flow | By a power of 0.33. The tables of makers do not tell 0.33 from 0.8 |
 | How the exchange with a coolant follows the flow | Not at all, unless a stream has an exponent. Below 1 l/min that is off by up to 18 % |

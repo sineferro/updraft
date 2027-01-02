@@ -17,6 +17,7 @@ misses included.
 | T, C | temperature of a body, and the heat that it stores for each degree | C, J/K | `State`, `Body.Stores` |
 | P | heat put into it: its draw, or what a supply loses | W | `Power` |
 | R0 | from the sensor to the body, at any flow | K/W | `Body.Within` |
+| T_d, C_d | temperature of the die and its package, if it has one of its own, and the heat that it stores for each degree | C, J/K | `State.Dies`, `Part.Die` |
 | UA, UA1 | what a body passes to its stream for each degree: now, and at the full flow of its place | W/K | `Body.Passes` |
 | G0 | what it gives to the air around at any flow | W/K | `Body.ToAir` |
 | n | exponent of the flow in UA, and not in the whole resistance | 1 | `Stream.Exponent` |
@@ -52,6 +53,31 @@ misses included.
   G0 and C are invented** until somebody measures them, so no time to a limit is a promise.
 - **What speaks against one body:** a whole server warmed with a fast and a slow part, and was not at rest after 1200 s, where one
   body with its stated numbers needs about 500 s [7] (measured).
+
+### H1a. A die and its sink
+
+    C_d dT_d/dt = P - k (T_d - T),                              k = 1 / R0
+    C   dT/dt   = k (T_d - T) - g (T - t) - G0 (T - t_r)
+    sensor = T_d
+
+`twoBodies` and `cooling.pairStep` in `inside/body.go`. A part has this if it has both `Die` and a body with `Within`. Otherwise
+it is H1. T is the sink, which is the body of H1.
+
+- **From:** the balance of heat of two bodies with R0 between them (derived). So a step of P moves the sensor in the time of the
+  die, and then in that of the sink. At rest T_d = T + R0 P, which is the sensor of H1: a die changes the way and not the end.
+- **Solved exactly.** P, t and t_r stand still in a step. With x = (T_d, T), dx/dt = b - M x, G = g + G0 and M = (k / C_d,
+  -k / C_d; -k / C, (k + G) / C):
+
+      h = (k / C_d + (k + G) / C) / 2,    d = sqrt(((k / C_d - (k + G) / C) / 2)^2 + k^2 / (C_d C))
+      fast = h + d,    slow = (k G / (C_d C)) / fast
+      F(y) = (y(slow s) (fast - M) + y(fast s) (M - slow)) / (2 d)
+      x(s) = x + s F(phi) (b - M x),    mean of x = x + s F(psi) (b - M x)
+
+  phi and psi are those of H4, and s is here the length of the step. d > 0 always, so the two rates never meet. `slow` is a
+  product and not h - d, which would lose its digits. With G = 0 `slow` is 0, which needs no case of its own. A step without end
+  ends where H1 does. With G = 0 and P = 0 both take (C_d T_d + C T) / (C_d + C).
+- **Heat to the stream is g (mean T - t),** and to the air G0 (mean T - t_r), as in H1.
+- **C_d is invented** for any device. No test of a real chip gives it. Without `Die` the sensor jumps by R0 P.
 
 ### H2. From a body to its stream
 
@@ -113,14 +139,17 @@ digits.
   and steps of any length are one case. `Rest` uses the same functions with h without end.
 - **Heat is kept to rounding:** C (T(h) - T) = h (P - g (mean - t) - G0 (mean - t_r)) follows from phi = 1 - z psi. Test: 5000
   random devices, 8 steps each of 0.01 to 1e5 s, to 1e-9 of the heat moved, beside what a temperature of 53 bits cannot hold.
+  With a die the heat stored is that of both. In a very long step it is the 53 bits that limit it, as (g + G0) h multiplies the
+  last digit of a temperature. Test: 2000 devices with dies, steps of 1e-9 to 1e9 s.
 - **Nothing gets colder than its start and what comes in:** T(h) is a mean of T and of the value at rest, with weights that are
   not below 0, and t_past is one of t and the T_j. Held by the same test.
 - **The first stage is exact at any h.** What comes to the later ones is the mean over the step of what the earlier give, so their
   error is of the first order in h and in the change within a step. In a test device of 18 parts that goes from idle to full load,
   leaks and loses a fan, steps of 1 s differ from those of 0.1 s by at most 0.005 K, and steps of 10 s by 0.07 K.
 - **What is linked by the step:** the draw goes by the temperature at its start (leakage), and movers, caps and the room answer in
-  the next one. Leakage is refused if g_leak (R0 + 1 / s) is 0.5 or more at full flow (invented). At a lower flow it may still run
-  away; it follows the temperature to 150 C and no further (invented), so that nothing goes to infinity.
+  the next one. With a die that temperature is T_d, which is a state. Without one it is found from T and the watts, as it is at
+  rest for both. Leakage is refused if g_leak (R0 + 1 / s) is 0.5 or more at full flow (invented). At a lower flow it may still
+  run away; it follows the temperature to 150 C and no further (invented), so that nothing goes to infinity.
 - A loop or a room that takes the heat as told keeps it too, one step late. Its own link holds if h K / C of it stays below 1/4 or
   so.
 

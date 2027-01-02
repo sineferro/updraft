@@ -14,6 +14,8 @@ import (
 type State struct {
 	Parts    []float64 `json:"parts"`              // C, of the body of each
 	Supplies []float64 `json:"supplies,omitempty"` // the same
+	// Dies are those of the die of each part, if any part has one of its own. Of the others they are that of the body.
+	Dies []float64 `json:"dies,omitempty"`
 }
 
 // Output is what a device did in a step. Watts, flows and the temperatures of what passes are means over it, and those of parts
@@ -42,16 +44,28 @@ type Passing struct {
 
 // Start returns a device whose bodies are all at one temperature.
 func (m *Model) Start(temperature float64) State {
-	bodies := make([]float64, len(m.bodies))
-	for i := range bodies {
-		bodies[i] = temperature
+	all := make([]float64, m.temperatures())
+	for i := range all {
+		all[i] = temperature
 	}
-	return m.state(bodies)
+	return m.state(all)
 }
 
-func (m *Model) state(bodies []float64) State {
-	n := len(m.spec.Parts)
-	return State{Parts: bodies[:n:n], Supplies: bodies[n:]}
+// temperatures is how many a device has: one for each body, and then one for each part if any has a die.
+func (m *Model) temperatures() int {
+	if m.dies {
+		return len(m.bodies) + len(m.spec.Parts)
+	}
+	return len(m.bodies)
+}
+
+func (m *Model) state(all []float64) State {
+	n, b := len(m.spec.Parts), len(m.bodies)
+	state := State{Parts: all[:n:n], Supplies: all[n:b:b]}
+	if m.dies {
+		state.Dies = all[b:]
+	}
+	return state
 }
 
 // Step returns what becomes of a device in some seconds, more than 0, in which its input holds. It changes nothing that it was
@@ -62,21 +76,22 @@ func (m *Model) Step(state State, in Input, seconds float64) (State, Output, err
 	if err := m.check(in); err != nil {
 		return State{}, Output{}, err
 	}
-	if len(state.Parts) != len(m.spec.Parts) || len(state.Supplies) != len(m.spec.Supplies) {
+	if len(state.Parts) != len(m.spec.Parts) || len(state.Supplies) != len(m.spec.Supplies) ||
+		len(state.Dies) != m.temperatures()-len(m.bodies) {
 		return State{}, Output{}, errors.New("inside: the state is that of another device")
 	}
 	if !(seconds >= shortest && seconds <= longest) {
 		return State{}, Output{}, errors.New("inside: a step has 1e-9 to 1e9 seconds")
 	}
-	bodies := make([]float64, 0, len(m.bodies))
-	bodies = append(append(bodies, state.Parts...), state.Supplies...)
-	for _, at := range bodies {
+	all := make([]float64, 0, m.temperatures())
+	all = append(append(append(all, state.Parts...), state.Supplies...), state.Dies...)
+	for _, at := range all {
 		if !(math.Abs(at) < math.Inf(1)) {
 			return State{}, Output{}, errors.New("inside: a temperature of the state is no number")
 		}
 	}
-	out := m.advance(bodies, in, seconds)
-	return m.state(bodies), out, nil
+	out := m.advance(all, in, seconds)
+	return m.state(all), out, nil
 }
 
 const shortest, longest = 1e-9, 1e9 // s
@@ -130,30 +145,33 @@ func (m *Model) Rest(in Input) (State, Output, error) {
 	if err := m.check(in); err != nil {
 		return State{}, Output{}, err
 	}
-	state := m.Start(in.Edge.Air.Temperature)
-	bodies := append(append(make([]float64, 0, len(m.bodies)), state.Parts...), state.Supplies...)
-	before := make([]float64, len(bodies))
+	all := make([]float64, m.temperatures())
+	for i := range all {
+		all[i] = in.Edge.Air.Temperature
+	}
+	before := make([]float64, len(all))
 	// Only leakage, and by it the losses of the supplies, depends on temperatures, so without it the second round finds the
 	// first.
 	for range 1000 {
-		copy(before, bodies)
-		out := m.advance(bodies, in, math.Inf(1))
+		copy(before, all)
+		out := m.advance(all, in, math.Inf(1))
 		most := 0.0
-		for i, now := range bodies {
+		for i, now := range all {
 			if math.IsNaN(now) {
 				return State{}, Output{}, errors.New("inside: a part is given heat, and nothing takes it")
 			}
 			most = max(most, math.Abs(now-before[i]))
 		}
 		if most <= 1e-10 {
-			return m.state(bodies), out, nil
+			return m.state(all), out, nil
 		}
 	}
 	return State{}, Output{}, errors.New("inside: the device comes to no rest")
 }
 
 // advance takes the bodies through a step, and an endless one to their rest.
-func (m *Model) advance(bodies []float64, in Input, seconds float64) Output {
+func (m *Model) advance(all []float64, in Input, seconds float64) Output {
+	bodies, dies := all[:len(m.bodies)], all[len(m.bodies):]
 	parts, streams := len(m.spec.Parts), len(m.air)
 	around := in.Edge.Air.Temperature
 	var small [64]float64
@@ -168,6 +186,10 @@ func (m *Model) advance(bodies []float64, in Input, seconds float64) Output {
 	warmth := make([]Warmth, len(bodies))
 	for _, i := range m.leaking {
 		p := m.part(&in, i)
+		if p.split() && seconds < math.Inf(1) {
+			sensors[i] = min(dies[i], hottest)
+			continue
+		}
 		within := p.Body.Within
 		if in.Foul != nil {
 			within = float64(within * in.Foul[i])
@@ -188,7 +210,7 @@ func (m *Model) advance(bodies []float64, in Input, seconds float64) Output {
 		out.Edge.Speed = free / m.full
 	}
 
-	w := walk{m: m, in: &in, seconds: seconds, around: around, bodies: bodies, watts: watts, movers: out.Power.Movers,
+	w := walk{m: m, in: &in, seconds: seconds, around: around, bodies: bodies, dies: dies, watts: watts, movers: out.Power.Movers,
 		warmth: warmth}
 	for i := range m.air {
 		var heat float64
@@ -229,6 +251,7 @@ type walk struct {
 	in                    *Input
 	seconds, around       float64
 	bodies, watts, movers []float64
+	dies                  []float64 // of each part, if any has a die
 	warmth                []Warmth
 	shed                  float64 // W into the air around
 	strange               bool
@@ -236,7 +259,9 @@ type walk struct {
 	// The last body, as many are alike.
 	last                   Body
 	lastPasses, lastStream float64
+	lastWithin, lastDie    float64
 	cooling                cooling
+	pair                   pair
 }
 
 // body takes one body through the step, in a stream of a capacity in W/K, to which it would pass some W/K. It returns the watts
@@ -246,25 +271,54 @@ func (w *walk) body(i int, passes, capacity, inlet float64) float64 {
 	w.warmth[i].Inlet = inlet
 	if b.Stores == 0 {
 		w.bodies[i], w.warmth[i].Temperature = w.around, w.around
+		w.mirror(i)
 		w.shed += w.watts[i]
 		return 0
 	}
-	within := b.Within
-	if i < len(w.m.spec.Parts) && w.in.Foul != nil {
-		foul := w.in.Foul[i]
-		passes /= foul
-		within = float64(within * foul)
+	within, die := b.Within, 0.0
+	if i < len(w.m.spec.Parts) {
+		if p := &w.m.spec.Parts[i]; p.split() {
+			die = p.Die
+		}
+		if w.in.Foul != nil {
+			foul := w.in.Foul[i]
+			passes /= foul
+			within = float64(within * foul)
+		}
 	}
-	if b.Stores != w.last.Stores || b.ToAir != w.last.ToAir || passes != w.lastPasses || capacity != w.lastStream {
-		w.last, w.lastPasses, w.lastStream = *b, passes, capacity
+	split := die > 0
+	if b.Stores != w.last.Stores || b.ToAir != w.last.ToAir || die != w.lastDie || within != w.lastWithin ||
+		passes != w.lastPasses || capacity != w.lastStream {
+		w.last, w.lastDie, w.lastWithin, w.lastPasses, w.lastStream = *b, die, within, passes, capacity
 		w.cooling = b.cooling(grip(passes, capacity), w.seconds)
+		switch {
+		case split && w.seconds < math.Inf(1):
+			w.pair = twoBodies(die, b.Stores, within, w.cooling.grip+b.ToAir, w.seconds)
+		case split:
+			w.pair = pair{die: die, sink: b.Stores}
+		}
+	}
+	if split {
+		die, to, intoStream, intoAir := w.cooling.pairStep(&w.pair, within, w.dies[i], w.bodies[i], w.watts[i], inlet, w.around)
+		w.dies[i], w.bodies[i], w.warmth[i].Temperature = die, to, die
+		w.shed += intoAir
+		w.strange = w.strange || max(die, to) > hottest
+		return intoStream
 	}
 	to, intoStream, intoAir := w.cooling.step(w.bodies[i], w.watts[i], inlet, w.around)
 	w.bodies[i] = to
 	w.warmth[i].Temperature = to + float64(within*w.watts[i])
+	w.mirror(i)
 	w.shed += intoAir
 	w.strange = w.strange || to > hottest
 	return intoStream
+}
+
+// mirror keeps the die of a part that is one body with its sink.
+func (w *walk) mirror(i int) {
+	if i < len(w.dies) {
+		w.dies[i] = w.bodies[i]
+	}
 }
 
 // pass lets a stream pass its stages with a flow, as a part of its full one, that comes in at a temperature. Speed is the mean of
