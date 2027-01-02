@@ -558,6 +558,13 @@
             "description": "m3/s.",
             "type": "number"
           },
+          "layers": {
+            "description": "By height, from the bottom up, if it lies in more than one layer of air.",
+            "items": {
+              "$ref": "#/components/schemas/Layer"
+            },
+            "type": "array"
+          },
           "sensor": {
             "description": "C, what a sensor at its inlet sees.",
             "type": "number"
@@ -615,11 +622,38 @@
       },
       "AisleStatus": {
         "properties": {
+          "fromRoom": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "layers": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
           "push": {
+            "type": "number"
+          },
+          "supplied": {
             "type": "number"
           },
           "temperature": {
             "type": "number"
+          },
+          "toRacks": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "up": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -1146,6 +1180,23 @@
         },
         "required": [
           "runs"
+        ],
+        "type": "object"
+      },
+      "Layer": {
+        "properties": {
+          "share": {
+            "description": "Of the device, 0 to 1.",
+            "type": "number"
+          },
+          "temperature": {
+            "description": "C, of what its parts breathe there.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "temperature",
+          "share"
         ],
         "type": "object"
       },
@@ -1828,6 +1879,37 @@
         ],
         "type": "object"
       },
+      "RackLayerStatus": {
+        "properties": {
+          "behind": {
+            "type": "number"
+          },
+          "gives": {
+            "type": "number"
+          },
+          "hotShare": {
+            "type": "number"
+          },
+          "inlet": {
+            "type": "number"
+          },
+          "out": {
+            "type": "number"
+          },
+          "takes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "inlet",
+          "takes",
+          "hotShare",
+          "behind",
+          "out",
+          "gives"
+        ],
+        "type": "object"
+      },
       "RackStatus": {
         "properties": {
           "behind": {
@@ -1835,6 +1917,12 @@
           },
           "door": {
             "type": "number"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/RackLayerStatus"
+            },
+            "type": "array"
           },
           "out": {
             "type": "number"
@@ -1901,11 +1989,26 @@
             },
             "type": "object"
           },
+          "layers": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
           "outOfRange": {
             "type": "boolean"
           },
           "temperature": {
             "type": "number"
+          },
+          "units": {
+            "type": "integer"
+          },
+          "up": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
           }
         },
         "required": [

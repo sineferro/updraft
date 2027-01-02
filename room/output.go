@@ -65,9 +65,28 @@ func (m *Model) outputRack(r int, air *behind, in Input, f *flows, now []float64
 		}
 		if in.Machines[i].In {
 			got.Air, got.Intake = m.spec.Machines[i].Face.Air(in.Machines[i].Speed, got.Push, got.Inlet, behind)
+			got.Air.Layers = m.atHeights(i, in.Machines[i].Speed, got.Push, inlets[:m.layers], behinds[:m.layers])
 		}
 		out.Machines[i] = got
 	}
+}
+
+// atHeights returns what a machine breathes in each layer that it has a part of, and nil if that is one or nothing says where
+// it is.
+func (m *Model) atHeights(i int, speed, push float64, inlets, behinds []float64) (all []edge.Layer) {
+	if m.spec.Machines[i].Layers == nil {
+		return nil
+	}
+	for l, part := range m.parts[i] {
+		if part > 0 {
+			air, _ := m.spec.Machines[i].Face.Air(speed, push, inlets[l], behinds[l])
+			all = append(all, edge.Layer{Temperature: air.Temperature, Share: part})
+		}
+	}
+	if len(all) < 2 {
+		return nil
+	}
+	return all
 }
 
 // indices returns the two measures of a hall. The air that units give has the temperature given.

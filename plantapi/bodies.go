@@ -124,6 +124,13 @@ type Air struct {
 	Temperature float64 `json:"temperature" doc:"C, of what its parts breathe."`
 	Sensor      float64 `json:"sensor" doc:"C, what a sensor at its inlet sees."`
 	Stream
+	Layers []Layer `json:"layers,omitempty" doc:"By height, from the bottom up, if it lies in more than one layer of air."`
+}
+
+// Layer is the part of a device that lies in one layer of air.
+type Layer struct {
+	Temperature float64 `json:"temperature" doc:"C, of what its parts breathe there."`
+	Share       float64 `json:"share" doc:"Of the device, 0 to 1."`
 }
 
 // Coolant is what one circuit of a device is given.
@@ -155,7 +162,11 @@ type Branch struct {
 
 // InOf is what updraft gives a device, as a body.
 func InOf(in edge.In) In {
-	of := In{Air: Air{in.Air.Temperature, in.Air.Sensor, Stream(in.Air.Stream)}, Coolant: []Coolant{}}
+	of := In{Air: Air{Temperature: in.Air.Temperature, Sensor: in.Air.Sensor, Stream: Stream(in.Air.Stream)},
+		Coolant: []Coolant{}}
+	for _, l := range in.Air.Layers {
+		of.Air.Layers = append(of.Air.Layers, Layer(l))
+	}
 	for _, c := range in.Coolant {
 		of.Coolant = append(of.Coolant, Coolant{c.Temperature, Stream(c.Stream)})
 	}
@@ -165,6 +176,9 @@ func InOf(in edge.In) In {
 // Edge is the body as updraft has it.
 func (in In) Edge() edge.In {
 	of := edge.In{Air: edge.Air{Temperature: in.Air.Temperature, Sensor: in.Air.Sensor, Stream: edge.Stream(in.Air.Stream)}}
+	for _, l := range in.Air.Layers {
+		of.Air.Layers = append(of.Air.Layers, edge.Layer(l))
+	}
 	for _, c := range in.Coolant {
 		of.Coolant = append(of.Coolant, edge.Coolant{Temperature: c.Temperature, Stream: edge.Stream(c.Stream)})
 	}

@@ -39,9 +39,9 @@ UPS       kW    ON    CHARGE  BRIDGES
 critical  44.7  feed  100 %   7m12.6s
 
 ROOM      C  PUSH Pa  FLOW m3/s  RETURN C  kW
-small     28.9
-  a/rear  25.9  0.0
-  b/rear  25.9  0.0
+small     23.0
+  a/rear  26.2  0.0
+  b/rear  26.2  0.0
   cold    20.0  58.6
   crah1   20.0    1.80  28.9  19.8
   crah2   20.0    1.80  28.9  19.8
@@ -55,4 +55,4 @@ facility     2     9.9
 RACK      kW   INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
 r1 to r4  9.7  20.0     204 %  25.9               n1/cpu1       63.5
 
-numbers in the roost: 86 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 44
+numbers in the roost: 87 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 43

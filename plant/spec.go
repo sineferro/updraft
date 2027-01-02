@@ -386,6 +386,8 @@ type RackKind struct {
 	ByMix bool `yaml:"byMix"`
 	// What its pipes cost the coolant of its devices. Nothing if it is left out.
 	Manifold *Drop `yaml:"manifold"`
+	// Rack units that it has, which say how high the layers of air of its hall lie. 42 if it is left out.
+	Units int `yaml:"units,omitempty"`
 }
 
 // Drop is what coolant loses on a way, by one point of it.
@@ -462,6 +464,11 @@ type AirHandlerKind struct {
 	Stores *float64 `yaml:"stores"`
 	// s that its fan takes from standing to full speed, and back. 0 for at once. 30 if it is left out.
 	Ramp *float64 `yaml:"ramp"`
+	// mm above the floor that the racks stand on at which it draws air in, which counts in a hall without a ceiling. 2000 if
+	// it is left out.
+	Draws *float64 `yaml:"draws"`
+	// The same for where it blows air out, in a hall without a floor. 300 if it is left out.
+	Blows *float64 `yaml:"blows"`
 }
 
 // LoopKind is what drives and cools a loop.

@@ -366,7 +366,7 @@ func TestARackIsAsBadAsItsWorstDevice(t *testing.T) {
 	acts := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 30s\n"+
 		"acts: [{at: 1s, do: fan/off, of: \"row2-1/n1/fan{1..3}\"}]\n")
 	text, _ := run(t, exitcode.Done, on("run", hall, acts)...)
-	for _, line := range []string{"\nrow2-1            11.1  22.4     75 % ", "\nrow2-2 to row2-4  11.1  22.4     97 % "} {
+	for _, line := range []string{"\nrow2-1            11.1  22.2     75 % ", "\nrow2-2 to row2-4  11.1  22.2     97 % "} {
 		if !strings.Contains(text, line) {
 			t.Errorf("%q is not in\n%s", line, text)
 		}

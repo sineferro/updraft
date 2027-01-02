@@ -97,13 +97,16 @@ func Build(from *plantfile.Plant) (*Built, error) {
 			return nil, err
 		}
 	}
+	idle := b.idleHeights()
 	model, err := plant.New(b.out)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", ErrRefused, b.there(err.Error()))
 	}
 	filled := make([]plant.Filled, 0, len(from.Filled))
 	for _, f := range from.Filled {
-		filled = append(filled, plant.Filled{Place: "/" + strings.TrimPrefix(f.Place, "/"), Is: f.Is})
+		if at := "/" + strings.TrimPrefix(f.Place, "/"); !idle[at] {
+			filled = append(filled, plant.Filled{Place: at, Is: f.Is})
+		}
 	}
 	filled = slices.Concat(filled, b.physicsFilled(), b.devicesFilled(), model.Filled())
 	return &Built{Plant: b.out, Model: model, Filled: filled,

@@ -285,6 +285,8 @@ func (m *Model) check(s *State) error {
 			good = good && part(supply.Used) && (supply.Limit == nil || goodLimit(supply.Limit))
 		}
 		good = good && finite(d.Caps...) // package inside judges the rest
+		good = good && len(d.Air.Layers) <= room.MostLayers &&
+			!slices.ContainsFunc(d.Air.Layers, func(l edge.Layer) bool { return !finite(l.Temperature) || !part(l.Share) })
 	}
 	for i := range s.Rooms {
 		r, h := &s.Rooms[i], &m.rooms[i]

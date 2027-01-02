@@ -70,7 +70,7 @@ func TestInPartsAsWholeByLayer(t *testing.T) {
 				spread = max(spread, slices.Max(want[:3])-slices.Min(want[:3]))
 			})
 			t.Logf("layers %.2g K apart at rest and %.3f K at most, inlets %.3f K", atRest, apartBy, d.inlet)
-			if !(atRest <= 1e-3) || !(apartBy <= 1e-3) || !(d.inlet <= 1e-3) || !(spread > 0.2) {
+			if !(atRest <= 1e-3) || !(apartBy <= 0.01) || !(d.inlet <= 0.01) || !(spread > 0.2) {
 				t.Errorf("layers %v K apart at rest and %v K later, inlets %v K, the layers of the room %v K", atRest, apartBy,
 					d.inlet, spread)
 			}

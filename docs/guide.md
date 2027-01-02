@@ -35,7 +35,7 @@ racks that are alike. [roost's reference](https://github.com/sineferro/roost/blo
 ```console
 $ updraft check --roost examples/roost hall
 hall: feeds 3, rooms 1, devices 200, loops 2
-numbers in the roost: 250 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 102
+numbers in the roost: 250 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 100
 /devices/liquid-tray/parts/gpu{1..4}/die: left out, so their sensors jump with the load
 /devices/node/movers/fan{1..4}/curve: left out, so they follow the default curve, which is invented
 /devices/node/parts/cpu{1..2}, gpu{1..4}/die: left out, so their sensors jump with the load
@@ -61,13 +61,13 @@ b        154.8  63 %  never        never
 cooling  15.9
 ...
 RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid            42.5  23.9            23.9               t1/gpu1       72.8
-row1-1 to row1-4  11.1  23.4     100 %  43.0               n1/gpu1       65.8
-row2-1 to row2-4  11.1  22.4     97 %   42.7      11.3     n1/gpu1       65.5
-row3-1 to row3-4  11.1  22.4     101 %  41.6               n1/gpu1       65.1
-row4-1 to row4-4  11.1  22.4     98 %   42.6      11.4     n1/gpu1       65.4
-row5-1 to row5-4  11.1  22.3     99 %   42.5               n1/gpu1       65.3
-row6-1 to row6-4  11.1  22.6     96 %   43.0      11.2     n1/gpu1       65.8
+liquid            42.5  23.8            24.0               t1/gpu1       72.8
+row1-1 to row1-4  11.1  24.8     100 %  43.0               n5/gpu1       66.6
+row2-1 to row2-4  11.1  22.2     97 %   42.6      11.2     n5/gpu1       65.4
+row3-1 to row3-4  11.1  22.4     101 %  41.6               n5/gpu1       65.1
+row4-1 to row4-4  11.1  22.4     98 %   42.5      11.4     n5/gpu1       65.4
+row5-1 to row5-4  11.1  22.2     99 %   42.4               n5/gpu1       65.3
+row6-1 to row6-4  11.1  22.4     96 %   42.8      11.1     n5/gpu1       65.7
 ...
 ```
 
@@ -118,29 +118,31 @@ contained cold aisle of the rows 3 and 4, to help.
 
 ```console
 $ updraft run --roost examples/roost hall examples/scenarios/lost-air-handler.yaml
-AT     WHAT              OF
-1m     > airHandler/off  hall/unit-3
-11m    > aisle/open      hall/cold-3
-11m1s  inlet/over-limit  row3-1/n1, row3-1/n2, row3-1/n3 and 29 more
+AT     WHAT               OF
+1m     > airHandler/off   hall/unit-3
+1m7s   inlet/over-limit   row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
+11m    > aisle/open       hall/cold-3
+11m1s  inlet/over-limit   row3-1/n5, row3-1/n6, row3-1/n7 and 13 more
 ...
 RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid            42.5  25.4            25.1               t1/gpu1       72.9
-row1-1 to row1-4  11.1  24.2     100 %  43.7               n1/gpu1       66.5
-row2-1 to row2-4  11.1  22.5     97 %   42.8      11.3     n1/gpu1       65.6
-row3-1 to row3-4  11.1  25.3     100 %  44.1               n1/gpu1       66.9
-row4-1 to row4-4  11.1  22.9     97 %   42.6      11.5     n1/gpu1       65.4
-row5-1 to row5-4  11.1  22.7     97 %   43.1               n1/gpu1       66.0
-row6-1 to row6-4  11.1  23.0     95 %   43.6      11.3     n1/gpu1       66.5
+liquid            42.5  24.8            24.9               t1/gpu1       72.9
+row1-1 to row1-4  11.1  26.1     100 %  43.4               n5/gpu1       67.3
+row2-1 to row2-4  11.1  22.2     97 %   42.6      11.2     n1/gpu1       65.5
+row3-1 to row3-4  11.1  28.3     100 %  44.3               n5/gpu1       68.7
+row4-1 to row4-4  11.1  23.7     97 %   43.1      11.6     n5/gpu1       66.3
+row5-1 to row5-4  11.1  22.6     97 %   42.9               n5/gpu1       65.9
+row6-1 to row6-4  11.1  22.8     95 %   43.3      11.1     n5/gpu1       66.3
 ...
 ```
 
 Do not plan by such times: a room that a run calls out of range has no answer at all, and in others they were off by
 many times against real rooms, see [the comparisons](math/room.md#compared-with-what-others-published).
 
-No inlet passes its limit, 25 C in this file, while the cold aisle stays contained: the fans of the servers follow their curves,
-draw less air than at full speed, and two units give enough. The open row 1 comes nearest, at 24.2 C. To open the aisle gives the
-others air back, and pushes row 3 over the limit. [When an air handler is lost](containment-and-doors.md) has more on what
-containment and doors do.
+Seven seconds after the unit stops, the upper machines of the open row 1 pass their limit, 25 C in this file: what comes back
+over the row falls on the highest that stand there. No other inlet passes it while the cold aisle stays contained, as the fans of
+the servers follow their curves, draw less air than at full speed, and two units give enough. To open the aisle gives the others
+air back, and pushes row 3 over the limit. [When an air handler is lost](containment-and-doors.md) has more on what containment
+and doors do.
 
 ## The pumps are lost
 
@@ -174,8 +176,10 @@ AT     WHAT               OF
 1m     chiller/stopped    facility/1, facility/2
 3m     > feed/on          mechanical
 8m     chiller/runs       facility/1, facility/2
-8m33s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
-9m46s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
+8m25s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 25 more
+8m27s  inlet/over-limit   r1/n8, r2/n8, r3/n8, r4/n8
+9m58s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 25 more
+10m    inlet/under-limit  r1/n8, r2/n8, r3/n8, r4/n8
 11m    chiller/full       facility/1, facility/2
 ...
 ```
@@ -253,10 +257,10 @@ A cord that names the PDU gets a free outlet, from the bank with the most free o
 
 ```console
 $ updraft run --roost examples/roost pdus examples/scenarios/lost-pdu.yaml
-AT      WHAT            OF
-1m      > feed/off      r1-a
-4m5.6s  breaker/opened  r1-b/bank1, r1-b/bank2
-4m5.6s  device/dark     r1/n1, r1/n2, r1/n4 and 3 more
+AT       WHAT            OF
+1m       > feed/off      r1-a
+4m18.2s  breaker/opened  r1-b/bank1, r1-b/bank2
+4m18.2s  device/dark     r1/n1, r1/n2, r1/n4 and 3 more
 ...
 PDU   kW   BANKS             OUTLETS IN USE  SWITCHED OFF  AMPERES
 r1-a  0.0  dark, dark, dark  8 of 24                       L1 0.0, L2 0.0, L3 0.0

@@ -5,9 +5,9 @@ pdu         67.6  75 %  never        never
 pumps       6.7
 
 ROOM       C  PUSH Pa  FLOW m3/s  RETURN C  kW
-small      29.1
-  a/rear   25.9  0.0
-  b/rear   25.9  0.0
+small      23.0
+  a/rear   26.2  0.0
+  b/rear   26.2  0.0
   c/front  29.1  0.0
   c/rear   29.1  0.0
   cold     20.0  58.6
@@ -16,14 +16,14 @@ small      29.1
 
 LOOP      SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
 facility  12.0      13.4      711.1       136.8     100 %  68.5
-plates    32.0      38.5      64.6        135.5     100 %  28.3
+plates    32.0      38.5      64.6        135.5     100 %  28.2
 
 CHILLERS OF  COOL  DRAW kW
 facility     2     17.1
 
 RACK      kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid    28.8  29.1            29.1               t1/gpu1       65.0
-r1 to r4  9.7   20.0     204 %  25.9               n1/cpu1       63.5
+liquid    28.8  23.0            29.1               t1/gpu1       64.9
+r1 to r4  9.7   20.0     204 %  25.9               n8/cpu1       63.5
 
 PROBE        C     AT
 r1-front     20.0  r1 front U18
@@ -36,4 +36,4 @@ r4-front     20.0  r4 front U18
 r4-rear      27.0  r4 rear U18
 under-floor  20.0  small floor
 
-numbers in the roost: 131 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 71
+numbers in the roost: 132 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 70

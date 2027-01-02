@@ -106,7 +106,12 @@ type BreakerStatus struct {
 
 // RoomStatus is the air of a room.
 type RoomStatus struct {
-	Temperature float64                      `json:"temperature"` // of the open room
+	Temperature float64 `json:"temperature"` // of the open room
+	// What follows up to Up is there in a hall with layers of air: its height in rack units, the temperatures of the open
+	// room from the bottom up, and the m3/s that go from each layer into the one above.
+	Units       int                          `json:"units,omitempty"`
+	Layers      []float64                    `json:"layers,omitempty"`
+	Up          []float64                    `json:"up,omitempty"`
 	Aisles      map[string]*AisleStatus      `json:"aisles,omitempty"`
 	AirHandlers map[string]*AirHandlerStatus `json:"airHandlers,omitempty"`
 	// There is no answer for it now, see the event RoomOutOfRange. Temperatures stop at -40 and 100 C.
@@ -117,6 +122,24 @@ type RoomStatus struct {
 type AisleStatus struct {
 	Temperature float64 `json:"temperature"`
 	Push        float64 `json:"push"` // Pa by which it helps the devices
+	// What follows is there in a hall with layers of air, from the bottom up, flows in m3/s. In each layer what comes from the
+	// room and from below, less what goes up, is what goes to the racks, with what is supplied at the bottom, or at the top of
+	// a hot aisle.
+	Layers   []float64 `json:"layers,omitempty"`   // C
+	Up       []float64 `json:"up,omitempty"`       // into the layer above
+	Supplied *float64  `json:"supplied,omitempty"` // from the floor, and of a hot aisle below 0, as it leaves
+	FromRoom []float64 `json:"fromRoom,omitempty"`
+	ToRacks  []float64 `json:"toRacks,omitempty"` // below 0 from them
+}
+
+// RackLayerStatus is one layer of a rack. Flows are in m3/s.
+type RackLayerStatus struct {
+	Inlet    float64 `json:"inlet"`    // C
+	Takes    float64 `json:"takes"`    // from the cold side
+	HotShare float64 `json:"hotShare"` // of it that is from the hot side
+	Behind   float64 `json:"behind"`   // C
+	Out      float64 `json:"out"`      // C
+	Gives    float64 `json:"gives"`    // to the hot side, below 0 from it
 }
 
 // AirHandlerStatus is what an air handler does.
@@ -137,6 +160,8 @@ type RackStatus struct {
 	Behind float64  `json:"behind"`         // C, before a door
 	Out    float64  `json:"out"`            // C, after it
 	Door   *float64 `json:"door,omitempty"` // W to the water of the door
+	// Layers is from the bottom up, in a hall with layers of air.
+	Layers []RackLayerStatus `json:"layers,omitempty"`
 }
 
 // DeviceStatus is what a device does and gets.
@@ -329,7 +354,10 @@ func (m *Model) Status(s State, out Output) (Status, error) {
 		status := &RoomStatus{Temperature: result.Room, OutOfRange: result.OutOfRange, Aisles: map[string]*AisleStatus{},
 			AirHandlers: map[string]*AirHandlerStatus{}}
 		for n, a := range h.aisles {
-			status.Aisles[a.name] = &AisleStatus{result.Aisles[n].Temperature, result.Aisles[n].Push}
+			status.Aisles[a.name] = aisleStatus(result.Aisles[n], h.spec.Aisles[n].Hot)
+		}
+		if result.Layers != nil {
+			status.Units, status.Layers, status.Up = m.units(i), temperatures(result.Layers), rising(result.Layers)
 		}
 		for n, u := range h.units {
 			d := result.Units[n]
@@ -362,7 +390,41 @@ func rackStatus(result room.RackOutput, door bool) *RackStatus {
 	if door {
 		status.Door = &result.Heat
 	}
+	for _, l := range result.Layers {
+		status.Layers = append(status.Layers, RackLayerStatus(l))
+	}
 	return status
+}
+
+func aisleStatus(result room.AisleOutput, hot bool) *AisleStatus {
+	status := &AisleStatus{Temperature: result.Temperature, Push: result.Push}
+	if result.Layers == nil {
+		return status
+	}
+	supplied := result.Supplied
+	if hot { // it leaves
+		supplied = -supplied
+	}
+	status.Layers, status.Up, status.Supplied = temperatures(result.Layers), rising(result.Layers), &supplied
+	for _, l := range result.Layers {
+		status.FromRoom, status.ToRacks = append(status.FromRoom, l.FromRoom), append(status.ToRacks, l.ToRacks)
+	}
+	return status
+}
+
+func temperatures(layers []room.LayerOutput) (all []float64) {
+	for _, l := range layers {
+		all = append(all, l.Temperature)
+	}
+	return all
+}
+
+// rising is what goes up between the layers. Nothing goes on from the top one.
+func rising(layers []room.LayerOutput) (all []float64) {
+	for _, l := range layers[:len(layers)-1] {
+		all = append(all, l.Up)
+	}
+	return all
 }
 
 func upsStatus(ups *backup.UPS, state *backup.State, gives float64) *UPSStatus {

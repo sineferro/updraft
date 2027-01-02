@@ -221,6 +221,13 @@ the one temperature of the equations above. The space behind the machines of a r
 part of machine i that is in layer l (`Machine.Layers`), 1 / L in each for one of no known place. The flows in all are those of
 R1 to R4. All of this is **ours**.
 
+**Heights in a plant.** All layers of a hall are as high: the hall is as high as its highest rack in rack units of 44.45 mm, or
+42 units with none, and layer l has the units above (l - 1) U / L up to l U / L. A rack has 42 units unless its kind says
+otherwise, or its highest device stands higher. A device has `w` by the units that it takes, and one of no known unit 1 / L. An
+air handler draws from and blows into the layer of its `draws` and `blows`, mm above the floor that the racks stand on, 2000
+and 300 if left out, both invented: `min(L - 1, floor(z L / (44.45 U)))` counted from 0. A device with parts in several layers
+is told the air of each with its share (`edge.Air.Layers`). `Model.heights`.
+
 ### R10. Machines by layer
 
 A machine takes f w(i, l) from layer l of its cold side and gives its exhaust heat in the same parts. Its inlet is

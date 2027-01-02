@@ -107,6 +107,7 @@ type rack struct {
 	spec         Rack
 	kind         room.Rack // its leak and its share of hot air
 	gap          float64
+	high         int // rack units that it has
 	manifold     *Drop
 	room, inRoom int
 	door         *DoorKind
@@ -137,12 +138,13 @@ type hall struct {
 }
 
 type unit struct {
-	name  string
-	set   float64
-	speed float64
-	fan   float64 // W
-	feed  int
-	water supplyOf
+	name         string
+	set          float64
+	speed        float64
+	fan          float64 // W
+	feed         int
+	water        supplyOf
+	draws, blows float64 // mm, where that counts
 }
 
 type circuit struct {
@@ -786,6 +788,23 @@ func (c *compiler) airHandler(h *hall, at int, u entry[AirHandler], place string
 	if kind.Stores != nil && !(stores >= 0 && stores <= 1e9) || !(ramp >= 0 && ramp <= 1e6) {
 		return errors.New("its kind: stores from 0 to 1e9 J/K, and a ramp from 0 to 1e6 s")
 	}
+	for _, at := range []struct {
+		name  string
+		given *float64
+		is    float64 // if it is left out
+		count bool
+		to    *float64
+	}{
+		{"/draws", kind.Draws, 2000, h.spec.Ceiling == nil, &made.draws},
+		{"/blows", kind.Blows, 300, h.spec.Floor == nil, &made.blows},
+	} {
+		switch {
+		case at.given != nil && !(*at.given >= 0 && *at.given <= mostHeight):
+			return errors.New("its kind: draws and blows from 0 to 20000 mm")
+		case at.count && h.spec.Layers > 1:
+			*at.to = c.or(place+at.name, at.given, at.is)
+		}
+	}
 	h.units = append(h.units, made)
 	h.spec.Units = append(h.spec.Units, room.Unit{Flow: kind.Flow, Standing: kind.Standing, Fan: kind.Fan, Coil: coil,
 		Stores: stores, Ramp: ramp})
@@ -821,6 +840,12 @@ func (c *compiler) rack(r entry[Rack], i int) (rack, error) {
 	h := &c.m.rooms[made.room]
 	at := "/kinds/racks/" + r.spec.Kind
 	made.gap, made.manifold = kind.Gap, kind.Manifold
+	if made.high = kind.Units; made.high == 0 {
+		made.high = usualUnits
+	}
+	if made.high < 1 || made.high > mostUnits {
+		return made, fmt.Errorf("its kind: units from 1 to %d", mostUnits)
+	}
 	made.kind = room.Rack{Leak: c.or(at+"/leak", kind.Leak, 0.016), ByMix: kind.ByMix}
 	if made.kind.Cold, err = h.byAisle.findOr("aisle", numbered(r.spec.Cold, r.number), room.Open); err != nil {
 		return made, fmt.Errorf("cold: %w", err)
@@ -1073,10 +1098,60 @@ func (c *compiler) stand(made *device, in *rack, aside bool) {
 	h.spec.Machines = append(h.spec.Machines, room.Machine{Rack: in.inRoom, Face: made.kind.face, Gap: in.gap})
 }
 
+// heights places the machines and air handlers of a hall in its layers of air, which all are as high as those of the others:
+// the hall is as high as its highest rack.
+func (m *Model) heights(at int) {
+	h := &m.rooms[at]
+	layers := h.spec.Layers
+	if layers < 2 || layers > room.MostLayers {
+		return
+	}
+	top := m.units(at)
+	for n, d := range h.machines {
+		if units := m.devices[d].units; units[0] != 0 {
+			h.spec.Machines[n].Layers = byUnits(units, top, layers)
+		}
+	}
+	for n, u := range h.units {
+		layer := func(mm float64) int {
+			return min(layers-1, int(float64(mm*float64(layers))/float64(unitHigh*float64(top))))
+		}
+		h.spec.Units[n].Draws, h.spec.Units[n].Blows = layer(u.draws), layer(u.blows)
+	}
+}
+
+// units is how many rack units high a hall is.
+func (m *Model) units(at int) (top int) {
+	for _, r := range m.rooms[at].racks {
+		top = max(top, m.racks[r].high)
+	}
+	for _, d := range m.devices {
+		if d.room == at && d.rack != none {
+			top = max(top, d.units[1])
+		}
+	}
+	if top == 0 {
+		return usualUnits
+	}
+	return top
+}
+
+// byUnits returns the part of the units from the first to the last that lies in each layer of a hall of some units.
+func byUnits(units [2]int, top, layers int) []float64 {
+	from, to := float64(units[0]-1), float64(units[1])
+	part := make([]float64, layers)
+	for l := range part {
+		low, high := float64(l*top)/float64(layers), float64((l+1)*top)/float64(layers)
+		part[l] = max(min(to, high)-max(from, low), 0) / (to - from)
+	}
+	return part
+}
+
 // finish makes the models of rooms and loops, now that all is in its place.
 func (c *compiler) finish() error {
 	for i := range c.m.rooms {
 		h := &c.m.rooms[i]
+		c.m.heights(i)
 		var err error
 		if h.model, err = room.New(h.spec); err != nil {
 			names := map[string][]string{"aisle": namesOf(h.aisles)}

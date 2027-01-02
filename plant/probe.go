@@ -13,10 +13,14 @@ import (
 	"github.com/sineferro/updraft/room"
 )
 
-// mostUnits is how many rack units a rack may have, and rackUnit how high one is, m.
+// mostUnits is how many rack units a rack may have, usualUnits how many it has if nothing says, unitHigh and mostHeight are
+// in mm, and rackUnit is how high a unit is, m.
 const (
-	mostUnits = 100
-	rackUnit  = 0.04445
+	mostUnits  = 100
+	rackUnit   = 0.04445
+	usualUnits = 42
+	unitHigh   = 44.45
+	mostHeight = 20000.
 )
 
 type probe struct {

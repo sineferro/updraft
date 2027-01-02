@@ -193,13 +193,21 @@ func BenchmarkHall320(b *testing.B) {
 	for _, c := range []struct {
 		name, contained string
 		turning         bool
-	}{{"open", "", false}, {"contained", "cold", false}, {"open-turning", "", true}, {"contained-turning", "cold", true}} {
+		layers          int
+	}{{"open", "", false, 1}, {"contained", "cold", false, 1}, {"open-turning", "", true, 1},
+		{"contained-turning", "cold", true, 1},
+		{"layered-open", "", false, 3}, {"layered-contained", "cold", false, 3}, {"layered-open-turning", "", true, 3},
+		{"layered-contained-turning", "cold", true, 3}} {
 		b.Run(c.name, func(b *testing.B) {
-			p := aHall(4, c.contained, "")
+			p := layered(aHall(4, c.contained, ""), c.layers)
 			for name, r := range p.Racks {
 				d := r.Devices["n{1..10}"]
 				d.Speed = nil
-				r.Devices = map[string]Device{"n{1..8}": d}
+				r.Devices = map[string]Device{}
+				for n := range 8 { // up the rack, so that they lie in all layers
+					d.RU = 5*n + 1
+					r.Devices["n"+digits(n+1)] = d
+				}
 				p.Racks[name] = r
 			}
 			m := model(b, p)
