@@ -247,3 +247,64 @@ func TestPowerChanged(t *testing.T) {
 		}
 	}
 }
+
+// A later switch of an outlet takes back the "on" that a power cycle still has for it, and nothing else that waits.
+func TestALaterSwitchEndsAPowerCycle(t *testing.T) {
+	cycle := func(of string) []Timed {
+		return []Timed{outlet("feed/off", of, 0), outlet("feed/on", of, 5*time.Second)}
+	}
+	two := append(cycle("p/1"), cycle("p/2")...)
+	for _, c := range []struct {
+		name  string
+		later Timed
+		want  []bool
+	}{
+		{"off", outlet("feed/off", "p/1", 0), []bool{false, true, true, true}},
+		{"of all of the PDU", outlet("feed/off", "p", 0), []bool{false, false, true, true}},
+		{"of another outlet", outlet("feed/off", "p/3", 0), []bool{true, true, false, true}},
+	} {
+		h := managedAt(t)
+		pass(t, h, 1)
+		for _, acts := range [][]Timed{two, {c.later}} {
+			if _, err := h.DoAll(acts); err != nil {
+				t.Fatal(err)
+			}
+		}
+		pass(t, h, 5)
+		if got := on(t, h); !slices.Equal(got, c.want) {
+			t.Errorf("%s: outlets %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// A second cycle puts off the "on" of the first, and the operator's own schedule is not the PDU's to end. Both hold after a
+// restore too.
+func TestWhatAPowerCycleLeavesToWait(t *testing.T) {
+	h := managedAt(t)
+	pass(t, h, 1)
+	if _, err := h.Later(h.Now().Add(time.Hour), off2()); err != nil {
+		t.Fatal(err)
+	}
+	cycle := []Timed{outlet("feed/off", "p/1", 0), outlet("feed/on", "p/1", 5*time.Second)}
+	for range 2 {
+		if _, err := h.DoAll(cycle); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s, _ := h.Schedule(); len(s.Entries) != 2 {
+		t.Fatalf("schedule %+v", s)
+	}
+	taken, err := h.Snapshot()
+	if err == nil {
+		_, err = h.Restore(taken.Snapshot)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.DoAll([]Timed{outlet("feed/on", "p", 0)}); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := h.Schedule(); len(s.Entries) != 1 || s.Entries[0].Acts[0].Do != off2().Do {
+		t.Fatalf("schedule %+v", s)
+	}
+}

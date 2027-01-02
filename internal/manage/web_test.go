@@ -302,6 +302,34 @@ func TestRedfishPowerCycle(t *testing.T) {
 	}
 }
 
+// An outlet that is switched off while it is cycled stays off, by either face.
+func TestOffAfterAPowerCycleStaysOff(t *testing.T) {
+	s := faces(t, "a1")
+	act := outlet2 + "/Actions/Outlet.PowerControl"
+	for name, off := range map[string]func(){
+		"redfish": func() {
+			if status, code := s.post("a1", act, `{"PowerState":"Off"}`); status != 204 {
+				t.Fatal(status, code)
+			}
+		},
+		"snmp": func() {
+			if err := set(t, s.m, "a1", map[string]int{outletCommand + "2": 2}); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		if status, code := s.post("a1", act, `{"PowerState":"PowerCycle"}`); status != 204 {
+			t.Fatal(status, code)
+		}
+		pass(t, s.h, 1)
+		off()
+		pass(t, s.h, 10)
+		if got := s.get("a1", outlet2)["PowerState"]; got != "Off" {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
 func TestRedfishRefusesActions(t *testing.T) {
 	s := faces(t, "a1")
 	const control = outlet2 + "/Actions/Outlet.PowerControl"

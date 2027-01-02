@@ -491,6 +491,17 @@ func (m *Model) PDUs() []string {
 	return namesBy(m.pdus, func(p pdu) string { return m.feeds[p.inlet].name })
 }
 
+// Behind says whether the feed of a name is that of, or has its power through it.
+func (m *Model) Behind(feed, of string) bool {
+	i, is := m.byFeed[feed]
+	for ; is && i != none; i = m.feeds[i].on {
+		if m.feeds[i].name == of {
+			return true
+		}
+	}
+	return false
+}
+
 // Unused returns the names of the feeds on which nothing hangs that could draw: no device, pump, air handler or door, nor
 // another feed on which one does. In a plant put together from more than one source that may be a name written wrong.
 func (m *Model) Unused() (all []string) {

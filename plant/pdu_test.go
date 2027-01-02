@@ -212,3 +212,18 @@ func TestPumpsShareTheOutletOfTheirDevice(t *testing.T) {
 		}
 	}
 }
+
+func TestWhatIsBehindAFeed(t *testing.T) {
+	m := model(t, strips())
+	for _, c := range []struct {
+		feed, of string
+		want     bool
+	}{
+		{"r1-a/5", "r1-a/5", true}, {"r1-a/5", "r1-a/bank2", true}, {"r1-a/5", "r1-a", true}, {"r1-a/5", "row-1", true},
+		{"r1-a/5", "r1-a/bank1", false}, {"r1-a/5", "r1-a/6", false}, {"r1-a/bank2", "r1-a/5", false}, {"none", "r1-a", false},
+	} {
+		if got := m.Behind(c.feed, c.of); got != c.want {
+			t.Errorf("%s behind %s: %v", c.feed, c.of, got)
+		}
+	}
+}

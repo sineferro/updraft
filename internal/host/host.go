@@ -145,9 +145,10 @@ type running struct {
 }
 
 type entry struct {
-	id   int
-	due  time.Time
-	acts []plant.Act
+	id    int
+	due   time.Time
+	acts  []plant.Act
+	cycle bool // its "on" are those of a power cycle, which a later switch of the outlet takes back
 }
 
 // New is the plant of a file, at rest.
@@ -497,7 +498,7 @@ func (h *Host) Later(at time.Time, a plantapi.Act) (int, error) {
 	}
 	id := h.nextID
 	h.nextID++
-	h.wait(entry{id, at, acts})
+	h.wait(entry{id: id, due: at, acts: acts})
 	return id, nil
 }
 

@@ -183,7 +183,7 @@ func (h *Host) try(all []Timed) (now []plant.Act, later []entry, err error) {
 		if after == 0 {
 			now = acts
 		} else {
-			later = append(later, entry{due: h.at.Add(after), acts: acts})
+			later = append(later, entry{due: h.at.Add(after), acts: acts, cycle: true})
 		}
 	}
 	if len(h.queue)+len(later) > mostWaiting {
@@ -214,6 +214,7 @@ func (h *Host) DoAll(acts []Timed) (time.Time, error) {
 	if err != nil {
 		return h.at, invalid(err)
 	}
+	h.uncycle(now)
 	for _, e := range later {
 		e.id = h.nextID
 		h.nextID++
@@ -221,4 +222,20 @@ func (h *Host) DoAll(acts []Timed) (time.Time, error) {
 	}
 	h.note(nil, changes...)
 	return h.at, nil
+}
+
+// uncycle takes back the "on" that power cycles still have for the outlets that were switched just now. It requires h.mu.
+func (h *Host) uncycle(switched []plant.Act) {
+	over := func(waits plant.Act) bool {
+		return waits.Do == plant.FeedOn && slices.ContainsFunc(switched, func(a plant.Act) bool {
+			return (a.Do == plant.FeedOn || a.Do == plant.FeedOff) && h.model.Behind(waits.Of, a.Of)
+		})
+	}
+	queue := slices.Clone(h.queue) // as an undone step goes back to h.queue
+	for i := range queue {
+		if queue[i].cycle {
+			queue[i].acts = slices.DeleteFunc(slices.Clone(queue[i].acts), over)
+		}
+	}
+	h.queue = slices.DeleteFunc(queue, func(e entry) bool { return len(e.acts) == 0 })
 }
