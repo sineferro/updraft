@@ -13,6 +13,7 @@ import (
 	"github.com/sineferro/libhootl/api/eventlog"
 	"github.com/sineferro/libhootl/clock"
 
+	"github.com/sineferro/updraft/edgeapi"
 	"github.com/sineferro/updraft/internal/podapi"
 	"github.com/sineferro/updraft/plantapi"
 )
@@ -22,8 +23,8 @@ var withOutside = strings.NewReplacer("  aisles:\n    cold: {from",
 	"    ext: {from: invented, outside: true, flow: 0.1, stops: 200}\n  aisles:\n    cold: {from",
 	"feeds: [a]}}}", "feeds: [a]}, x: {kind: ext, feeds: [a]}}}").Replace(podded)
 
-func tells(watts float64) map[string]plantapi.Out {
-	return map[string]plantapi.Out{"r1/x": {Feeds: []float64{watts}, Exhaust: watts, Speed: 1}}
+func tells(watts float64) map[string]edgeapi.Out {
+	return map[string]edgeapi.Out{"r1/x": {Feeds: []float64{watts}, Exhaust: watts, Speed: 1}}
 }
 
 func watts(t *testing.T, h *Host, of string) float64 {
@@ -116,7 +117,7 @@ func TestARestoreIsDoneInAllPodsOrInNone(t *testing.T) {
 // A pod that began anew goes by what its devices outside were told last, and not by what was collected last.
 func TestAPodThatBeganAnewKnowsWhatWasTold(t *testing.T) {
 	h, pods, c := cut(t, withOutside, true)
-	send := func(told map[string]plantapi.Out) {
+	send := func(told map[string]edgeapi.Out) {
 		t.Helper()
 		if _, err := h.Step(plantapi.Step{Number: h.Status().Step + 1, Seconds: 1, Told: told}); err != nil {
 			t.Fatal(err)
@@ -468,7 +469,7 @@ func TestActsThatWaitForAPodThatIsLost(t *testing.T) {
 // What was told holds over a load, also if no step came between.
 func TestALoadKeepsWhatWasTold(t *testing.T) {
 	h, base := hostOf(t, two, false)
-	if err := h.Tell(map[string]plantapi.Out{"x": draws(5000)}); err != nil {
+	if err := h.Tell(map[string]edgeapi.Out{"x": draws(5000)}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.Load(*spec(t, two), false); err != nil {

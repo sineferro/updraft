@@ -21,6 +21,7 @@ import (
 	"github.com/sineferro/libhootl/api/eventlog"
 	"github.com/sineferro/libhootl/clock"
 
+	"github.com/sineferro/updraft/edgeapi"
 	"github.com/sineferro/updraft/plant"
 	"github.com/sineferro/updraft/plantapi"
 )
@@ -690,7 +691,7 @@ func both(told, now plant.Told) plant.Told {
 	return all
 }
 
-func edges(told map[string]plantapi.Out) plant.Told {
+func edges(told map[string]edgeapi.Out) plant.Told {
 	all := plant.Told{}
 	for name, out := range told {
 		all[name] = out.Edge()
@@ -706,13 +707,13 @@ func (h *Host) stepped(number uint64, events []plant.Event) plantapi.Stepped {
 }
 
 func outside(m *plant.Model, s plant.State) plantapi.Outside {
-	a := plantapi.Outside{Next: map[string]plantapi.In{}, Caps: map[string]float64{}, Told: map[string]plantapi.Out{}}
+	a := plantapi.Outside{Next: map[string]edgeapi.In{}, Caps: map[string]float64{}, Told: map[string]edgeapi.Out{}}
 	for i, name := range m.Devices() {
 		told := s.Devices[i].Told
 		if told == nil {
 			continue
 		}
-		a.Next[name], a.Told[name] = plantapi.InOf(m.Next(s, i)), plantapi.OutOf(*told)
+		a.Next[name], a.Told[name] = edgeapi.InOf(m.Next(s, i)), edgeapi.OutOf(*told)
 		if watts := m.Cap(s, i); !math.IsInf(watts, 1) {
 			a.Caps[name] = watts
 		}
@@ -730,7 +731,7 @@ func byName[V any](names []string, values []V) map[string]V {
 
 // Tell says what devices outside do, from the next step on, of a plant that goes by itself. One that is stepped is told by its
 // steps.
-func (h *Host) Tell(told map[string]plantapi.Out) error {
+func (h *Host) Tell(told map[string]edgeapi.Out) error {
 	defer h.called()()
 	h.mu.Lock()
 	defer h.mu.Unlock()

@@ -17,6 +17,7 @@ import (
 	"github.com/sineferro/libhootl/api/eventlog"
 	"github.com/sineferro/libhootl/clock"
 
+	"github.com/sineferro/updraft/edgeapi"
 	"github.com/sineferro/updraft/internal/podapi"
 	"github.com/sineferro/updraft/plant"
 	"github.com/sineferro/updraft/plantapi"
@@ -292,7 +293,7 @@ func TestARefusedStepIsUndoneInPods(t *testing.T) {
 	steps(t, h, 2)
 	want := asText(t, h.View().State)
 	for _, acts := range [][]plantapi.Act{nil, {load("r1/n1", 0.5)}} {
-		_, err := h.Step(plantapi.Step{Number: 3, Seconds: 1, Acts: acts, Told: map[string]plantapi.Out{"nobody": {}}})
+		_, err := h.Step(plantapi.Step{Number: 3, Seconds: 1, Acts: acts, Told: map[string]edgeapi.Out{"nobody": {}}})
 		wantWord(t, "a step for a device that is not there", err, "invalid")
 		if got := asText(t, h.View().State); got != want || !h.Status().Valid {
 			t.Errorf("after %d acts it is\n%s\nand was\n%s", len(acts), got, want)

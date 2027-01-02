@@ -13,6 +13,7 @@ import (
 	"github.com/sineferro/libhootl/api/eventlog"
 	"github.com/sineferro/libhootl/clock"
 
+	"github.com/sineferro/updraft/edgeapi"
 	"github.com/sineferro/updraft/plant"
 	"github.com/sineferro/updraft/plantapi"
 )
@@ -163,13 +164,13 @@ func line(number uint64, epoch, site time.Time, scale float64) plantapi.Line {
 // A driven plant with a line goes by it by itself, is told of devices as a free one is, and a step ends that.
 func TestADrivenPlantGoesByItsLine(t *testing.T) {
 	h, base := hostOf(t, two, true)
-	wantWord(t, "told without a line", h.Tell(map[string]plantapi.Out{"x": draws(100)}), "driven")
+	wantWord(t, "told without a line", h.Tell(map[string]edgeapi.Out{"x": draws(100)}), "driven")
 	from := h.Now()
 	if err := h.Line(line(1, base.Now(), from, 1)); err != nil {
 		t.Fatal(err)
 	}
 	runs(t, h, base)
-	if err := h.Tell(map[string]plantapi.Out{"x": draws(100)}); err != nil {
+	if err := h.Tell(map[string]edgeapi.Out{"x": draws(100)}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.Later(from.Add(time.Second), off()); err != nil {
@@ -191,7 +192,7 @@ func TestADrivenPlantGoesByItsLine(t *testing.T) {
 	if st := h.Status(); !st.Now.Equal(got.Now) || st.Scale != 0 || h.View().At != got.Now {
 		t.Errorf("after a step it goes on: %+v", st)
 	}
-	wantWord(t, "told after a step", h.Tell(map[string]plantapi.Out{"x": draws(100)}), "driven")
+	wantWord(t, "told after a step", h.Tell(map[string]edgeapi.Out{"x": draws(100)}), "driven")
 	// The line that was is not a new one.
 	if err := h.Line(line(1, base.Now(), from, 1)); err == nil {
 		t.Error("the last number with another line was taken")
@@ -204,10 +205,10 @@ func TestAStepKeepsWhatWasToldBefore(t *testing.T) {
 	if err := h.Line(line(1, base.Now(), h.Now(), 0)); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.Tell(map[string]plantapi.Out{"x": draws(100)}); err != nil {
+	if err := h.Tell(map[string]edgeapi.Out{"x": draws(100)}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.Step(plantapi.Step{Number: 1, Seconds: 1, Told: map[string]plantapi.Out{"y": draws(200)}}); err != nil {
+	if _, err := h.Step(plantapi.Step{Number: 1, Seconds: 1, Told: map[string]edgeapi.Out{"y": draws(200)}}); err != nil {
 		t.Fatal(err)
 	}
 	p, err := h.Plant()
@@ -280,7 +281,7 @@ func TestWhatIsTakenIsHeard(t *testing.T) {
 			_, err := h.Do(plantapi.Act{Do: "feed/off", Of: "a"})
 			return err
 		}, false},
-		"told of nobody": {func(h *Host, _ time.Time) error { return h.Tell(map[string]plantapi.Out{"z": {}}) }, true},
+		"told of nobody": {func(h *Host, _ time.Time) error { return h.Tell(map[string]edgeapi.Out{"z": {}}) }, true},
 	} {
 		h, base := hostOf(t, two, true)
 		h.parent = drivenParent(base)
@@ -330,13 +331,13 @@ func hostOf(t *testing.T, file string, driven bool) (*Host, *clock.Driven) {
 	return h, base
 }
 
-func draws(watts float64) plantapi.Out { return plantapi.Out{Feeds: []float64{watts}, Speed: 1} }
+func draws(watts float64) edgeapi.Out { return edgeapi.Out{Feeds: []float64{watts}, Speed: 1} }
 
 // What one was told holds where another is told before the next step.
 func TestToldOfOneAfterAnother(t *testing.T) {
 	h, base := hostOf(t, two, false)
 	for name, watts := range map[string]float64{"x": 100, "y": 200} {
-		if err := h.Tell(map[string]plantapi.Out{name: draws(watts)}); err != nil {
+		if err := h.Tell(map[string]edgeapi.Out{name: draws(watts)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -351,7 +352,7 @@ func TestToldOfOneAfterAnother(t *testing.T) {
 // What was told and what waits for the plant before does not go to one that has other things.
 func TestLoadDropsWhatDoesNotFit(t *testing.T) {
 	h, base := hostOf(t, two, false)
-	if err := h.Tell(map[string]plantapi.Out{"x": draws(100)}); err != nil {
+	if err := h.Tell(map[string]edgeapi.Out{"x": draws(100)}); err != nil {
 		t.Fatal(err)
 	}
 	for _, feed := range []string{"a", "b"} {

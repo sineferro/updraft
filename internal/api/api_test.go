@@ -23,6 +23,7 @@ import (
 	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/roost/format/plantfile"
 
+	"github.com/sineferro/updraft/edgeapi"
 	"github.com/sineferro/updraft/internal/host"
 	"github.com/sineferro/updraft/plant"
 	"github.com/sineferro/updraft/plant/fromroost"
@@ -126,8 +127,8 @@ func wantRefused(t *testing.T, err error, status int, word string) *plantapi.Ref
 
 var feedOff = plantapi.Act{Do: "feed/off", Of: "a"}
 
-func told(watts float64) map[string]plantapi.Out {
-	return map[string]plantapi.Out{"ext": {Feeds: []float64{watts}, Exhaust: watts, Speed: 1, Coolant: []plantapi.Branch{}}}
+func told(watts float64) map[string]edgeapi.Out {
+	return map[string]edgeapi.Out{"ext": {Feeds: []float64{watts}, Exhaust: watts, Speed: 1, Coolant: []edgeapi.Branch{}}}
 }
 
 func TestDrivenSteps(t *testing.T) {

@@ -18,6 +18,7 @@ import (
 	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/roost/format/plantfile"
 
+	"github.com/sineferro/updraft/edgeapi"
 	"github.com/sineferro/updraft/plant"
 	"github.com/sineferro/updraft/plantapi"
 )
@@ -31,7 +32,7 @@ type Server interface {
 	Plant(context.Context) (plantapi.Plant, error)
 	Load(context.Context, plantapi.Load) (plantapi.Loaded, error)
 	Step(context.Context, plantapi.Step) (plantapi.Stepped, error)
-	Tell(context.Context, map[string]plantapi.Out) error
+	Tell(context.Context, map[string]edgeapi.Out) error
 	WhatIf(context.Context, ...plantapi.Act) (plantapi.Would, error)
 	Do(context.Context, plantapi.Act) (plantapi.Done, error)
 	Later(context.Context, time.Duration, plantapi.Act) (int, error)
@@ -287,12 +288,12 @@ func (r *rig) passes() {
 	r.done(r.later(2*time.Second, mark))
 }
 
-func draws(watts, heat float64) map[string]plantapi.Out {
-	return map[string]plantapi.Out{ext: {Feeds: []float64{watts, watts}, Exhaust: heat, Speed: 1,
-		Coolant: []plantapi.Branch{}}}
+func draws(watts, heat float64) map[string]edgeapi.Out {
+	return map[string]edgeapi.Out{ext: {Feeds: []float64{watts, watts}, Exhaust: heat, Speed: 1,
+		Coolant: []edgeapi.Branch{}}}
 }
 
-func nobody() map[string]plantapi.Out { return map[string]plantapi.Out{"none": draws(1, 1)[ext]} }
+func nobody() map[string]edgeapi.Out { return map[string]edgeapi.Out{"none": draws(1, 1)[ext]} }
 
 func (r *rig) status() {
 	was := r.is()

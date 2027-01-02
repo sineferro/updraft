@@ -89,7 +89,9 @@ nothing, and what only the equations can refuse it refuses at the place in the r
 than most of its rack, or of which no file says what pressure stops its air, stands aside: in its rack, with the air of
 the open room. Of one without `stops` the check and the answer to a load say so. `scenario` reads what is to happen to a
 plant, and `internal/command` is the command line. `updraft serve` is the service: `internal/host` runs one plant in
-time, `internal/api` serves its API, `internal/graph` answers GraphQL, and `plantapi` has the bodies and the client. A
+time, `internal/api` serves its API, `internal/graph` answers GraphQL, and `plantapi` has the bodies and the client.
+`edgeapi` is what crosses the edge of a device in another program, with its client, its fake and the suite
+`edgeapi/edgetest` that holds a server of it. A
 plant is sent to the service as roost resolves it, in JSON, and built there as here, so a sender and the service need
 share no files. Imports go down only, and a test holds them to a closed table. All that is named here before `device`
 takes the standard library and itself alone, and only `device` and what is above it may import roost.
@@ -329,7 +331,9 @@ On purpose, until somebody needs it:
 - **Programs that cap in an order**, one group before another, or that know of each other. The lowest cap holds.
 - **Fans that follow heat, throttling, shutdown.** They are the machine's. In a plant that runs alone a scenario does them.
 - **An API of the library.** The model stays on the standard library. `updraft serve` serves [one plant over
-  HTTP](reference/operator-api.json), and parliament may embed the library or ask such a service.
+  HTTP](reference/operator-api.json), and parliament may embed the library or ask such a service. A device that lives in
+  another program and the plant that it stands in speak by the contract of `edgeapi`, whose package comment is for whoever
+  serves it.
 - Floor plans, a matrix of who breathes whose air, networks of pipes, run-down of pumps, chillers with a curve, towers, weather,
   humidity, two phases, fitting to telemetry, cost.
 
