@@ -85,16 +85,16 @@ func (b *balance) touch(zone int, structure Structure, temperature, seconds floa
 }
 
 // bring adds air that comes to a zone as a mix, and is taken from none here.
-func (b *balance) bring(to int, cold, hot []int, passes float64, m *mix) {
+func (b *balance) bring(to int, cold, hot []int, passes float64, m mix) {
 	heat := float64(passes * edge.AirPerDegree)
 	b.lines[to][to] += heat
 	for l, zone := range cold {
-		b.lines[to][zone] -= float64(heat * m.cold[l])
+		b.lines[to][zone] -= float64(heat * m[l])
 	}
 	for l, zone := range hot {
-		b.lines[to][zone] -= float64(heat * m.hot[l])
+		b.lines[to][zone] -= float64(heat * m[len(cold)+l])
 	}
-	b.heat[to] += float64(heat * m.plus)
+	b.heat[to] += float64(heat * m[len(m)-1])
 	b.gains[to] += passes
 }
 
@@ -226,7 +226,7 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 		}
 	}
 	toRacks := slices.Clone(b.gains)
-	racks, airs := m.racks(&b, s, in, f, seconds)
+	racks := m.racks(&b, s, in, f, seconds)
 	for z := range toRacks {
 		toRacks[z] -= b.gains[z]
 	}
@@ -292,7 +292,7 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 		}
 	}
 	for r := range racks {
-		m.outputRack(r, &racks[r], airs[r*layers:(r+1)*layers], in, f, now, &next, &out)
+		m.outputRack(r, &racks[r], in, f, now, &next, &out)
 	}
 	out.ReturnIndex, out.SupplyHeat = m.indices(&out, in, given)
 	sum := 0.0

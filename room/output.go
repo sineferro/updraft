@@ -21,7 +21,7 @@ func (m *Model) output(f *flows) Output {
 }
 
 // outputRack says what a rack and its machines get, and steps its door.
-func (m *Model) outputRack(r int, air *behind, layers []mix, in Input, f *flows, now []float64, next *State, out *Output) {
+func (m *Model) outputRack(r int, air *behind, in Input, f *flows, now []float64, next *State, out *Output) {
 	spec := m.spec.Racks[r]
 	var colds, hots [MostLayers]float64
 	for l := range m.layers {
@@ -44,10 +44,10 @@ func (m *Model) outputRack(r int, air *behind, layers []mix, in Input, f *flows,
 		through, _, _ := m.heights(r, in, f)
 		rack.Layers = make([]RackLayerOutput, m.layers)
 		for l := range rack.Layers {
-			behinds[l] = layers[l].of(cold, hot)
-			out := layers[l]
+			behinds[l] = air.layer(l).of(cold, hot)
+			out := air.layer(l)
 			if f.racks[r].total > 0 {
-				out = air.throughDoor(spec.Door != nil, out, m.layers)
+				out = air.throughDoor(spec.Door != nil, out)
 			}
 			rack.Layers[l] = RackLayerOutput{Inlet: inlets[l], HotShare: air.hot[l], Behind: behinds[l], Out: out.of(cold, hot),
 				Gives: float64(f.racks[r].total * through[l])}

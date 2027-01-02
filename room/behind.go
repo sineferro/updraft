@@ -11,71 +11,101 @@ import (
 // The space behind the machines of a rack has the layers of the aisles. Each is mixed air that stores nothing, and what one
 // gets too much goes to the next: docs/math/room.md, R12.
 
-// mix is a temperature as a sum of parts of those of the layers on either side of a rack, and a number. Its methods go over the
-// layers that there are, and are given their number, as most of a step of a large hall without layers is spent here.
-type mix struct {
-	cold, hot [MostLayers]float64
-	plus      float64
+// mix is a temperature as a sum of parts of those of the layers on either side of a rack, and a number: the cold layers, the
+// hot ones, and the number. It is as long as the hall has layers need, as most of a step of a large hall is spent on these.
+type mix []float64
+
+// blank clears a mix.
+func (a mix) blank() mix {
+	clear(a)
+	return a
 }
 
-func (a *mix) scale(x float64, n int) {
-	for l := range n {
-		a.cold[l], a.hot[l] = float64(a.cold[l]*x), float64(a.hot[l]*x)
+func (a mix) scale(x float64) {
+	for i := range a {
+		a[i] = float64(a[i] * x)
 	}
-	a.plus = float64(a.plus * x)
 }
 
 // add adds x of another mix.
-func (a *mix) add(b *mix, x float64, n int) {
-	for l := range n {
-		a.cold[l] += float64(b.cold[l] * x)
-		a.hot[l] += float64(b.hot[l] * x)
+func (a mix) add(b mix, x float64) {
+	b = b[:len(a)]
+	for i := range a {
+		a[i] += float64(b[i] * x)
 	}
-	a.plus += float64(b.plus * x)
 }
 
-func (a *mix) of(cold, hot []float64) float64 {
+func (a mix) of(cold, hot []float64) float64 {
 	sum := 0.0
 	for l, t := range cold {
-		sum += float64(a.cold[l] * t)
+		sum += float64(a[l] * t)
 	}
 	for l, t := range hot {
-		sum += float64(a.hot[l] * t)
+		sum += float64(a[len(cold)+l] * t)
 	}
-	return sum + a.plus
+	return sum + a[2*len(cold)]
 }
 
 // behind has what the balance needs of a rack: its air, as parts of the zones beside it.
 type behind struct {
-	share  float64             // of hot air in what the machines breathe
-	hot    [MostLayers]float64 // the same of what they take in each layer
-	air    mix                 // behind the machines, the mean by what leaves each layer
+	share  float64   // of hot air in what the machines breathe
+	hot    []float64 // the same of what they take in each layer
+	air    mix       // behind the machines, the mean by what leaves each layer
 	door   passage
 	intoIt mix // what comes to the door
 	out    mix // what comes to the hot side
+	layers mix // behind the machines, one mix after the other
+	spare  mix // to work one out in, which all racks share
+}
+
+// layer is the mix of a layer behind the machines.
+func (b *behind) layer(l int) mix {
+	width := len(b.air)
+	return b.layers[l*width : (l+1)*width]
+}
+
+// blank returns the racks with their mixes all 0, in one piece of memory.
+func (m *Model) blank() []behind {
+	n := m.layers
+	width := 2*n + 1
+	all := make([]behind, len(m.spec.Racks))
+	cells := make([]float64, len(all)*((n+3)*width+n)+width)
+	next := func(mixes int) mix {
+		a := mix(cells[: mixes*width : mixes*width])
+		cells = cells[mixes*width:]
+		return a
+	}
+	spare := next(1)
+	for r := range all {
+		all[r] = behind{air: next(1), intoIt: next(1), out: next(1), layers: next(n), spare: spare, hot: cells[:n:n]}
+		cells = cells[n:]
+	}
+	return all
 }
 
 // throughDoor returns what leaves a door, if there is one, for air that comes to it. It takes the same from all layers, as the
-// coil sees their mean.
-func (b *behind) throughDoor(doored bool, m mix, n int) mix {
-	if doored {
-		m.scale(b.door.keeps, n)
-		m.plus += b.door.adds
+// coil sees their mean. What it returns is in the spare mix, which a may be.
+func (b *behind) throughDoor(doored bool, a mix) mix {
+	if !doored {
+		return a
 	}
-	return m
+	copy(b.spare, a)
+	b.spare.scale(b.door.keeps)
+	b.spare[len(a)-1] += b.door.adds
+	return b.spare
 }
 
-// racks brings in what passes the racks. It returns them and, rack by rack, their air behind the machines by layer.
-func (m *Model) racks(b *balance, s State, in Input, f *flows, seconds float64) ([]behind, []mix) {
+// racks brings in what passes the racks, and returns them.
+func (m *Model) racks(b *balance, s State, in Input, f *flows, seconds float64) []behind {
 	shares := m.hotShares(in, f)
-	all := make([]behind, len(m.spec.Racks))
+	all := m.blank()
 	n := m.layers
 	even := 1 / float64(n)
-	airs := make([]mix, len(all)*n)
 	for r, spec := range m.spec.Racks {
 		rack := &all[r]
 		rack.share = shares[r]
-		rack.hot = m.fromTheTop(r, rack.share, f)
+		hotter := m.fromTheTop(r, rack.share, f)
+		copy(rack.hot, hotter[:n])
 		coldZones, hotZones := m.zones(spec.Cold), m.zones(spec.Hot)
 		cold, hot := coldZones[:n], hotZones[:n]
 		total := f.racks[r].total
@@ -88,23 +118,22 @@ func (m *Model) racks(b *balance, s State, in Input, f *flows, seconds float64) 
 		}
 
 		// First what comes into each layer from outside of the space behind the machines.
-		air := airs[r*n : (r+1)*n]
 		var comes, heat, full [MostLayers]float64
-		take := func(l int, passes float64, of *mix) {
+		take := func(l int, passes float64, of mix) {
 			comes[l] += passes
-			air[l].add(of, passes, n)
+			rack.layer(l).add(of, passes)
 		}
 		for _, i := range m.inRack[r] {
 			if passes := f.machines[i]; passes > 0 {
-				inlet := mix{}
+				inlet := rack.spare.blank()
 				for l, part := range m.parts[i] {
-					inlet.cold[l] = float64(part * (1 - rack.hot[l]))
-					inlet.hot[n-1] += float64(part * rack.hot[l])
+					inlet[l] = float64(part * (1 - rack.hot[l]))
+					inlet[2*n-1] += float64(part * rack.hot[l])
 				}
 				for l, part := range m.parts[i] {
-					take(l, float64(passes*part), &inlet)
-					b.gains[cold[l]] -= float64(passes * inlet.cold[l])
-					b.gains[hot[l]] -= float64(passes * inlet.hot[l])
+					take(l, float64(passes*part), inlet)
+					b.gains[cold[l]] -= float64(passes * inlet[l])
+					b.gains[hot[l]] -= float64(passes * inlet[n+l])
 				}
 			}
 			if its := in.Machines[i]; its.In {
@@ -120,19 +149,18 @@ func (m *Model) racks(b *balance, s State, in Input, f *flows, seconds float64) 
 		}
 		if leak := f.racks[r].leak; leak > 0 {
 			for l := range n {
-				beside := mix{}
-				beside.cold[l] = 1
-				take(l, float64(leak*even), &beside)
+				beside := rack.spare.blank()
+				beside[l] = 1
+				take(l, float64(leak*even), beside)
 				b.gains[cold[l]] -= float64(leak * even)
 			}
 		}
 		if total < 0 {
-			rack.intoIt = mix{hot: through}
+			copy(rack.intoIt[n:], through[:n])
 			for l, zone := range hot {
-				of := mix{}
-				of.hot[l] = 1
-				of = rack.throughDoor(doored, of, n)
-				take(l, float64(-total*through[l]), &of)
+				of := rack.spare.blank()
+				of[n+l] = 1
+				take(l, float64(-total*through[l]), rack.throughDoor(doored, of))
 				b.gains[zone] += float64(total * through[l])
 			}
 		}
@@ -151,11 +179,10 @@ func (m *Model) racks(b *balance, s State, in Input, f *flows, seconds float64) 
 		if !any { // nothing carries it but the air at the back
 			for l, zone := range hot {
 				b.heat[zone] += float64(heat[l] + float64(fans*stands[l]))
-				air[l] = mix{}
-				air[l].hot[l] = 1
+				rack.layer(l).blank()[n+l] = 1
 			}
-			still := mix{hot: stands}
-			rack.air, rack.intoIt, rack.out = still, still, still
+			copy(rack.air[n:], stands[:n])
+			rack.intoIt, rack.out = rack.air, rack.air
 			continue
 		}
 
@@ -170,33 +197,32 @@ func (m *Model) racks(b *balance, s State, in Input, f *flows, seconds float64) 
 				done[l], left = true, left-1
 				if comes[l] == 0 { // it has the temperature of its layer on the hot side
 					b.heat[hot[l]] += heat[l]
-					air[l] = mix{}
-					air[l].hot[l] = 1
+					rack.layer(l).blank()[n+l] = 1
 					continue
 				}
 				if below {
-					air[l].add(&air[l-1], up[l-1], n)
+					rack.layer(l).add(rack.layer(l-1), up[l-1])
 				}
 				if above {
-					air[l].add(&air[l+1], -up[l], n)
+					rack.layer(l).add(rack.layer(l+1), -up[l])
 				}
 				with := carried(heat[l], comes[l], full[l])
 				if with != heat[l] {
 					b.heat[hot[l]] += heat[l] - with
 				}
-				air[l].scale(1/comes[l], n)
-				air[l].plus += with / float64(comes[l]*edge.AirPerDegree)
+				rack.layer(l).scale(1 / comes[l])
+				rack.layer(l)[2*n] += with / float64(comes[l]*edge.AirPerDegree)
 			}
 		}
 		for l := range n {
-			rack.air.add(&air[l], through[l], n)
+			rack.air.add(rack.layer(l), through[l])
 		}
 
 		// And then where it goes.
 		for _, i := range m.inRack[r] {
 			if passes := -f.machines[i]; passes > 0 {
 				for l, part := range m.parts[i] {
-					b.bring(cold[l], cold, hot, float64(passes*part), &air[l])
+					b.bring(cold[l], cold, hot, float64(passes*part), rack.layer(l))
 					if in.Machines[i].In {
 						b.heat[cold[l]] += float64(m.backwards(i, in, f) * part)
 					}
@@ -205,23 +231,25 @@ func (m *Model) racks(b *balance, s State, in Input, f *flows, seconds float64) 
 		}
 		if leak := -f.racks[r].leak; leak > 0 {
 			for l, zone := range cold {
-				b.bring(zone, cold, hot, float64(leak*even), &air[l])
+				b.bring(zone, cold, hot, float64(leak*even), rack.layer(l))
 			}
 		}
-		rack.out = rack.air
+		if !doored || total <= 0 {
+			rack.out = rack.air
+		} else {
+			copy(rack.out, rack.throughDoor(doored, rack.air))
+		}
 		if total > 0 {
 			rack.intoIt = rack.air
-			rack.out = rack.throughDoor(doored, rack.air, n)
 			for l, zone := range hot {
-				out := rack.throughDoor(doored, air[l], n)
-				b.bring(zone, cold, hot, float64(total*through[l]), &out)
+				b.bring(zone, cold, hot, float64(total*through[l]), rack.throughDoor(doored, rack.layer(l)))
 			}
 		}
 		for l, zone := range hot {
 			b.heat[zone] += float64(fans * stands[l])
 		}
 	}
-	return all, airs
+	return all
 }
 
 // heights returns by layer the part of what passes the back of a rack, which is what each layer takes in or gives less what goes
