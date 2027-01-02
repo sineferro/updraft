@@ -83,9 +83,9 @@ func TestWhatStandsWhere(t *testing.T) {
 			spots[i].Breathes = layoutfile.Rear
 		}
 		spots[0].Breathes = layoutfile.Front
-		// The roost says of an open side what it holds by the same machines.
+		// The roost says of an open side which it is by the same machines.
 		aisles := p.Halls["room"].Room.Physics.Aisles
-		aisles[0].Holds, aisles[1].Holds = layoutfile.Hot, layoutfile.Cold
+		aisles[0].Side, aisles[1].Side = layoutfile.Hot, layoutfile.Cold
 		b := built(t, p).Plant
 		r := b.Racks["r1"]
 		if r.Cold != "row/rear" || r.Hot != "row/front" {
@@ -346,7 +346,7 @@ func TestRefused(t *testing.T) {
 			p.Halls["small"].Room.Physics.Aisles[0].Volume = -1
 		}},
 		"an aisle, by its side": {"chain", "/halls/small/physics/aisles/cold", func(p *plantfile.Plant) {
-			p.Halls["small"].Room.Physics.Aisles[4].Holds = "warm"
+			p.Halls["small"].Room.Physics.Aisles[4].Side = "warm"
 		}},
 		"a curve, by its place in the plant's file": {"chain", "/kinds/breakers/main: ", func(p *plantfile.Plant) {
 			k := p.Kinds.Breakers["main"]
