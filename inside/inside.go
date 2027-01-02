@@ -39,7 +39,10 @@ type Input struct {
 	Ready                     []bool    // of each part: work is set up on it, which draws power also without a load. Nil for none
 	Load                      []float64 // of each part, 0 to 1. Of one whose Busy is 1 W it is the watts
 	Cap                       []float64 // the most that a part may draw, W. +Inf for no cap
-	Speed                     []float64 // of each mover, 0 to 1
+	Speed                     []float64 // of each mover, 0 to 1, obeyed at once, or ByCurve
+	// Before has, for Rest alone, the speeds of the movers with curves to which a flow that is told belongs: State.Speeds of the
+	// rest before, or nil if there was none.
+	Before []float64
 	// Foul has by how much dust or a loose plate multiplies the resistances of each part, at least 1. Nil for 1.
 	Foul []float64
 	Open []float64 // of each circuit of coolant, how far it is open, 0 to 1. Nil for all open
@@ -50,6 +53,7 @@ type Input struct {
 type Model struct {
 	spec    Spec
 	weights []float64 // of each supply, by which those that work share
+	fans
 	layout
 }
 
@@ -90,5 +94,9 @@ func New(spec Spec) (*Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Model{spec: spec, weights: weights, layout: layout}, nil
+	fans, err := spec.fans()
+	if err != nil {
+		return nil, err
+	}
+	return &Model{spec: spec, weights: weights, fans: fans, layout: layout}, nil
 }

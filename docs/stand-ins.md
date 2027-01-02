@@ -90,6 +90,7 @@ has shown what it does, updraft assumes something. This page lists that for what
 | What the far side of a door and of an air handler is | Water, also if it hangs on a loop of water with glycol |
 | What cools a loop | Water of a given flow and temperature, another loop, or chillers with a fixed COP |
 | What fans, pumps and air handlers do about heat | Nothing. They keep the speed that they were given |
+| How a fan inside a device follows a curve | By its rate up and down, and it stays once it is within 0.02 of what the curve wants. Invented |
 | What a machine does when it is too hot | Nothing. A limit that is passed is told |
 | Where the losses of a feed go | Into no room |
 | What updraft fills in where a plant says nothing | One number for each key, by our choice, and `updraft check` lists it |

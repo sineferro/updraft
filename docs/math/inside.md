@@ -25,7 +25,7 @@ misses included.
 | K | what a flow takes up for each degree: rho c Q | W/K | |
 | rho c | 1206 for air, about 4.17e6 for water and 4.05e6 for water with a quarter of propylene glycol [10] | J/(m3 K) | `Stream.Capacity` |
 | w | share of the stream that goes to the bodies of a stage | 1 | `Place.Share` |
-| f, s | flow, and speed of the movers, as parts of the full ones | 1 | |
+| f, s | flow, and speed of the movers, as parts of the full ones | 1 | `State.Speeds` |
 | h | length of the step | s | `seconds` |
 
 ## Heat
@@ -216,6 +216,44 @@ what a mover gives, o is `Input.Open`, 1 for air. With all turning f = s.
 - **What the front takes in is less than what passes the parts.** At no pressure 15 % came through the lid from the hot side in
   one server, and near the stop some six sevenths [17]. `edge.Face` has both passages and mixes them. By how much the sensor at
   the inlet misreads is `Misreads`: the direction was measured, by 5 K at 25 Pa [17], and the straight line of it is **invented**.
+
+## Fans by a curve
+
+### C1. What a mover wants
+
+    wants = the most of f(T) over its curves,    f: straight lines between points, flat outside of them
+
+`Curve` and `Model.wants` in `inside/curve.go`. T is what the sensor at the inlet of the device shows, or the sensor of a part. A
+temperature that is no number, as of a part that nothing cools, is as hot as can be. Only a mover with curves that is told
+`ByCurve` does this. Every other speed is obeyed at once.
+
+### C2. A step
+
+    if |wants - s| > 0.02:  s' = s + clamp(wants - s, -falls h, rises h)        else s' = s
+
+`Model.follow` in `inside/curve.go`. s is a state (`State.Speeds`), rises and falls are `Mover.Rises` and `Mover.Falls`, 1/s.
+
+- **From:** ours. wants goes by the temperatures as the step begins, as leakage does, and s' holds for the whole step, so a step
+  never searches.
+- **It does not hunt,** as a sink answers in about a minute and the speed has a rate. The band of 0.02 keeps it still once it is
+  near, which also keeps the flows of a room still. It is **invented**. Test: a part of 300 W from 45 W, 1800 s in steps of 0.1
+  to 60 s, ends within 0.03 of the speed of its rest and no longer changes after 1200 s.
+- **A mover without power stands,** and so does each in a device whose supplies all fail. It starts from 0 again.
+
+### C3. Rest
+
+    s = wants(T at rest with s)
+
+`resting.settle` in `inside/curve.go`.
+
+- **It has an end:** wants(s) - s is not below 0 at 0 nor above it at 1, and is continuous, so there is a root between, also if
+  wants does not fall with s (derived). The bracket from 0 to 1 is halved 50 times, always, so that a device has the same bits
+  each time. The speed of the round before is tried first, and taken if it is off by at most 1e-9.
+- **One search is enough** for all movers that follow parts, so they have the same curves. One that follows the inlet alone is set
+  directly.
+- **In a room** the flow that is told belongs to the speeds of the round before, `Input.Before`. Within the search the device
+  takes it as told * free(s) / free(s before), with free the flow of F2 to F4 with nothing in the way. Else speed and flow would
+  chase each other. Once the rounds agree the factor is 1 (ours).
 
 ## Compared with what others published
 
