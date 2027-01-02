@@ -13,9 +13,9 @@ STAMP     = $(shell scripts/version.sh 2>/dev/null)
 CONTAINERS ?= $(shell command -v docker || command -v nerdctl)
 TESTFLAGS = $(if $(COUNT),-count=$(COUNT))
 # Every package but the root, which has the program and tests of the repository, and the service, which has no sums of its own.
-MODEL     = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/plantapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/podapi$$' -e '/internal/graph$$')
+MODEL     = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/plantapi' -e '/edgeapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/podapi$$' -e '/internal/graph$$')
 # Those that a page in a browser can hold: all but the program, which reads files and takes signals.
-BROWSER   = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/internal/command$$' -e '/plantapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/podapi$$' -e '/internal/graph$$')
+BROWSER   = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/internal/command$$' -e '/plantapi' -e '/edgeapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/podapi$$' -e '/internal/graph$$')
 
 .PHONY: build test bits race race-rooms race-rest fuzz reference fmt lint cross check dist test-image test-image-names verdict help
 
@@ -60,6 +60,7 @@ reference:
 	$(GO) test -count=1 ./scenario -run '^TestReference$$' -update
 	$(GO) test -count=1 ./internal/command -run '^(TestReference|TestStories)$$' -update
 	$(GO) test -count=1 ./internal/api -run '^TestReference$$' -update
+	$(GO) test -count=1 ./edgeapi/edgeserver -run '^TestReference$$' -update
 
 ## fmt: rewrite files with the configured formatters (gofmt)
 fmt:

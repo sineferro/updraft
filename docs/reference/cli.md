@@ -12,7 +12,8 @@ It reads a plant from a roost: feeds, halls, racks, devices and loops of coolant
 
 check says whether a plant makes sense, and which of its numbers are invented. rest prints what goes on in it once nothing
 changes any more, and run what becomes of it in a scenario. report writes a page about both
-to hand on. The results are as good as the numbers in the roost.
+to hand on. serve runs a plant, and device one machine that a plant elsewhere has a link to.
+The results are as good as the numbers in the roost.
 
 Usage:
   updraft [flags]
@@ -21,6 +22,7 @@ Usage:
 Available Commands:
   check       Check a plant, and say which of its numbers are invented
   completion  Generate the autocompletion script for bash, zsh or fish
+  device      Work out one machine for a plant that is elsewhere
   report      Write a page about a plant and a scenario, to hand on
   rest        Print a plant as it is once nothing changes any more
   run         Run a scenario on a plant, and print what happens and when
@@ -132,6 +134,39 @@ Usage:
 
 Flags:
   -h, --help[=true|false]   help for zsh
+```
+
+## `updraft device`
+
+```text
+Work out a device of a roost, and serve its edge: what a plant in another program gives it, air, coolant and
+power by cord, and what it does. It has no time but that of the plant's steps, and answers each with the mean of its
+time. Each part is at the load of --load, but for one whose load is in watts, which draws none. It has no caps, and its
+supplies neither trip nor go on without power. The calls are GET /v0/edge,
+POST /v0/edge/step and /v0/edge/leave, beside status, clock and openapi.json.
+
+It prints one line of JSON on stdout once it serves, as serve does.
+
+Exit codes:
+  0   it was stopped by a signal
+  2   usage error: a bad flag, or a roost or file that is not there or is wrong
+  4   a file of a secret can be read by others
+  5   internal error
+
+Usage:
+  updraft device --roost DIR DEVICE [flags]
+
+Flags:
+      --cert string                   the file of the certificate of the API, PEM, with those that lead to its root
+      --client-ca string              the file of the CA that signs the clients' certificates, PEM
+  -h, --help[=true|false]             help for device
+      --insecure-files[=true|false]   take the files of tokens and keys even if their group or others can read or write them
+      --key string                    the file of the certificate's key, PEM
+      --listen string                 the address of the API: IP:PORT, or unix:/path for a socket of mode 0600. Without a certificate IP is of loopback, as the API is in plain text then (default "127.0.0.1:0")
+      --load float                    the load of each part, from 0 to 1 (default 1)
+      --read-token-file string        a file of tokens that may only read
+      --roost string                  the directory of the roost that has the plant
+      --token-file string             the file of the token, mode 0600, which is made if it is not there. Without it a token is made for this run
 ```
 
 ## `updraft report`

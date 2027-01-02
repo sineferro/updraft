@@ -78,6 +78,7 @@ invented numbers, its answers are invented too.
 | `plant/fromroost` | Makes a plant of one that [roost](https://github.com/sineferro/roost) has resolved, with the roost's names |
 | `scenario` | Reads what is to happen to a plant from a file |
 | `plantapi` | The bodies of the API of `updraft serve`, and a client of it |
+| `edgeapi` | What a plant and a device in another program tell each other, with its client and server, fake and test suite |
 | `plantapi/fake` | A plant with that API that works out nothing, for the tests of what asks one |
 | `plantapi/planttest` | Holds a server of that API to what a caller may rely on |
 

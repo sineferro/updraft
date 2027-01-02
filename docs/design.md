@@ -207,6 +207,11 @@ take as long as their arithmetic.
 `updraft report --roost DIR PLANT SCENARIO` writes a page of both for somebody who has neither, with what is invented and what
 the page is not to be used for.
 
+`updraft device --roost DIR DEVICE` works out one machine by itself and serves [its edge](reference/edge-api.json), for a
+plant that is elsewhere, a test, or somebody's own simulator. It has no time but the steps it is given. Each step passes
+its seconds, in parts of a second at most, and is answered with the mean of that time. It is the inside of a device as a
+plant works it out, without what only a plant does: caps, the trips of supplies and their ride through a loss of power.
+
 Not built: one that scores a plant by itself, by the worst loss of one feed, by how much warmer the supply may be, and by
 how long each loop lasts without its pumps. Today each of these is a scenario.
 

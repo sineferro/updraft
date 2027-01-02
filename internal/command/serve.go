@@ -21,6 +21,7 @@ import (
 	"github.com/sineferro/libhootl/files/secret"
 	"github.com/sineferro/libhootl/net/tlscert"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/sineferro/updraft/internal/api"
 	"github.com/sineferro/updraft/internal/host"
@@ -58,17 +59,7 @@ It prints one line of JSON on stdout once it serves: api is the URL of the API, 
 token the token that was made for this run.`}
 	e, fl := &c.endpoint, cmd.Flags()
 	c.from.flag(cmd)
-	fl.StringVar(&e.Address, "listen", "127.0.0.1:0", "the address of the API: IP:PORT, or unix:/path for a socket of "+
-		"mode 0600. "+
-		"Without a certificate IP is of loopback, as the API is in plain text then")
-	fl.StringVar(&e.TokenFile, "token-file", "", "the file of the token, mode 0600, which is made if it is not there. "+
-		"Without it a token is made for this run")
-	fl.StringVar(&e.ReadTokenFile, "read-token-file", "", "a file of tokens that may only read")
-	fl.StringVar(&e.Cert, "cert", "", "the file of the certificate of the API, PEM, with those that lead to its root")
-	fl.StringVar(&e.Key, "key", "", "the file of the certificate's key, PEM")
-	fl.StringVar(&e.ClientCA, "client-ca", "", "the file of the CA that signs the clients' certificates, PEM")
-	fl.BoolVar(&e.InsecureFiles, "insecure-files", false,
-		"take the files of tokens and keys even if their group or others can read or write them")
+	endpointFlags(fl, e)
 	fl.BoolVar(&c.driven, "driven", false, "move only by the steps and lines of a parent")
 	fl.DurationVar(&c.parentTimeout, "parent-timeout", 10*time.Second,
 		"how long a driven plant hears nothing before it says that it has no parent")
@@ -96,6 +87,30 @@ token the token that was made for this run.`}
 	return cmd
 }
 
+// endpointFlags are the flags of where and to whom an API answers.
+func endpointFlags(fl *pflag.FlagSet, e *endpoint.Config) {
+	fl.StringVar(&e.Address, "listen", "127.0.0.1:0", "the address of the API: IP:PORT, or unix:/path for a socket of "+
+		"mode 0600. "+
+		"Without a certificate IP is of loopback, as the API is in plain text then")
+	fl.StringVar(&e.TokenFile, "token-file", "", "the file of the token, mode 0600, which is made if it is not there. "+
+		"Without it a token is made for this run")
+	fl.StringVar(&e.ReadTokenFile, "read-token-file", "", "a file of tokens that may only read")
+	fl.StringVar(&e.Cert, "cert", "", "the file of the certificate of the API, PEM, with those that lead to its root")
+	fl.StringVar(&e.Key, "key", "", "the file of the certificate's key, PEM")
+	fl.StringVar(&e.ClientCA, "client-ca", "", "the file of the CA that signs the clients' certificates, PEM")
+	fl.BoolVar(&e.InsecureFiles, "insecure-files", false,
+		"take the files of tokens and keys even if their group or others can read or write them")
+}
+
+// open opens the endpoint of an API.
+func open(e endpoint.Config) (*endpoint.Server, error) {
+	server, err := endpoint.Open(e)
+	if errors.Is(err, secret.ErrOpen) {
+		return nil, fmt.Errorf("%w, or give --insecure-files", err)
+	}
+	return server, err
+}
+
 func serve(ctx context.Context, c serveConfig, names []string, stdout, stderr io.Writer) error {
 	program.OutliveReaders()
 	if c.parentTimeout <= 0 || c.podTimeout <= 0 {
@@ -117,10 +132,8 @@ func serve(ctx context.Context, c serveConfig, names []string, stdout, stderr io
 		}
 	}
 	c.endpoint.Log = log
-	server, err := endpoint.Open(c.endpoint)
-	if errors.Is(err, secret.ErrOpen) {
-		return fmt.Errorf("%w, or give --insecure-files", err)
-	} else if err != nil {
+	server, err := open(c.endpoint)
+	if err != nil {
 		return err
 	}
 	defer server.Close()

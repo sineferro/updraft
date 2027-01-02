@@ -33,7 +33,8 @@ It reads a plant from a roost: feeds, halls, racks, devices and loops of coolant
 
 check says whether a plant makes sense, and which of its numbers are invented. rest prints what goes on in it once nothing
 changes any more, and run what becomes of it in a scenario. report writes a page about both
-to hand on. The results are as good as the numbers in the roost.`,
+to hand on. serve runs a plant, and device one machine that a plant elsewhere has a link to.
+The results are as good as the numbers in the roost.`,
 		program.Exits(checkCommand(), badFile),
 		program.Exits(restCommand(),
 			program.Exit{Code: exitcode.Done, Text: "the plant rests, and every breaker holds what it carries"},
@@ -43,6 +44,8 @@ to hand on. The results are as good as the numbers in the roost.`,
 			program.Exit{Code: exitcode.Findings, Text: "the plant comes to no rest from which the scenario could start"},
 			badFile),
 		program.Exits(serveCommand(), program.Exit{Code: exitcode.Done, Text: "it was stopped by a signal"}, badFile,
+			program.Exit{Code: exitcode.Refused, Text: "a file of a secret can be read by others"}),
+		program.Exits(deviceCommand(), program.Exit{Code: exitcode.Done, Text: "it was stopped by a signal"}, badFile,
 			program.Exit{Code: exitcode.Refused, Text: "a file of a secret can be read by others"}),
 		program.Exits(reportCommand(), program.Exit{Code: exitcode.Done, Text: "the page is written, whatever is on it"},
 			program.Exit{Code: exitcode.Findings, Text: "the plant comes to no rest, so there is nothing to report"},
