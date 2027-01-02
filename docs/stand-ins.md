@@ -79,7 +79,7 @@ has shown what it does, updraft assumes something. This page lists that for what
 | Where in an aisle, the open room or the back of a rack it is hot | One temperature for each layer of each, or for the whole in a hall of one layer |
 | How high a rack is that says nothing of it | 42 units |
 | Where an air handler draws and blows | Where its kind says. Else at 2000 mm and at 300 mm, both invented. One layer each |
-| How much of what a device sheds past its stream the one right above takes in | The `stack` of the hall, 0.5 where its file leaves it out, which is invented. A plant without a roost has 0 |
+| How much of what a device sheds past its stream the one right above takes in | The `stack` of the hall, 0.5 where its file leaves it out, which is invented. A plant without a roost has 0. Below 10 % of its full air, invented too, the upper one takes less of it, with its flow |
 | What a device that has several layers blows out | All of it alike: it mixes what it takes in |
 | How air moves up and down behind the machines of a rack | Only what one height gets too much goes to the next. One push for the whole back. A height that nothing comes to has the air of the hot side there |
 | What moves air up and down an aisle or the room | What comes in and goes out at each height, and no buoyancy. Still air evens out by a constant of 10 minutes, invented |

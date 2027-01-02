@@ -505,6 +505,10 @@ func (m *Model) fromTheTop(r int, share float64, f *flows) (hot [MostLayers]floa
 	return hot
 }
 
+// lifts is the part of its full air below which a machine takes less of the heat from below along, as its flow falls. Without
+// it a machine whose fans start would breathe all of that heat in next to no air. Invented.
+const lifts = 0.1
+
 // risen returns by machine the heat, W, that it has in its air from the one right below it, and nil if none is passed up.
 func (m *Model) risen(in Input, f *flows) (watts []float64) {
 	if m.spec.Stack == 0 {
@@ -513,9 +517,9 @@ func (m *Model) risen(in Input, f *flows) (watts []float64) {
 	watts = make([]float64, len(m.spec.Machines))
 	for i, machine := range m.spec.Machines {
 		over := machine.Above - 1
-		if over >= 0 && in.Machines[i].In && in.Machines[over].In &&
-			f.machines[over] > float64(edge.Still*m.spec.Machines[over].Face.Intake.Full) {
-			watts[over] = float64(m.spec.Stack * max(in.Machines[i].Shed, 0))
+		if over >= 0 && in.Machines[i].In && in.Machines[over].In {
+			along := min(max(f.machines[over], 0)/float64(lifts*m.spec.Machines[over].Face.Intake.Full), 1)
+			watts[over] = float64(float64(m.spec.Stack*max(in.Machines[i].Shed, 0)) * along)
 		}
 	}
 	return watts

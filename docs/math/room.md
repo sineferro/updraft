@@ -304,15 +304,17 @@ its top. `Model.room`.
 ### R16. From a device to the one above it
 
 Of what a machine sheds past its stream in a step, `Shed`, the part k goes into the air of the machine right above it, and the
-rest into the room as R14 has it. k is the `stack` of the hall, and is invented. So the upper machine breathes
+rest into the room as R14 has it. k is the `stack` of the hall, and is invented. A machine takes the heat along with its air, so
+below 10 % of its full air, which is invented too, it takes less of it, in proportion to its flow V:
 
-    T_in = T_in by R10 and R13 + k Shed(below) / (c V(above))
+    k' = k min(1, V(above) / (0.1 full(above)))
+    T_in = T_in by R10 and R13 + k' Shed(below) / (c V(above))
 
-and leaves behind the rack as much warmer. Right above is the next one in the same rack with no free rack unit between. All goes
-to the room where there is no such machine, and where it moves less than 1 % of its full air, stands or is blown through
-backwards. A `Shed` below 0 passes nothing up. No heat is made or lost. What came from below goes on with the stream and not with
-`Shed`, so a stack does not add it up. The temperatures that are told of a rack are those of its layers, without it.
-`Model.risen`.
+and leaves behind the rack as much warmer. So the rise is never more than k Shed / (c 0.1 full), and fans that start or stop
+make no jump. Right above is the next one in the same rack with no free rack unit between. All goes to the room where there is no
+such machine, and where it stands or is blown through backwards. A `Shed` below 0 passes nothing up. No heat is made or lost.
+What came from below goes on with the stream and not with `Shed`, so a stack does not add it up. The temperatures that are told
+of a rack are those of its layers, without it. `Model.risen`.
 
 ### R15. Units that draw at different heights
 

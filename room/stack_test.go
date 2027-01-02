@@ -4,6 +4,7 @@ package room
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"testing"
 
@@ -50,7 +51,6 @@ func TestHeatGoesFromAMachineToTheOneAbove(t *testing.T) {
 		"two":                  {2, nil, []float64{0, rise}},
 		"what it got stays":    {3, nil, []float64{0, rise, rise}},
 		"the upper one stands": {2, func(_ *Spec, in *Input) { in.Machines[1].Speed = 0 }, []float64{0, 0}},
-		"all but stands":       {2, func(_ *Spec, in *Input) { in.Machines[1].Speed = 0.009 }, []float64{0, 0}},
 		"the lower one is out": {2, func(_ *Spec, in *Input) { in.Machines[0].In = false }, []float64{0, 0}},
 		"it takes heat":        {2, func(_ *Spec, in *Input) { in.Machines[0].Shed = -54 }, []float64{0, 0}},
 	} {
@@ -66,6 +66,20 @@ func TestHeatGoesFromAMachineToTheOneAbove(t *testing.T) {
 		}
 		// What leaves a machine has what came in with it, and all have as much air.
 		near(t, name+": behind the rack", behind, sum/float64(len(inlets)), 1e-12)
+	}
+}
+
+// Fans that start move next to no air, which then takes next to none of the heat: it is no hotter than at 10 % of full air.
+func TestLittleAirTakesLittleHeatAlong(t *testing.T) {
+	const full = 27 / (0.1 * edge.AirPerDegree) // the rise at full air
+	for _, c := range []struct{ speed, want float64 }{
+		{0, 0}, {1e-6, full / 0.1}, {0.009, full / 0.1}, {0.011, full / 0.1}, {0.05, full / 0.1}, {0.1, full / 0.1},
+		{0.15, full / 0.15}, {0.6, full / 0.6}, {1, full},
+	} {
+		spec, in := stacked(2, 0.5)
+		in.Machines[1].Speed = c.speed
+		inlets, _ := warmer(t, spec, in)
+		near(t, fmt.Sprintf("an inlet at %g", c.speed), inlets[1], c.want, 1e-9)
 	}
 }
 
