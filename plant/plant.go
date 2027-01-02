@@ -706,7 +706,7 @@ func (c *compiler) rooms() error {
 		if !(h.dewPoint >= -100 && h.dewPoint <= 100) {
 			return fmt.Errorf("%s/dewPoint: from -100 to 100 C", at)
 		}
-		h.spec = room.Spec{Volume: r.spec.Volume, Layers: r.spec.Layers, UnitsPush: r.spec.Push,
+		h.spec = room.Spec{Volume: r.spec.Volume, Layers: r.spec.Layers, Stack: r.spec.Stack, UnitsPush: r.spec.Push,
 			Structure: room.Structure{Stores: r.spec.Structure.Stores, Passes: r.spec.Structure.Passes},
 			Floor:     r.spec.Floor.made(), Ceiling: r.spec.Ceiling.made()}
 		if r.spec.Structure == (Structure{}) {
@@ -1120,6 +1120,22 @@ func (m *Model) heights(at int) {
 	}
 }
 
+// above says of each machine of a hall which is right above it: in its rack, with no free unit between.
+func (m *Model) above(at int) {
+	h := &m.rooms[at]
+	lowest := map[[2]int]int{} // by rack and unit, the machine that begins there
+	for n, d := range h.machines {
+		if d := &m.devices[d]; d.units[0] != 0 {
+			lowest[[2]int{d.rack, d.units[0]}] = n + 1
+		}
+	}
+	for n, d := range h.machines {
+		if d := &m.devices[d]; d.units[0] != 0 {
+			h.spec.Machines[n].Above = lowest[[2]int{d.rack, d.units[1] + 1}]
+		}
+	}
+}
+
 // units is how many rack units high a hall is.
 func (m *Model) units(at int) (top int) {
 	for _, r := range m.rooms[at].racks {
@@ -1152,6 +1168,7 @@ func (c *compiler) finish() error {
 	for i := range c.m.rooms {
 		h := &c.m.rooms[i]
 		c.m.heights(i)
+		c.m.above(i)
 		var err error
 		if h.model, err = room.New(h.spec); err != nil {
 			names := map[string][]string{"aisle": namesOf(h.aisles)}

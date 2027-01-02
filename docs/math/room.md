@@ -19,6 +19,11 @@ Package `room`, file `room/flows.go`. A **push** is a pressure that helps the ma
 the room, that of a hot aisle or of the ceiling below it. So a hot aisle contained under a ceiling is the same equation as a cold
 one over a floor, and a **chimney** is a contained hot aisle of one rack.
 
+The status of a plant tells these: `floorPush` and `ceilingPush` of a room with that plenum, `push` of each aisle, of a rack
+`drop`, the push of its cold side plus that of its hot side, and `leaks`, what passes it but not through its machines, from cold
+to hot. A device is told as `backwards` where more than 1 % of its full air goes through it the other way. All are in whole
+aisles and plenums, and not by layer.
+
 ### R1. A machine
 
 The one curve of a device, [F3](inside.md), which package `edge` has:
@@ -283,12 +288,25 @@ step. It counts where no aisle beside the rack is closed, also where both sides 
 | what the floor leaks | bottom |
 | what the ceiling sucks in through its gaps, or gives | top |
 | heat that is given to the room (`Input.Heat`) | top |
-| `Shed` of a machine in a rack | top |
+| `Shed` of a machine in a rack, less what R16 passes up | top |
 | `Structure` | each layer touches a body of its own, with 1 / L of what it stores and passes |
 | `Supply` without a floor | bottom |
 
 Then `up` and still air as in R11, after all other zones have met the room. All flows of a hall add to 0, so nothing is left at
 its top. `Model.room`.
+
+### R16. From a device to the one above it
+
+Of what a machine sheds past its stream in a step, `Shed`, the part k goes into the air of the machine right above it, and the
+rest into the room as R14 has it. k is the `stack` of the hall, and is invented. So the upper machine breathes
+
+    T_in = T_in by R10 and R13 + k Shed(below) / (c V(above))
+
+and leaves behind the rack as much warmer. Right above is the next one in the same rack with no free rack unit between. All goes
+to the room where there is no such machine, and where it moves less than 1 % of its full air, stands or is blown through
+backwards. A `Shed` below 0 passes nothing up. No heat is made or lost. What came from below goes on with the stream and not with
+`Shed`, so a stack does not add it up. The temperatures that are told of a rack are those of its layers, without it.
+`Model.risen`.
 
 ### R15. Units that draw at different heights
 

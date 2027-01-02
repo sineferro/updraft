@@ -1,6 +1,7 @@
-AT   WHAT        OF
-10s  > feed/off  a
-30s  > load      row{4..6}-{1..4}/n{1..8} to 0.1
+AT   WHAT              OF
+0s   inlet/over-limit  row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
+10s  > feed/off        a
+30s  > load            row{4..6}-{1..4}/n{1..8} to 0.1
 
 Do not plan by the times in which air gets warm. They hang on leaks and stored heat that few halls know,
 and were off by many times against real rooms.
@@ -13,34 +14,34 @@ b        216.4  88 %  never  never
 cooling  15.9
 
 ROOM          C  PUSH Pa  FLOW m3/s  RETURN C  kW
-hall          23.5
-  cold-3      22.0  2.5
-  hot-5       27.1  1.3
+hall          23.3
+  cold-3      22.0  2.4
+  hot-5       27.4  1.3
   row1/front  22.0  0.0
-  row1/rear   40.1  0.0
+  row1/rear   40.3  0.0
   row2/front  22.4  0.0
   row2/rear   20.3  0.0
-  row3/rear   39.0  0.0
-  row4/rear   19.5  0.0
+  row3/rear   39.2  0.0
+  row4/rear   19.4  0.0
   row5/front  22.0  0.0
   row6/front  22.0  0.0
-  row7/front  23.9  0.0
-  row7/rear   23.9  0.0
-  unit-1      22.0    6.60  26.5  39.2
-  unit-2      22.0    6.60  26.5  39.2
-  unit-3      22.0    6.60  26.5  39.2
+  row7/front  23.5  0.0
+  row7/rear   23.5  0.0
+  unit-1      22.0    6.60  26.4  38.4
+  unit-2      22.0    6.60  26.4  38.4
+  unit-3      22.0    6.60  26.4  38.4
 
 LOOP     SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
-chilled  18.0      19.5      757.9       115.5     100 %  79.2
+chilled  18.0      19.5      757.9       115.5     100 %  81.1
 plates   36.0      49.6      40.8        74.2      81 %   37.4
 
 RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid            42.8  23.5            23.9               t1/gpu1       72.8
-row1-1 to row1-4  11.2  24.6     100 %  42.9               n5/gpu1       66.4
-row2-1 to row2-4  11.2  22.2     97 %   42.7      11.2     n1/gpu1       65.4
-row3-1 to row3-4  11.2  22.0     103 %  40.6               n1/gpu1       64.4
-row4-1 to row4-4  3.3   22.0     113 %  34.8      4.3      n5/gpu1       41.1
-row5-1 to row5-4  3.3   22.0     111 %  35.1               n1/gpu1       41.4
-row6-1 to row6-4  3.3   22.0     104 %  36.2      4.2      n1/gpu1       42.1
+liquid            42.8  23.3            23.5               t1/gpu1       72.8
+row1-1 to row1-4  11.2  25.1     100 %  43.2               n5/gpu1       66.7
+row2-1 to row2-4  11.2  22.7     97 %   42.9      11.4     n2/gpu1       65.7
+row3-1 to row3-4  11.2  22.5     103 %  40.8               n2/gpu1       64.7
+row4-1 to row4-4  3.3   22.7     113 %  35.3      4.5      n2/gpu1       41.8
+row5-1 to row5-4  3.3   22.7     111 %  35.6               n6/gpu1       42.1
+row6-1 to row6-4  3.3   22.8     105 %  36.8      4.3      n6/gpu1       42.8
 
-numbers in the roost: 250 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 100
+numbers in the roost: 251 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 100

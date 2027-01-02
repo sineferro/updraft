@@ -79,11 +79,12 @@ has shown what it does, updraft assumes something. This page lists that for what
 | Where in an aisle, the open room or the back of a rack it is hot | One temperature for each layer of each, or for the whole in a hall of one layer |
 | How high a rack is that says nothing of it | 42 units |
 | Where an air handler draws and blows | Where its kind says. Else at 2000 mm and at 300 mm, both invented. One layer each |
+| How much of what a device sheds past its stream the one right above takes in | The `stack` of the hall, 0.5 where its file leaves it out, which is invented. A plant without a roost has 0 |
 | What a device that has several layers blows out | All of it alike: it mixes what it takes in |
 | How air moves up and down behind the machines of a rack | Only what one height gets too much goes to the next. One push for the whole back. A height that nothing comes to has the air of the hot side there |
 | What moves air up and down an aisle or the room | What comes in and goes out at each height, and no buoyancy. Still air evens out by a constant of 10 minutes, invented |
 | Cold air that goes over the top of an aisle with too much supply | It goes into the top layer of the room, and does not sink there |
-| Where heat goes that no stream carries, as what a device sheds | Into the top layer of the open room, whatever the height of the device. Else it would stay where no air passes, as nothing here is buoyant |
+| Where heat goes that no stream carries, as what a device sheds | Into the top layer of the open room, whatever the height of the device, but for what goes into the device right above. Else it would stay where no air passes, as nothing here is buoyant |
 | Heat that a pod of a hall still owes, or gave too much | It goes into all layers of the room alike, whichever layer it was of |
 | How the share of hot air in an open row goes with the supply | It stays, or the share of the mix does, by a switch. Nobody measured it |
 | What a door's fans push | What the drop of the door at its rated flow is, unless somebody has their curve |

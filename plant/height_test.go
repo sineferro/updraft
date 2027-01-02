@@ -234,3 +234,59 @@ func TestOneLayerHasNoListsInItsStatus(t *testing.T) {
 		}
 	}
 }
+
+// A device has some of the heat that the one right below it sheds, in a plant in pods as in a whole one.
+func TestHeatGoesUpAStackOfDevices(t *testing.T) {
+	warmer := func(p Plant, stack float64, of string) float64 {
+		change(p.Rooms, "hall", func(r *Room) { r.Stack = stack })
+		m := model(t, p)
+		_, out := rest(t, m)
+		return out.Devices[m.byDevice[of]].Inlet
+	}
+	// two rows, so that the machines of the second pod have other numbers than in the whole plant
+	stacked := func(ru ...int) Plant {
+		p, one := layered(aHall(2, "cold", ""), 3), tall(11)
+		change(p.Kinds.Devices, "server", func(k *DeviceKind) { k.Units = 8 })
+		for _, row := range []string{"r1-{1..10}", "r2-{1..10}"} {
+			change(p.Racks, row, func(r *Rack) {
+				r.Devices = map[string]Device{}
+				for n, at := range ru {
+					d := one.Racks["r1-{1..10}"].Devices["n1"]
+					d.RU = at
+					r.Devices["n"+digits(n+1)] = d
+				}
+			})
+		}
+		return p
+	}
+	for _, c := range []struct {
+		name string
+		ru   []int
+		of   string
+		more bool
+	}{
+		{"right above", []int{11, 19}, "r1-1/n2", true},
+		{"the lower one", []int{11, 19}, "r1-1/n1", false},
+		{"above a gap", []int{11, 20}, "r1-1/n2", false},
+	} {
+		rise := warmer(stacked(c.ru...), 0.5, c.of) - warmer(stacked(c.ru...), 0, c.of)
+		if (rise > 0.05) != c.more || math.Abs(rise) > 2 || !c.more && math.Abs(rise) > 0.01 {
+			t.Errorf("%s: %v K warmer", c.name, rise)
+		}
+	}
+
+	m := model(t, func() Plant {
+		p := inPods(stacked(11, 19), 2)
+		change(p.Rooms, "hall", func(r *Room) { r.Stack = 0.5 })
+		return p
+	}())
+	s, out := rest(t, m)
+	a := split(t, m)
+	a.become(t, s, out)
+	n2 := m.byDevice["r2-1/n2"]
+	want := out.Devices[n2].Inlet
+	for range 5 {
+		s, out = a.step(t, s, nil, 1)
+	}
+	near(t, "in pods", out.Devices[n2].Inlet, want, 0.01)
+}

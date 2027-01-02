@@ -35,7 +35,7 @@ racks that are alike. [roost's reference](https://github.com/sineferro/roost/blo
 ```console
 $ updraft check --roost examples/roost hall
 hall: feeds 3, rooms 1, devices 200, loops 2
-numbers in the roost: 250 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 100
+numbers in the roost: 251 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 100
 /devices/liquid-tray/parts/gpu{1..4}/die: left out, so their sensors jump with the load
 /devices/node/movers/fan{1..4}/curve: left out, so they follow the default curve, which is invented
 /devices/node/parts/cpu{1..2}, gpu{1..4}/die: left out, so their sensors jump with the load
@@ -61,13 +61,13 @@ b        154.8  63 %  never        never
 cooling  15.9
 ...
 RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid            42.5  23.8            24.0               t1/gpu1       72.8
-row1-1 to row1-4  11.1  24.8     100 %  43.0               n5/gpu1       66.6
-row2-1 to row2-4  11.1  22.2     97 %   42.6      11.2     n5/gpu1       65.4
-row3-1 to row3-4  11.1  22.4     101 %  41.6               n5/gpu1       65.1
-row4-1 to row4-4  11.1  22.4     98 %   42.5      11.4     n5/gpu1       65.4
-row5-1 to row5-4  11.1  22.2     99 %   42.4               n5/gpu1       65.3
-row6-1 to row6-4  11.1  22.4     96 %   42.8      11.1     n5/gpu1       65.7
+liquid            42.5  23.5            23.5               t1/gpu1       72.8
+row1-1 to row1-4  11.1  25.3     100 %  43.3               n5/gpu1       66.9
+row2-1 to row2-4  11.1  22.7     97 %   42.8      11.4     n2/gpu1       65.7
+row3-1 to row3-4  11.1  22.9     101 %  41.9               n5/gpu1       65.4
+row4-1 to row4-4  11.1  22.9     98 %   42.8      11.6     n5/gpu1       65.7
+row5-1 to row5-4  11.1  22.8     99 %   42.7               n5/gpu1       65.6
+row6-1 to row6-4  11.1  23.0     96 %   43.1      11.3     n5/gpu1       66.0
 ...
 ```
 
@@ -80,14 +80,17 @@ with nothing in the way: a door takes some of it. `never` means that the breaker
 
 ```console
 $ updraft run --roost examples/roost hall examples/scenarios/lost-feed.yaml
-AT       WHAT            OF
-10s      > feed/off      a
-1m30.2s  breaker/opened  b
-1m30.2s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
+AT       WHAT               OF
+0s       inlet/over-limit   row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
+10s      > feed/off         a
+1m30.1s  breaker/opened     b
+1m30.1s  device/dark        liquid/t1, liquid/t2, liquid/t3 and 197 more
+1m31s    inlet/under-limit  row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
 ...
 ```
 
-A `>` marks what the scenario did. The rest followed: feed `b` had to carry all, its breaker opened after 80 seconds, and the hall
+The upper machines of the open row 1 are past their inlet limit from the start: see below. A `>` marks what the scenario did.
+The rest followed: feed `b` had to carry all, its breaker opened after 80 seconds, and the hall
 went dark.
 
 **Do not believe the 80 seconds.** The curve was read off a figure that does not say from what load the breaker was tested, so
@@ -99,9 +102,10 @@ seconds after the feed went:
 
 ```console
 $ updraft run --roost examples/roost hall examples/scenarios/lost-feed-shed.yaml
-AT   WHAT        OF
-10s  > feed/off  a
-30s  > load      row{4..6}-{1..4}/n{1..8} to 0.1
+AT   WHAT              OF
+0s   inlet/over-limit  row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
+10s  > feed/off        a
+30s  > load            row{4..6}-{1..4}/n{1..8} to 0.1
 ...
 FEED     kW  LOAD  OPENS EARLY  LATE
 a        dark
@@ -119,30 +123,31 @@ contained cold aisle of the rows 3 and 4, to help.
 ```console
 $ updraft run --roost examples/roost hall examples/scenarios/lost-air-handler.yaml
 AT     WHAT               OF
+0s     inlet/over-limit   row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
 1m     > airHandler/off   hall/unit-3
-1m7s   inlet/over-limit   row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
 11m    > aisle/open       hall/cold-3
-11m1s  inlet/over-limit   row3-1/n5, row3-1/n6, row3-1/n7 and 13 more
+11m1s  inlet/over-limit   row3-1/n5, row3-1/n6, row3-1/n7 and 29 more
+11m9s  inlet/under-limit  row4-1/n5, row4-1/n6, row4-1/n7 and 13 more
 ...
 RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid            42.5  24.8            24.9               t1/gpu1       72.9
-row1-1 to row1-4  11.1  26.1     100 %  43.4               n5/gpu1       67.3
-row2-1 to row2-4  11.1  22.2     97 %   42.6      11.2     n1/gpu1       65.5
-row3-1 to row3-4  11.1  28.3     100 %  44.3               n5/gpu1       68.7
-row4-1 to row4-4  11.1  23.7     97 %   43.1      11.6     n5/gpu1       66.3
-row5-1 to row5-4  11.1  22.6     97 %   42.9               n5/gpu1       65.9
-row6-1 to row6-4  11.1  22.8     95 %   43.3      11.1     n5/gpu1       66.3
+liquid            42.5  24.4            24.3               t1/gpu1       72.9
+row1-1 to row1-4  11.1  26.6     100 %  43.6               n5/gpu1       67.6
+row2-1 to row2-4  11.1  22.8     97 %   42.9      11.4     n2/gpu1       65.8
+row3-1 to row3-4  11.1  28.6     100 %  44.5               n5/gpu1       68.9
+row4-1 to row4-4  11.1  24.1     97 %   43.3      11.8     n5/gpu1       66.4
+row5-1 to row5-4  11.1  23.1     97 %   43.2               n5/gpu1       66.2
+row6-1 to row6-4  11.1  23.4     95 %   43.6      11.4     n5/gpu1       66.7
 ...
 ```
 
 Do not plan by such times: a room that a run calls out of range has no answer at all, and in others they were off by
 many times against real rooms, see [the comparisons](math/room.md#compared-with-what-others-published).
 
-Seven seconds after the unit stops, the upper machines of the open row 1 pass their limit, 25 C in this file: what comes back
-over the row falls on the highest that stand there. No other inlet passes it while the cold aisle stays contained, as the fans of
-the servers follow their curves, draw less air than at full speed, and two units give enough. To open the aisle gives the others
-air back, and pushes row 3 over the limit. [When an air handler is lost](containment-and-doors.md) has more on what containment
-and doors do.
+The upper machines of the open row 1 are past their limit, 25 C in this file, before anything happens: what comes back
+over the row falls on the highest that stand there, and each also has a little of the heat of the one below it. No other
+inlet passes it while the cold aisle stays contained, as the fans of the servers follow their curves, draw less air than
+at full speed, and two units give enough. To open the aisle gives the others air back, and pushes row 3 over the limit.
+[When an air handler is lost](containment-and-doors.md) has more on what containment and doors do.
 
 ## The pumps are lost
 
@@ -151,10 +156,11 @@ other.
 
 ```console
 $ updraft run --roost examples/roost hall examples/scenarios/lost-pump.yaml
-AT     WHAT             OF
-30s    > pumps/run      plates to 1
-1m30s  > pumps/run      plates to 0
-1m35s  part/over-limit  liquid/t1/gpu1, liquid/t1/gpu2, liquid/t1/gpu3 and 29 more
+AT     WHAT              OF
+0s     inlet/over-limit  row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
+30s    > pumps/run       plates to 1
+1m30s  > pumps/run       plates to 0
+1m35s  part/over-limit   liquid/t1/gpu1, liquid/t1/gpu2, liquid/t1/gpu3 and 29 more
 ...
 ```
 
@@ -171,16 +177,18 @@ given flow and temperature, another `loop`, or the `chillers` of its kind. The c
 
 ```console
 $ updraft run --roost examples/roost chain examples/scenarios/lost-chillers.yaml
-AT     WHAT               OF
-1m     > feed/off         mechanical
-1m     chiller/stopped    facility/1, facility/2
-3m     > feed/on          mechanical
-8m     chiller/runs       facility/1, facility/2
-8m25s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 25 more
-8m27s  inlet/over-limit   r1/n8, r2/n8, r3/n8, r4/n8
-9m58s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 25 more
-10m    inlet/under-limit  r1/n8, r2/n8, r3/n8, r4/n8
-11m    chiller/full       facility/1, facility/2
+AT      WHAT               OF
+1m      > feed/off         mechanical
+1m      chiller/stopped    facility/1, facility/2
+3m      > feed/on          mechanical
+6m6s    inlet/over-limit   r1/n2, r1/n3, r1/n4 and 21 more
+6m7s    inlet/over-limit   r1/n8, r2/n8, r3/n8, r4/n8
+8m      chiller/runs       facility/1, facility/2
+8m25s   inlet/over-limit   r1/n1, r2/n1, r3/n1, r4/n1
+9m59s   inlet/under-limit  r1/n1, r2/n1, r3/n1, r4/n1
+11m     chiller/full       facility/1, facility/2
+11m36s  inlet/under-limit  r1/n2, r1/n3, r1/n4 and 21 more
+11m38s  inlet/under-limit  r1/n8, r2/n8, r3/n8, r4/n8
 ...
 ```
 
@@ -257,10 +265,12 @@ A cord that names the PDU gets a free outlet, from the bank with the most free o
 
 ```console
 $ updraft run --roost examples/roost pdus examples/scenarios/lost-pdu.yaml
-AT       WHAT            OF
-1m       > feed/off      r1-a
-4m18.2s  breaker/opened  r1-b/bank1, r1-b/bank2
-4m18.2s  device/dark     r1/n1, r1/n2, r1/n4 and 3 more
+AT      WHAT            OF
+1m      > feed/off      r1-a
+4m5.4s  breaker/opened  r1-b/bank2
+4m5.4s  device/dark     r1/n2, r1/n5, r1/n8
+4m8.9s  breaker/opened  r1-b/bank1
+4m8.9s  device/dark     r1/n1, r1/n4, r1/n7
 ...
 PDU   kW   BANKS             OUTLETS IN USE  SWITCHED OFF  AMPERES
 r1-a  0.0  dark, dark, dark  8 of 24                       L1 0.0, L2 0.0, L3 0.0

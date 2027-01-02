@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"github.com/sineferro/updraft/backup"
+	"github.com/sineferro/updraft/edge"
 	"github.com/sineferro/updraft/room"
 )
 
@@ -107,6 +108,9 @@ type BreakerStatus struct {
 // RoomStatus is the air of a room.
 type RoomStatus struct {
 	Temperature float64 `json:"temperature"` // of the open room
+	// Pa of the floor above the open room, and of the ceiling below it. Each is left out in a room without it.
+	FloorPush   *float64 `json:"floorPush,omitempty"`
+	CeilingPush *float64 `json:"ceilingPush,omitempty"`
 	// What follows up to Up is there in a hall with layers of air: its height in rack units, the temperatures of the open
 	// room from the bottom up, and the m3/s that go from each layer into the one above.
 	Units       int                          `json:"units,omitempty"`
@@ -160,6 +164,10 @@ type RackStatus struct {
 	Behind float64  `json:"behind"`         // C, before a door
 	Out    float64  `json:"out"`            // C, after it
 	Door   *float64 `json:"door,omitempty"` // W to the water of the door
+	// Pa of its cold side over its hot one, which helps the fans of its devices, or below 0 works against them.
+	Drop float64 `json:"drop"`
+	// m3/s past its devices to the hot side. Below 0 hot air comes back.
+	Leaks float64 `json:"leaks"`
 	// Layers is from the bottom up, in a hall with layers of air.
 	Layers []RackLayerStatus `json:"layers,omitempty"`
 }
@@ -176,6 +184,8 @@ type DeviceStatus struct {
 	Free *float64 `json:"free,omitempty"`
 	// The speed of its fans as the free flow has it, 0 to 1. Left out if it has no air.
 	Speed *float64 `json:"speed,omitempty"`
+	// Air is blown through it from its hot side to its cold one.
+	Backwards bool `json:"backwards,omitempty"`
 	// l/min by circuit.
 	Coolant []float64 `json:"coolant,omitempty"`
 	// By part, what its sensor shows, C. Left out for a device that is worked out elsewhere.
@@ -359,6 +369,12 @@ func (m *Model) Status(s State, out Output) (Status, error) {
 		if result.Layers != nil {
 			status.Units, status.Layers, status.Up = m.units(i), temperatures(result.Layers), rising(result.Layers)
 		}
+		if h.spec.Floor != nil {
+			status.FloorPush = &result.FloorPush
+		}
+		if h.spec.Ceiling != nil {
+			status.CeilingPush = &result.CeilingPush
+		}
 		for n, u := range h.units {
 			d := result.Units[n]
 			one := &AirHandlerStatus{Flow: d.Flow, Return: d.Return, Supply: d.Supply, Watts: d.Heat,
@@ -369,7 +385,22 @@ func (m *Model) Status(s State, out Output) (Status, error) {
 			status.AirHandlers[u.name] = one
 		}
 		for n, r := range h.racks {
-			st.Racks[m.racks[r].name] = rackStatus(result.Racks[n], m.racks[r].door != nil)
+			rack := rackStatus(result.Racks[n], m.racks[r].door != nil)
+			for _, a := range []int{m.racks[r].kind.Cold, m.racks[r].kind.Hot} {
+				if a != room.Open {
+					rack.Drop += result.Aisles[a].Push
+				}
+			}
+			st.Racks[m.racks[r].name] = rack
+		}
+		// What passes a rack and not its devices goes past them.
+		for n, d := range h.machines {
+			st.Racks[m.racks[m.devices[d].rack].name].Leaks -= result.Machines[n].Intake
+		}
+		for _, r := range h.racks {
+			if rack := st.Racks[m.racks[r].name]; math.Abs(rack.Leaks) <= rounding {
+				rack.Leaks = 0
+			}
 		}
 		st.Rooms[h.name] = status
 	}
@@ -386,7 +417,7 @@ func (m *Model) Status(s State, out Output) (Status, error) {
 }
 
 func rackStatus(result room.RackOutput, door bool) *RackStatus {
-	status := &RackStatus{Behind: result.Behind, Out: result.Out}
+	status := &RackStatus{Behind: result.Behind, Out: result.Out, Leaks: result.Flow}
 	if door {
 		status.Door = &result.Heat
 	}
@@ -448,6 +479,9 @@ func (m *Model) deviceStatus(i int, s *State, out *Output, caps [][]float64) *De
 			flow = s.Devices[i].Air.Flow
 		}
 		status.Flow, status.Free, status.Speed = &flow, &free, new(result.Out.Speed)
+		if d.machine != none {
+			status.Backwards = out.Rooms[d.room].Machines[d.machine].Intake < -float64(edge.Still*d.kind.face.Intake.Full)
+		}
 	}
 	for _, b := range d.branches {
 		status.Coolant = append(status.Coolant, s.Loops[b.loop].Flows[b.at]/litre)

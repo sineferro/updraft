@@ -22,6 +22,7 @@ func (b *builder) halls() error {
 		}
 		air := h.Room.Physics
 		room := plant.Room{Origin: origin(air.From), Volume: air.Volume, Layers: air.Layers,
+			Stack:     air.Stack,
 			Structure: plant.Structure(air.Structure),
 			Floor:     plenum(air.Floor), Ceiling: plenum(air.Ceiling), Push: h.Push, DewPoint: new(h.DewPoint),
 			Aisles: map[string]plant.Aisle{}, AirHandlers: map[string]plant.AirHandler{}}

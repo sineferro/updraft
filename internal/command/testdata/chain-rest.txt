@@ -1,18 +1,18 @@
 FEED        kW    LOAD  OPENS EARLY  LATE
-board       84.7  42 %  never        never
+board       84.8  42 %  never        never
 mechanical  17.1  29 %  never        never
-pdu         67.6  75 %  never        never
+pdu         67.7  75 %  never        never
 pumps       6.7
 
 ROOM       C  PUSH Pa  FLOW m3/s  RETURN C  kW
 small      23.0
-  a/rear   26.2  0.0
-  b/rear   26.2  0.0
+  a/rear   28.3  0.0
+  b/rear   28.3  0.0
   c/front  29.1  0.0
   c/rear   29.1  0.0
-  cold     20.0  58.6
-  crah1    20.0    1.80  29.1  20.1
-  crah2    20.0    1.80  29.1  20.1
+  cold     20.0  56.1
+  crah1    20.0    1.80  29.1  20.2
+  crah2    20.0    1.80  29.1  20.2
 
 LOOP      SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
 facility  12.0      13.4      711.1       136.8     100 %  68.5
@@ -23,17 +23,17 @@ facility     2     17.1
 
 RACK      kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
 liquid    28.8  23.0            29.1               t1/gpu1       64.9
-r1 to r4  9.7   20.0     204 %  25.9               n8/cpu1       63.5
+r1 to r4  9.7   22.7     180 %  27.9               n2/cpu1       66.1
 
 PROBE        C     AT
 r1-front     20.0  r1 front U18
-r1-rear      27.0  r1 rear U18
+r1-rear      29.7  r1 rear U18
 r2-front     20.0  r2 front U18
-r2-rear      27.0  r2 rear U18
+r2-rear      29.7  r2 rear U18
 r3-front     20.0  r3 front U18
-r3-rear      27.0  r3 rear U18
+r3-rear      29.7  r3 rear U18
 r4-front     20.0  r4 front U18
-r4-rear      27.0  r4 rear U18
+r4-rear      29.7  r4 rear U18
 under-floor  20.0  small floor
 
-numbers in the roost: 132 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 70
+numbers in the roost: 133 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 70

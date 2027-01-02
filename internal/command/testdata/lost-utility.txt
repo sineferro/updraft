@@ -23,11 +23,11 @@ and were off by many times against real rooms.
 After 30m:
 
 FEED        kW  LOAD  OPENS EARLY  LATE
-board       54.6
+board       54.7
 critical    44.7
 generator   dark
-mechanical  9.9  17 %  never  never
-utility     54.6
+mechanical  10.0  17 %  never  never
+utility     54.7
 
 TRANSFER  ON
 board     utility
@@ -36,23 +36,23 @@ GENERATOR  kW
 generator  stands
 
 UPS       kW    ON    CHARGE  BRIDGES
-critical  44.7  feed  100 %   7m12.6s
+critical  44.7  feed  100 %   7m11.9s
 
 ROOM      C  PUSH Pa  FLOW m3/s  RETURN C  kW
 small     23.0
-  a/rear  26.2  0.0
-  b/rear  26.2  0.0
-  cold    20.0  58.6
-  crah1   20.0    1.80  28.9  19.8
-  crah2   20.0    1.80  28.9  19.8
+  a/rear  28.3  0.0
+  b/rear  28.3  0.0
+  cold    20.0  56.1
+  crah1   20.0    1.80  29.0  19.9
+  crah2   20.0    1.80  29.0  19.9
 
 LOOP      SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
 facility  12.0      12.9      672.3       143.5     100 %  39.8
 
 CHILLERS OF  COOL  DRAW kW
-facility     2     9.9
+facility     2     10.0
 
 RACK      kW   INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-r1 to r4  9.7  20.0     204 %  25.9               n1/cpu1       63.5
+r1 to r4  9.7  22.7     180 %  27.9               n2/cpu1       66.1
 
-numbers in the roost: 87 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 43
+numbers in the roost: 88 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 43

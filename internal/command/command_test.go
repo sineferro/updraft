@@ -235,14 +235,17 @@ func TestARoomWithoutAnAnswerIsNamed(t *testing.T) {
 	}
 }
 
+// happened is an event as --json has it.
+type happened struct {
+	At       float64
+	What, Of string
+	Act      bool
+}
+
 func TestJSON(t *testing.T) {
 	var ended struct {
-		Happened []struct {
-			At       float64
-			What, Of string
-			Act      bool
-		}
-		Status struct {
+		Happened []happened
+		Status   struct {
 			Seconds float64
 			Feeds   map[string]struct{ Breaker *struct{ Open bool } }
 			Devices map[string]struct{ Live bool }
@@ -254,10 +257,14 @@ func TestJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(text), &ended); err != nil {
 		t.Fatal(err)
 	}
-	opened := ended.Happened[1]
-	if first := ended.Happened[0]; first.At != 10 || !first.Act || opened.Act || opened.What != "breaker/opened" ||
+	of := ended.Happened
+	if of[0].What == "inlet/over-limit" && of[0].At == 0 { // the top of a row is warm from the start
+		of = slices.DeleteFunc(of, func(e happened) bool { return strings.HasPrefix(e.What, "inlet/") })
+	}
+	opened := of[1]
+	if first := of[0]; first.At != 10 || !first.Act || opened.Act || opened.What != "breaker/opened" ||
 		opened.Of != "b" || !(opened.At > 60 && opened.At < 120) {
-		t.Errorf("%+v", ended.Happened[:2])
+		t.Errorf("%+v", of[:2])
 	}
 	if st := ended.Status; st.Seconds != 300 || !st.Feeds["b"].Breaker.Open || len(st.Devices) != 200 ||
 		st.Devices["row1-1/n1"].Live || ended.Numbers["invented"] == 0 || len(ended.Filled) == 0 {
@@ -366,7 +373,7 @@ func TestARackIsAsBadAsItsWorstDevice(t *testing.T) {
 	acts := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 30s\n"+
 		"acts: [{at: 1s, do: fan/off, of: \"row2-1/n1/fan{1..3}\"}]\n")
 	text, _ := run(t, exitcode.Done, on("run", hall, acts)...)
-	for _, line := range []string{"\nrow2-1            11.1  22.2     75 % ", "\nrow2-2 to row2-4  11.1  22.2     97 % "} {
+	for _, line := range []string{"\nrow2-1            11.1  22.8     75 % ", "\nrow2-2 to row2-4  11.1  22.7     97 % "} {
 		if !strings.Contains(text, line) {
 			t.Errorf("%q is not in\n%s", line, text)
 		}

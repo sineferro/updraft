@@ -465,6 +465,7 @@ func (sp *Split) air(p *share, at int) error {
 	p.m.air = make([]room.Flows, len(p.m.rooms))
 	for i := range p.m.rooms {
 		h := &p.m.rooms[i]
+		p.m.above(i) // the numbers of the machines are those of the part
 		var err error
 		if at != none && !sp.whole.pods[at].all {
 			aisles, lent := len(h.aisles), make([]int, p.rooms[i].lent)

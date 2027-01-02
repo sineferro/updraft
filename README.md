@@ -24,10 +24,12 @@ It reads a plant from a [roost](https://github.com/sineferro/roost), a directory
 
 ```console
 $ updraft run --roost examples/roost hall examples/scenarios/lost-feed.yaml
-AT       WHAT            OF
-10s      > feed/off      a
-1m30.2s  breaker/opened  b
-1m30.2s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
+AT       WHAT               OF
+0s       inlet/over-limit   row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
+10s      > feed/off         a
+1m30.1s  breaker/opened     b
+1m30.1s  device/dark        liquid/t1, liquid/t2, liquid/t3 and 197 more
+1m31s    inlet/under-limit  row1-1/n5, row1-1/n6, row1-1/n7 and 13 more
 ...
 ```
 

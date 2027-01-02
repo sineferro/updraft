@@ -150,9 +150,9 @@ func pinned(t *testing.T, b *fromroost.Built) *fromroost.Built {
 	for _, r := range b.Plant.Racks {
 		pin(r.Devices)
 	}
-	// Nor had the air of a hall layers,
+	// Nor had the air of a hall layers, or did devices warm those above them,
 	for name, r := range b.Plant.Rooms {
-		r.Layers = 1
+		r.Layers, r.Stack = 1, 0
 		b.Plant.Rooms[name] = r
 	}
 	// or air handlers metal or a ramp, or chillers one.

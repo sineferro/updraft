@@ -1,7 +1,9 @@
-AT       WHAT            OF
-1m       > feed/off      r1-a
-4m18.2s  breaker/opened  r1-b/bank1, r1-b/bank2
-4m18.2s  device/dark     r1/n1, r1/n2, r1/n4 and 3 more
+AT      WHAT            OF
+1m      > feed/off      r1-a
+4m5.4s  breaker/opened  r1-b/bank2
+4m5.4s  device/dark     r1/n2, r1/n5, r1/n8
+4m8.9s  breaker/opened  r1-b/bank1
+4m8.9s  device/dark     r1/n1, r1/n4, r1/n7
 
 Do not plan by the times in which air gets warm. They hang on leaks and stored heat that few halls know,
 and were off by many times against real rooms.
@@ -21,14 +23,14 @@ r1-b  2.5  open, open, 76 %  8 of 24                       L1 12.0, L2 0.0, L3 1
 ROOM         C  PUSH Pa  FLOW m3/s  RETURN C  kW
 room         22.5
   row/front  22.8  0.0
-  row/rear   34.1  0.0
+  row/rear   34.0  0.0
   crah1      22.0    2.00  23.4  4.3
 
 RACK  kW   INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-r1    2.5  24.4     100 %  34.1               n3/cpu1       72.0
+r1    2.5  24.6     100 %  34.0               n3/cpu1       71.8
 
 PROBE     C     AT
 r1-front  none  r1 front U40
-r1-rear   34.1  r1 rear U8
+r1-rear   34.0  r1 rear U8
 
-numbers in the roost: 72 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 42
+numbers in the roost: 73 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 42

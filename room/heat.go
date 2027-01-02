@@ -196,6 +196,10 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 			b.heat[layers-1] += machine.Shed
 		}
 	}
+	risen := m.risen(in, f)
+	for _, watts := range risen {
+		b.heat[layers-1] -= watts
+	}
 
 	var structures, joins [MostLayers]float64
 	structures[0] = s.Structure
@@ -222,7 +226,7 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 		}
 	}
 	toRacks := slices.Clone(b.gains)
-	racks := m.racks(&b, s, in, f, seconds)
+	racks := m.racks(&b, s, in, f, risen, seconds)
 	for z := range toRacks {
 		toRacks[z] -= b.gains[z]
 	}
@@ -297,7 +301,7 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 		}
 	}
 	for r := range racks {
-		m.outputRack(r, &racks[r], in, f, now, &next, &out)
+		m.outputRack(r, &racks[r], in, f, risen, now, &next, &out)
 	}
 	out.ReturnIndex, out.SupplyHeat = m.indices(&out, in, given)
 	sum := 0.0
@@ -499,6 +503,22 @@ func (m *Model) fromTheTop(r int, share float64, f *flows) (hot [MostLayers]floa
 		left -= takes[l]
 	}
 	return hot
+}
+
+// risen returns by machine the heat, W, that it has in its air from the one right below it, and nil if none is passed up.
+func (m *Model) risen(in Input, f *flows) (watts []float64) {
+	if m.spec.Stack == 0 {
+		return nil
+	}
+	watts = make([]float64, len(m.spec.Machines))
+	for i, machine := range m.spec.Machines {
+		over := machine.Above - 1
+		if over >= 0 && in.Machines[i].In && in.Machines[over].In &&
+			f.machines[over] > float64(edge.Still*m.spec.Machines[over].Face.Intake.Full) {
+			watts[over] = float64(m.spec.Stack * max(in.Machines[i].Shed, 0))
+		}
+	}
+	return watts
 }
 
 // carried returns what air takes along of some heat, W. The heat is of air that passed before, and the flow of now may be next

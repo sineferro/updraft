@@ -96,7 +96,7 @@ func (b *behind) throughDoor(doored bool, a mix) mix {
 }
 
 // racks brings in what passes the racks, and returns them.
-func (m *Model) racks(b *balance, s State, in Input, f *flows, seconds float64) []behind {
+func (m *Model) racks(b *balance, s State, in Input, f *flows, risen []float64, seconds float64) []behind {
 	shares := m.hotShares(in, f)
 	all := m.blank()
 	n := m.layers
@@ -140,6 +140,9 @@ func (m *Model) racks(b *balance, s State, in Input, f *flows, seconds float64) 
 				exhaust := its.Exhaust
 				if f.machines[i] < 0 {
 					exhaust -= m.backwards(i, in, f)
+				}
+				if risen != nil {
+					exhaust += risen[i]
 				}
 				for l, part := range m.parts[i] {
 					full[l] += float64(m.spec.Machines[i].Face.Intake.Full * part)

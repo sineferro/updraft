@@ -72,6 +72,7 @@ func inParts(floored bool, draws int) parts {
 	spec.Aisles = []Aisle{{Volume: 30, Opening: 3, Contained: true}, {Volume: 30, Opening: 3}, {Hot: true, Volume: 30}}
 	spec.Racks = []Rack{{Cold: 0, Hot: 2, Leak: 0.1}, {Cold: 1, Hot: 2, HotShare: 0.2}, {Cold: Open, Hot: 2, Leak: 0.1}}
 	spec.Machines, in.Machines = nil, nil
+	spec.Stack = 0.5
 	for i, at := range []struct {
 		rack   int
 		layers []float64
@@ -84,12 +85,14 @@ func inParts(floored bool, draws int) parts {
 		spec.Floor, spec.Aisles[0].Opening, spec.Aisles[0].Contained, spec.Aisles[1].Opening = nil, 0, false, 0
 		spec.Racks[1].HotShare = 0.1
 	}
+	spec.Machines[0].Above, spec.Machines[2].Above = 2, 4 // within a rack, and so within a pod
 	in.Opened, in.Doors, in.Heat = make([]bool, 3), make([]DoorInput, 3), 2000
 	p := parts{whole: spec, in: in, hall: spec, hallIn: in, of: [][]int{{0, 1}, {2, 3}, {4}}}
 	p.hall.Aisles, p.hall.Racks, p.hall.Machines = spec.Aisles[2:], nil, nil
 	p.hallIn.Opened, p.hallIn.Doors, p.hallIn.Machines = make([]bool, 1), nil, nil
 	for n, machines := range p.of {
-		pod := Spec{Layers: 3, Volume: spec.Volume, UnitsPush: spec.UnitsPush, Floor: spec.Floor, Aisles: []Aisle{spec.Aisles[2]}}
+		pod := Spec{Layers: 3, Stack: spec.Stack, Volume: spec.Volume, UnitsPush: spec.UnitsPush, Floor: spec.Floor,
+			Aisles: []Aisle{spec.Aisles[2]}}
 		rack := spec.Racks[n]
 		rack.Hot = 0
 		if rack.Cold != Open {
@@ -99,7 +102,9 @@ func inParts(floored bool, draws int) parts {
 		its := Input{Opened: make([]bool, len(pod.Aisles)), Doors: make([]DoorInput, 1)}
 		for _, i := range machines {
 			machine := spec.Machines[i]
-			machine.Rack = 0
+			if machine.Rack = 0; machine.Above > 0 {
+				machine.Above -= machines[0]
+			}
 			pod.Machines = append(pod.Machines, machine)
 			its.Machines = append(its.Machines, in.Machines[i])
 		}

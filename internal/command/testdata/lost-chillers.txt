@@ -1,13 +1,15 @@
-AT     WHAT               OF
-1m     > feed/off         mechanical
-1m     chiller/stopped    facility/1, facility/2
-3m     > feed/on          mechanical
-8m     chiller/runs       facility/1, facility/2
-8m25s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 25 more
-8m27s  inlet/over-limit   r1/n8, r2/n8, r3/n8, r4/n8
-9m58s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 25 more
-10m    inlet/under-limit  r1/n8, r2/n8, r3/n8, r4/n8
-11m    chiller/full       facility/1, facility/2
+AT      WHAT               OF
+1m      > feed/off         mechanical
+1m      chiller/stopped    facility/1, facility/2
+3m      > feed/on          mechanical
+6m6s    inlet/over-limit   r1/n2, r1/n3, r1/n4 and 21 more
+6m7s    inlet/over-limit   r1/n8, r2/n8, r3/n8, r4/n8
+8m      chiller/runs       facility/1, facility/2
+8m25s   inlet/over-limit   r1/n1, r2/n1, r3/n1, r4/n1
+9m59s   inlet/under-limit  r1/n1, r2/n1, r3/n1, r4/n1
+11m     chiller/full       facility/1, facility/2
+11m36s  inlet/under-limit  r1/n2, r1/n3, r1/n4 and 21 more
+11m38s  inlet/under-limit  r1/n8, r2/n8, r3/n8, r4/n8
 
 Do not plan by the times in which air gets warm. They hang on leaks and stored heat that few halls know,
 and were off by many times against real rooms.
@@ -15,20 +17,20 @@ and were off by many times against real rooms.
 After 20m:
 
 FEED        kW    LOAD  OPENS EARLY  LATE
-board       84.8  42 %  never        never
+board       84.9  42 %  never        never
 mechanical  17.2  29 %  never        never
-pdu         67.6  75 %  never        never
+pdu         67.7  75 %  never        never
 pumps       6.7
 
 ROOM       C  PUSH Pa  FLOW m3/s  RETURN C  kW
 small      23.1
-  a/rear   26.2  0.0
-  b/rear   26.2  0.0
+  a/rear   28.3  0.0
+  b/rear   28.3  0.0
   c/front  29.3  0.0
   c/rear   29.3  0.0
-  cold     20.0  57.9
-  crah1    20.0    1.80  29.1  20.3
-  crah2    20.0    1.80  29.1  20.3
+  cold     20.0  55.2
+  crah1    20.0    1.80  29.2  20.3
+  crah2    20.0    1.80  29.2  20.3
 
 LOOP      SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
 facility  12.0      13.4      711.1       136.8     100 %  68.8
@@ -39,17 +41,17 @@ facility     2     17.2
 
 RACK      kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
 liquid    28.8  23.1            29.3               t1/gpu1       64.9
-r1 to r4  9.7   20.0     197 %  25.9               n8/cpu1       63.5
+r1 to r4  9.7   22.7     174 %  27.9               n2/cpu1       66.0
 
 PROBE        C     AT
 r1-front     20.0  r1 front U18
-r1-rear      27.0  r1 rear U18
+r1-rear      29.7  r1 rear U18
 r2-front     20.0  r2 front U18
-r2-rear      27.0  r2 rear U18
+r2-rear      29.7  r2 rear U18
 r3-front     20.0  r3 front U18
-r3-rear      27.0  r3 rear U18
+r3-rear      29.7  r3 rear U18
 r4-front     20.0  r4 front U18
-r4-rear      27.0  r4 rear U18
+r4-rear      29.7  r4 rear U18
 under-floor  20.0  small floor
 
-numbers in the roost: 132 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 70
+numbers in the roost: 133 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 70

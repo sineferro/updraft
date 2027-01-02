@@ -28,7 +28,10 @@ const MostLayers = 8
 // Spec says what a hall is made of. Input, state and output go by the same numbers.
 type Spec struct {
 	// Layers is how many the air of each aisle and of the open room has, one above the other, all as large. 0 is 1.
-	Layers    int
+	Layers int
+	// Stack is the part of what a machine sheds past its stream that goes into the air of the one right above it. The rest,
+	// and all of it where that one takes next to none, goes to the room.
+	Stack     float64
 	Volume    float64   // of the open room, m3
 	Structure Structure // that the air of the room touches: walls, racks, what stands about
 	Supply    Structure // that air passes on its way from the units: coils, floor, tiles. Without a Floor it touches the room
@@ -96,6 +99,8 @@ type Machine struct {
 	Gap  float64 // that it leaves in the rack while it is out, m3/s at 1 Pa
 	// Layers is the part of it that is in each layer, from the bottom up. Nil for all alike, as for one of no known place.
 	Layers []float64
+	// Above is the machine right above it in its rack, as 1 more than its number. 0 for none.
+	Above int
 }
 
 // Input is what a hall is told for a step. Nothing of it is kept.
@@ -270,6 +275,9 @@ func New(spec Spec) (*Model, error) {
 	if spec.Layers < 0 || spec.Layers > MostLayers {
 		return nil, fmt.Errorf("room: air has 1 to %d layers", MostLayers)
 	}
+	if !part(spec.Stack) {
+		return nil, errors.New("room: a stack passes up a part of the heat, from 0 to 1")
+	}
 	m := &Model{spec: spec, layers: max(spec.Layers, 1), inRack: make([][]int, len(spec.Racks)),
 		atAisle: make([][]int, len(spec.Aisles))}
 	m.floor, m.ceiling = m.layers, m.layers+1
@@ -311,6 +319,10 @@ func New(spec Spec) (*Model, error) {
 			return nil, fmt.Errorf("room: machine %d: %w", i, err)
 		}
 		m.parts = append(m.parts, part)
+		if over := machine.Above - 1; over != -1 &&
+			(over < 0 || over >= len(spec.Machines) || over == i || spec.Machines[over].Rack != machine.Rack) {
+			return nil, fmt.Errorf("room: machine %d has another of its rack right above it, or none", i)
+		}
 		m.inRack[machine.Rack] = append(m.inRack[machine.Rack], i)
 	}
 	m.spec.Units = append([]Unit(nil), spec.Units...)

@@ -21,7 +21,8 @@ func (m *Model) output(f *flows) Output {
 }
 
 // outputRack says what a rack and its machines get, and steps its door.
-func (m *Model) outputRack(r int, air *behind, in Input, f *flows, now []float64, next *State, out *Output) {
+func (m *Model) outputRack(r int, air *behind, in Input, f *flows, risen, now []float64,
+	next *State, out *Output) {
 	spec := m.spec.Racks[r]
 	var colds, hots [MostLayers]float64
 	for l := range m.layers {
@@ -64,8 +65,13 @@ func (m *Model) outputRack(r int, air *behind, in Input, f *flows, now []float64
 			behind += float64(part * behinds[l])
 		}
 		if in.Machines[i].In {
+			warmer := 0.0 // by what has come up to it from the machine below
+			if risen != nil && risen[i] > 0 {
+				warmer = risen[i] / float64(f.machines[i]*edge.AirPerDegree)
+				got.Inlet += warmer
+			}
 			got.Air, got.Intake = m.spec.Machines[i].Face.Air(in.Machines[i].Speed, got.Push, got.Inlet, behind)
-			got.Air.Layers = m.atHeights(i, in.Machines[i].Speed, got.Push, inlets[:m.layers], behinds[:m.layers])
+			got.Air.Layers = m.atHeights(i, in.Machines[i].Speed, got.Push, warmer, inlets[:m.layers], behinds[:m.layers])
 		}
 		out.Machines[i] = got
 	}
@@ -73,13 +79,13 @@ func (m *Model) outputRack(r int, air *behind, in Input, f *flows, now []float64
 
 // atHeights returns what a machine breathes in each layer that it has a part of, and nil if that is one or nothing says where
 // it is.
-func (m *Model) atHeights(i int, speed, push float64, inlets, behinds []float64) (all []edge.Layer) {
+func (m *Model) atHeights(i int, speed, push, warmer float64, inlets, behinds []float64) (all []edge.Layer) {
 	if m.spec.Machines[i].Layers == nil {
 		return nil
 	}
 	for l, part := range m.parts[i] {
 		if part > 0 {
-			air, _ := m.spec.Machines[i].Face.Air(speed, push, inlets[l], behinds[l])
+			air, _ := m.spec.Machines[i].Face.Air(speed, push, inlets[l]+warmer, behinds[l])
 			all = append(all, edge.Layer{Temperature: air.Temperature, Share: part})
 		}
 	}

@@ -925,6 +925,9 @@
       },
       "DeviceStatus": {
         "properties": {
+          "backwards": {
+            "type": "boolean"
+          },
           "cap": {
             "type": "number"
           },
@@ -1918,11 +1921,17 @@
           "door": {
             "type": "number"
           },
+          "drop": {
+            "type": "number"
+          },
           "layers": {
             "items": {
               "$ref": "#/components/schemas/RackLayerStatus"
             },
             "type": "array"
+          },
+          "leaks": {
+            "type": "number"
           },
           "out": {
             "type": "number"
@@ -1930,7 +1939,9 @@
         },
         "required": [
           "behind",
-          "out"
+          "out",
+          "drop",
+          "leaks"
         ],
         "type": "object"
       },
@@ -1988,6 +1999,12 @@
               "$ref": "#/components/schemas/AisleStatus"
             },
             "type": "object"
+          },
+          "ceilingPush": {
+            "type": "number"
+          },
+          "floorPush": {
+            "type": "number"
           },
           "layers": {
             "items": {
