@@ -225,7 +225,9 @@ what a mover gives, o is `Input.Open`, 1 for air. With all turning f = s.
 
 `Curve` and `Model.wants` in `inside/curve.go`. T is what the sensor at the inlet of the device shows, or the sensor of a part. A
 temperature that is no number, as of a part that nothing cools, is as hot as can be. Only a mover with curves that is told
-`ByCurve` does this. Every other speed is obeyed at once.
+`ByCurve` does this. Every other speed is obeyed at once. Where a curve says that a part is followed by its limit, the line is
+`ByLimit`: 0.2 of full speed at 35 K below the limit, straight to 1 at it, and 85 C for a part without one. All of it is
+invented.
 
 ### C2. A step
 

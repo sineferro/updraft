@@ -80,7 +80,9 @@ physics of one thing, and `edge` what crosses between a device and the rest. The
 joins them: it knows names, takes a `plant.Plant`, and has the state, the step and the acts, and can cut a plant into a
 hall and pods (4.11). `device` takes a machine's physics as [roost](https://github.com/sineferro/roost) has resolved it
 from a hardware file: `inside` works it out, and its signals are told, or, for a machine that works itself out, they say
-what crosses its edge. `plant/fromroost` makes a `plant.Plant` of a plant that roost has resolved, whose names it keeps:
+what crosses its edge. A fan whose file sets it by no signal follows the curve of the file, by the inlet and
+by its parts, and a part with a `die` is seen at the die. `plant/fromroost`
+makes a `plant.Plant` of a plant that roost has resolved, whose names it keeps:
 a thing in a rack is `rack/slot`, and the open side of a row is the aisle `row/front` or `row/rear`. Of the pods of the
 roost it names those of rows at a cold aisle, each `hall/name`. It works out nothing that roost has and fills in
 nothing, and what only the equations can refuse it refuses at the place in the roost. A thing that faces the other way

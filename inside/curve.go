@@ -75,6 +75,21 @@ func (s Spec) fans() (fans, error) {
 	return f, nil
 }
 
+// The line of a part by its limit: this speed so far below the limit, and full at it. A part without one is held below
+// noLimit. All of it is invented.
+const (
+	atRest, belowLimit = 0.2, 35.0 // of full speed, K
+	noLimit            = 85.0      // C
+)
+
+// ByLimit returns the points by which a fan follows a part of a limit in C, and +Inf for one without.
+func ByLimit(limit float64) []Point {
+	if !(limit < math.Inf(1)) {
+		limit = noLimit
+	}
+	return []Point{{limit - belowLimit, atRest}, {limit, 1}}
+}
+
 func (c Curve) check() error {
 	if len(c.Points) == 0 {
 		return errors.New("a curve has points")

@@ -66,10 +66,14 @@ func specOf(d *physics.Device) (inside.Spec, error) {
 	s := inside.Spec{Feeds: len(d.Feeds), Line: d.Air.Line}
 	for _, p := range d.Parts {
 		s.Parts = append(s.Parts, inside.Part{Idle: p.Idle, Busy: p.Busy, Ready: p.Ready, ClockExponent: p.ClockExponent,
-			Leaks: p.Leaks, LeaksFrom: p.LeaksFrom, Lowest: p.Lowest, Body: inside.Body(p.Body)})
+			Leaks: p.Leaks, LeaksFrom: p.LeaksFrom, Lowest: p.Lowest, Body: inside.Body(p.Body), Die: p.Die})
 	}
 	for _, m := range d.Movers {
-		s.Movers = append(s.Movers, inside.Mover{Still: m.Still, Turning: m.Turning})
+		mover := inside.Mover{Still: m.Still, Turning: m.Turning}
+		if c := m.Curve; c != nil {
+			mover.Curves, mover.Rises, mover.Falls = curvesOf(d.Parts, c), c.Rises, c.Falls
+		}
+		s.Movers = append(s.Movers, mover)
 	}
 	for _, p := range d.Supplies {
 		curve := loss.Curve{Fixed: p.Loss[0], Linear: p.Loss[1], Square: p.Loss[2]}
@@ -101,6 +105,35 @@ func specOf(d *physics.Device) (inside.Spec, error) {
 	return s, nil
 }
 
+// curvesOf returns the lines of a curve, one for the inlet and one for each part that it follows.
+func curvesOf(parts []physics.Part, c *physics.Curve) (out []inside.Curve) {
+	points := func(from []physics.CurvePoint) (out []inside.Point) {
+		for _, p := range from {
+			out = append(out, inside.Point{At: p.Temperature, Speed: p.Speed})
+		}
+		return out
+	}
+	if c.Inlet != nil {
+		out = append(out, inside.Curve{Of: inside.Inlet, Points: points(c.Inlet)})
+	}
+	for _, name := range c.Of {
+		i := slices.IndexFunc(parts, func(p physics.Part) bool { return p.Name == name })
+		if i < 0 {
+			i = len(parts) // which inside refuses
+		}
+		line := points(c.Parts)
+		if c.ByLimit && i < len(parts) {
+			limit := math.Inf(1)
+			if parts[i].Limit != nil {
+				limit = *parts[i].Limit
+			}
+			line = inside.ByLimit(limit)
+		}
+		out = append(out, inside.Curve{Of: i, Points: line})
+	}
+	return out
+}
+
 func streamOf(from physics.Stream) inside.Stream {
 	s := inside.Stream{Full: from.Full, Capacity: from.Capacity, Exponent: from.Exponent, Walls: from.Walls,
 		Chassis: from.Chassis, Hole: from.Hole}
@@ -128,7 +161,7 @@ func (d *Device) Reads() (all []string) {
 			}
 		}
 	}
-	add(d.from.Air.Inlet, d.from.Air.Flow)
+	add(d.from.Air.Inlet, d.from.Air.Sensor, d.from.Air.Flow)
 	for _, c := range d.from.Coolant {
 		add(c.Inlet, c.Flow, c.Open)
 	}
@@ -179,13 +212,21 @@ func (d *Device) Input(on On, read func(signal string) float64, given func(signa
 		in.Ready[i] = p.Job != "" && read(p.Job) != 0
 	}
 	for i := range d.from.Movers {
-		in.Speed[i] = or(d.from.Movers[i].Speed, 1, 0, 1)
+		m, unset := &d.from.Movers[i], 1.0
+		if m.Curve != nil {
+			unset = inside.ByCurve
+		}
+		in.Speed[i] = or(m.Speed, unset, 0, 1)
 	}
 	flow := func(signal string, unit float64) edge.Stream {
 		return edge.Stream{Told: true, Flow: min(max(read(signal)/unit, -mostFlow), mostFlow)}
 	}
 	air := &d.from.Air
 	in.Edge.Air.Temperature = or(air.Inlet, 0, coldest, hottest)
+	in.Edge.Air.Sensor = in.Edge.Air.Temperature
+	if air.Sensor != "" && given(air.Sensor) {
+		in.Edge.Air.Sensor = or(air.Sensor, 0, coldest, hottest)
+	}
 	if air.Flow != "" && given(air.Flow) {
 		in.Edge.Air.Stream = flow(air.Flow, cubicMetresAMinute)
 	}
@@ -222,10 +263,13 @@ func (d *Device) Edge() []bool {
 
 // Told has each is take the value of one of Tells, by its place, in the unit of the signal, after a step of in that came to out.
 func (d *Device) Told(in *inside.Input, out *inside.Output, each func(i int, is float64)) {
-	speed := make([]float64, len(in.Speed))
-	for i, on := range in.MoverOn {
-		if on {
-			speed[i] = in.Speed[i]
+	speed := out.Speeds
+	if speed == nil { // no mover of the device has a curve
+		speed = make([]float64, len(in.Speed))
+		for i, on := range in.MoverOn {
+			if on {
+				speed[i] = in.Speed[i]
+			}
 		}
 	}
 	for i := range d.tells {
@@ -276,15 +320,15 @@ func (d *Device) Watts(i int, sensor float64, read func(signal string) float64) 
 	on.Parts[i] = true
 	in := d.Input(on, read, func(string) bool { return false })
 	// The sensor is warmer than the body by the watts, and what leaks goes by the sensor: each round comes nearer to both.
-	watts, body := math.Inf(1), sensor
+	watts, state := math.Inf(1), d.Start(sensor)
 	for range 100 {
-		state := d.Start(body)
 		_, out, err := d.Step(state, in, instant)
 		if err != nil {
 			return 0, err
 		}
 		before := watts
-		watts, body = out.Power.Parts[i].Watts, d.Seen(i, sensor, &state, &out)
+		watts = out.Power.Parts[i].Watts
+		d.Seen(i, sensor, &in, &state, &out)
 		if math.Abs(watts-before) <= 1e-6 {
 			break
 		}
@@ -292,14 +336,27 @@ func (d *Device) Watts(i int, sensor float64, read func(signal string) float64) 
 	return watts, nil
 }
 
-// Seen is the temperature of the body of a part, or after all of these of a supply, whose sensor reads sensor where a step that
-// left the bodies at state came to out.
-func (d *Device) Seen(body int, sensor float64, state *inside.State, out *inside.Output) float64 {
-	bodies, warm := state.Parts, out.Parts
-	if n := len(bodies); body >= n {
-		body, bodies, warm = body-n, state.Supplies, out.Supplies
+// Seen sets in state the temperatures of the body of a part, or after all of these of a supply, whose sensor reads sensor where
+// a step of in from state came to out. The sensor of a part with a die reads the die, and its sink is behind that by the watts.
+func (d *Device) Seen(body int, sensor float64, in *inside.Input, state *inside.State, out *inside.Output) {
+	n := len(state.Parts)
+	if body >= n {
+		state.Supplies[body-n] = sensor - (out.Supplies[body-n].Temperature - state.Supplies[body-n])
+		return
 	}
-	return sensor - (warm[body].Temperature - bodies[body])
+	p := &d.from.Parts[body]
+	if p.Die > 0 && p.Body.Within > 0 {
+		within := p.Body.Within
+		if in.Foul != nil {
+			within = float64(within * in.Foul[body])
+		}
+		state.Dies[body], state.Parts[body] = sensor, sensor-float64(within*out.Power.Parts[body].Watts)
+		return
+	}
+	state.Parts[body] = sensor - (out.Parts[body].Temperature - state.Parts[body])
+	if state.Dies != nil {
+		state.Dies[body] = state.Parts[body]
+	}
 }
 
 // Sensors are the signals that are told the temperature of each part, and then of each supply, "" for one that has none.
