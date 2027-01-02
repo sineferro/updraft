@@ -1,4 +1,5 @@
 /local/
+/timings/
 *.test
 *.out
 /CLAUDE.local.md
