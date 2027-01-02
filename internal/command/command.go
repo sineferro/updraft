@@ -15,6 +15,7 @@ import (
 	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/cli/program"
 	"github.com/sineferro/libhootl/process/watch"
+	"github.com/sineferro/roost/format/plantfile"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/spf13/cobra"
 
@@ -63,6 +64,8 @@ type loaded struct {
 	m      *plant.Model
 	built  *fromroost.Built
 	filled []plant.Filled
+	// resolved is the plant as the roost resolved it.
+	resolved *plantfile.Plant
 }
 
 // source is the roost that a command reads its plant from.
@@ -86,6 +89,7 @@ func (s *source) read(name string, step *float64, linked ...string) (loaded, err
 	if err != nil {
 		return l, exitcode.Usage.Of(err)
 	}
+	l.resolved = resolved
 	if l.built, err = fromroost.Build(resolved, linked...); err != nil {
 		return l, exitcode.Usage.Of(fmt.Errorf("%s: %w", name, err))
 	}

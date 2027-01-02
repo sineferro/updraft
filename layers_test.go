@@ -12,7 +12,7 @@ import (
 
 // knowsRoost are the packages that may import the roost: what puts its files before the model, and what is above that.
 var knowsRoost = []string{"device", "plant/fromroost", "plantapi", "plantapi/fake", "plantapi/planttest", "internal/host",
-	"internal/command"}
+	"internal/manage", "internal/command"}
 
 // model are the packages that a program may embed with nothing but the standard library beside them.
 var model = []string{"internal/num", "internal/root", "internal/window", "edge", "capping", "overload", "backup", "breaker",
@@ -72,6 +72,12 @@ var layers = repocheck.Layers{
 			"edgeapi", "device", "internal/link", "plant", "plant/fromroost", "plantapi", "internal/podapi", "room",
 			"github.com/sineferro/roost/format/plantfile", "github.com/sineferro/libhootl/api/eventlog",
 			"github.com/sineferro/libhootl/api/validity", "github.com/sineferro/libhootl/clock", "log/slog", "time"},
+		// The faces by which those who manage PDUs see a plant that runs, and do its acts.
+		"internal/manage": {"internal/host", "plant", "plantapi", "github.com/sineferro/libhootl/clock",
+			"github.com/sineferro/libhootl/files/secret", "github.com/sineferro/libhootl/files/yamlfile",
+			"github.com/sineferro/libhootl/net/snmp", "github.com/sineferro/roost/format/plantfile",
+			"github.com/sineferro/roost/format/snmpfile", "github.com/sineferro/roost/platform/snmpview",
+			"go.yaml.in/yaml/v3", "log/slog", "net", "net/netip", "time"},
 		"internal/api": {"internal/graph", "internal/host", "internal/link", "internal/podapi", "plant", "plantapi",
 			"github.com/sineferro/libhootl/api/endpoint",
 			"github.com/sineferro/libhootl/api/gqlcall", "github.com/sineferro/libhootl/api/gqlguard",
@@ -81,8 +87,9 @@ var layers = repocheck.Layers{
 			"github.com/sineferro/libhootl/files/yamlfile", "net", "net/url",
 			"github.com/sineferro/libhootl/api/eventlog", "github.com/sineferro/libhootl/api/operator",
 			"github.com/sineferro/roost/platform/physics", "github.com/danielgtaylor/huma/v2", "net/http",
-			"github.com/spf13/pflag", "plant", "plant/fromroost", "internal/api", "internal/host", "internal/podapi",
-			"scenario", "github.com/sineferro/roost/format/roostdir",
+			"github.com/spf13/pflag", "plant", "plant/fromroost", "internal/api", "internal/host", "internal/manage",
+			"internal/podapi",
+			"scenario", "github.com/sineferro/roost/format/plantfile", "github.com/sineferro/roost/format/roostdir",
 			"github.com/sineferro/libhootl/api/endpoint", "github.com/sineferro/libhootl/clock",
 			"github.com/sineferro/libhootl/files/secret", "log/slog",
 			"github.com/sineferro/libhootl/net/tlscert", "github.com/sineferro/libhootl/cli/exitcode",

@@ -108,4 +108,6 @@ has shown what it does, updraft assumes something. This page lists that for what
 | How a fan inside a device follows a curve | By its rate up and down, and it stays once it is within 0.02 of what the curve wants. Invented |
 | What a machine does when it is too hot | Nothing. A limit that is passed is told |
 | Where the losses of a feed go | Into no room |
+| How long the controller of a PDU takes to start | No time: it answers as soon as it has power |
+| The table by which a PDU answers SNMP, and its boots and engine ID | Invented, no maker's MIB. The ID is made of the PDU's name under 32473, and the boots of the computer's time |
 | What updraft fills in where a plant says nothing | One number for each key, by our choice, and `updraft check` lists it |

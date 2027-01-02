@@ -392,8 +392,8 @@ We ship none of their figures, as those are others'.
 5. **One temperature for each machine.** A chip leads its body by far. A platform may add a rise, which then follows with no lag.
 
 ## 9. What was decided
-1. **The controller of a power strip or a coolant unit is not here.** It is a machine like others, which is told its numbers.
-   Updraft stays a library and a command.
+1. **The controller of a power strip or a coolant unit is not here as a computer.** Updraft stays a library and a command.
+   Its service shows a strip to those who manage one: a face on the plant's status and its acts, with no state of its own.
 2. **Throttling and shutdown for heat are the machine's**, by its own data.
 3. **Marconi100 is a check of normal running only.** It checks neither story. Nothing was fitted to it and foretold with it so
    far.

@@ -48,6 +48,7 @@ type serveConfig struct {
 	linkCA        string   // file
 	linksFile     string
 	linkTimeout   time.Duration
+	manage        string // file
 }
 
 func serveCommand() *cobra.Command {
@@ -92,6 +93,8 @@ token the token that was made for this run.`}
 	fl.StringVar(&c.linksFile, "links", "", "a file of links, each with its address, tokenFile and ca")
 	fl.DurationVar(&c.linkTimeout, "link-timeout", link.DefaultTimeout,
 		"how long a linked device may give no good answer before it counts as lost")
+	fl.StringVar(&c.manage, "manage", "", "a file that says which PDUs of the plant answer by SNMP, at which addresses "+
+		"and to whom")
 	fl.BoolVar(&c.graphql, "graphql", true, "answer questions in GraphQL about what hangs on what")
 	cmd.MarkFlagsRequiredTogether("cert", "key")
 	cmd.MarkFlagsRequiredTogether("pod", "pod-token-file")
@@ -99,6 +102,7 @@ token the token that was made for this run.`}
 		cmd.MarkFlagsMutuallyExclusive("as-pod", other)
 	}
 	cmd.MarkFlagsMutuallyExclusive("as-pod", "roost")
+	cmd.MarkFlagsMutuallyExclusive("as-pod", "manage")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		if c.asPod && len(args) == 1 || len(args) == 0 && c.from.roost != "" {
 			return exitcode.Usagef("it takes --roost and a plant, or neither, and --as-pod takes neither")
@@ -139,8 +143,10 @@ func serve(ctx context.Context, c serveConfig, names []string, stdout, stderr io
 		return exitcode.Usagef("--parent-timeout, --pod-timeout and --link-timeout are more than 0")
 	}
 	log := slog.New(slog.NewTextHandler(stderr, nil))
-	of := host.Config{Base: libclock.Real(), Driven: c.driven, ParentTimeout: c.parentTimeout, PodTimeout: c.podTimeout, Log: log}
+	of := host.Config{Base: libclock.Real(), Driven: c.driven, ParentTimeout: c.parentTimeout, PodTimeout: c.podTimeout, Log: log,
+		Managed: c.manage != ""}
 	run, answer := (func(context.Context))(nil), (func(context.Context, *endpoint.Server) error)(nil)
+	var faces *host.Host // whose PDUs --manage serves
 	if c.asPod {
 		p := host.NewPod(of)
 		run, answer = p.Run, func(ctx context.Context, at *endpoint.Server) error { return api.ServePod(ctx, at, p, log) }
@@ -149,7 +155,7 @@ func serve(ctx context.Context, c serveConfig, names []string, stdout, stderr io
 		if err != nil {
 			return err
 		}
-		run, answer = h.Run, func(ctx context.Context, at *endpoint.Server) error {
+		faces, run, answer = h, h.Run, func(ctx context.Context, at *endpoint.Server) error {
 			return api.Serve(ctx, at, h, log, c.graphql)
 		}
 	}
@@ -160,6 +166,14 @@ func serve(ctx context.Context, c serveConfig, names []string, stdout, stderr io
 	}
 	defer server.Close()
 	ctx, cancel := context.WithCancel(ctx)
+	if c.manage != "" {
+		served, err := managed(ctx, c, faces, log)
+		if err != nil {
+			cancel()
+			return err
+		}
+		defer func() { cancel(); served() }()
+	}
 	stepped := make(chan struct{})
 	defer func() { cancel(); <-stepped }()
 	go func() {
@@ -206,7 +220,7 @@ func plantOf(ctx context.Context, c serveConfig, of host.Config, names []string)
 			return nil, err
 		}
 		of.Plant = &l.built.Plant
-		of.Filled = l.filled
+		of.Filled, of.From = l.filled, l.resolved
 	}
 	if len(c.pods) > 0 {
 		of.Pods = map[string]host.PodServer{}

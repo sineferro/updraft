@@ -591,6 +591,56 @@ and the answer says what was kept, what is new, what is gone and what is somethi
 rest. `step` beside `plant` is the longest step of the model, in seconds, in place of the plant's. The answer names the numbers
 that nobody states, as `check` does. A plant that is wrong is refused with `bad-plant` and its place, and changes nothing.
 
+## Manage its PDUs
+
+`updraft serve --manage FILE` answers for PDUs of the plant as their controllers would, so far by SNMP. Each PDU has an address
+of its own. The plant `pdus` of the examples has two, and their kind names the table that shows them. The file says which
+answer, and where. A name and an address may have ranges of the same length.
+
+```yaml
+snmp: pdu-snmp.yaml                  # communities and users, mode 0600, beside this file if no path is given
+things:
+  "r1-a": {address: 127.0.0.1}
+  "r1-b": {address: 127.0.0.2}
+```
+
+`pdu-snmp.yaml` says who may ask, and who may write too:
+
+```yaml
+communities:
+  - {name: public}
+  - {name: private, write: true}
+users:
+  - {name: admin, auth: SHA-256, authPassword: change-this-one, privacy: AES-128, privacyPassword: and-this-one, write: true}
+```
+
+    chmod 600 pdu-snmp.yaml
+    updraft serve --roost examples/roost pdus --manage manage.yaml
+
+Outlet 5 of `r1-a` is read, switched off and read again with the programs of [net-snmp](http://www.net-snmp.org/). Column 3 of
+the table of outlets is their power and column 6 their command, each 1 for on and 2 for off:
+
+    snmpget -v2c -c public -On 127.0.0.1:1161 .1.3.6.1.4.1.32473.1.1.3.1.3.5
+    snmpset -v2c -c private -On 127.0.0.1:1161 .1.3.6.1.4.1.32473.1.1.3.1.6.5 i 2
+    snmpwalk -v2c -c public -On 127.0.0.1:1161 .1.3.6.1.4.1.32473.1.1.3.1.3
+    snmpget -v3 -u admin -l authPriv -a SHA-256 -A change-this-one -x AES -X and-this-one -On 127.0.0.1:1161 1.3.6.1.2.1.1.3.0
+
+A command is the act that an operator does, `POST /v0/feed/off` of `r1-a/5`, and is among the changes as that. The command of
+an outlet reads as what was asked for at once, and its power as what came of it from the next step on. A command of 3 cycles the
+power: off now, and on 5 s of the plant's time later. One SET of several outlets switches all of them or none, and its error
+index says which one was refused.
+
+- **Addresses and ports.** The port is 1161 unless `ports: {snmp: N}` says another, for all or for one entry; 161 needs a right
+  of the system. Linux has all of 127.0.0.0/8 without setup. updraft binds what it is told, and makes no address.
+- **Who can reach it.** SNMP 2c sends its community in plain text, so an address that other computers reach needs `public: true`.
+  Version 3 has SHA-1, SHA-256 and SHA-512, and AES-128, and not MD5 or DES. A user is answered at its own level only.
+- **A PDU without power** says nothing. Its controller hangs before its own breaker, so one whose breaker has tripped still
+  answers, and one on a dead feed does not. With power back it answers at once, its `sysUpTime` from then, by the plant's time,
+  and its engine with more boots. After a restore of a snapshot it counts from the start of the plant.
+- **The table is invented.** No maker's MIB is copied, and 32473 is the number that RFC 5612 keeps for examples. Another can be
+  given: it is a file `snmp/NAME.yaml` of the roost, which a kind of PDU names by `manage: {snmp: NAME}`, and `roost check` holds
+  it. [This one](../examples/roost/snmp/strip.yaml) shows the form.
+
 ## From here
 
 - [The command line](reference/cli.md) and [its exit codes](reference/exit-codes.md).
