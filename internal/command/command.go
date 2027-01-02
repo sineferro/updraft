@@ -14,6 +14,7 @@ import (
 
 	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/process/watch"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/spf13/cobra"
 
@@ -35,7 +36,9 @@ It reads a plant from a roost: feeds, halls, racks, devices and loops of coolant
 check says whether a plant makes sense, and which of its numbers are invented. rest prints what goes on in it once nothing
 changes any more, and run what becomes of it in a scenario. report writes a page about both
 to hand on. serve runs a plant, and device one machine that a plant elsewhere has a link to.
-The results are as good as the numbers in the roost.`,
+The results are as good as the numbers in the roost.
+
+`+watch.Help("updraft"),
 		program.Exits(checkCommand(), badFile),
 		program.Exits(restCommand(),
 			program.Exit{Code: exitcode.Done, Text: "the plant rests, and every breaker holds what it carries"},

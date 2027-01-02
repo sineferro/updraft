@@ -22,6 +22,7 @@ import (
 	libclock "github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/libhootl/files/secret"
 	"github.com/sineferro/libhootl/net/tlscert"
+	"github.com/sineferro/libhootl/process/watch"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
@@ -124,6 +125,7 @@ func endpointFlags(fl *pflag.FlagSet, e *endpoint.Config) {
 
 // open opens the endpoint of an API.
 func open(e endpoint.Config) (*endpoint.Server, error) {
+	e.Profiles = watch.Profiles()
 	server, err := endpoint.Open(e)
 	if errors.Is(err, secret.ErrOpen) {
 		return nil, fmt.Errorf("%w, or give --insecure-files", err)

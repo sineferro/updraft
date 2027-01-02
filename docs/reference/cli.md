@@ -15,6 +15,14 @@ changes any more, and run what becomes of it in a scenario. report writes a page
 to hand on. serve runs a plant, and device one machine that a plant elsewhere has a link to.
 The results are as good as the numbers in the roost.
 
+All of these are off unless set. Nothing is sent to anybody without them.
+  UPDRAFT_TELL        the URL that is told how the program ended, http:// only for a loopback address
+  UPDRAFT_TELL_TOKEN  the bearer token for it
+  UPDRAFT_TELL_CA     a PEM file to trust for that URL, in place of what the system trusts
+  UPDRAFT_SENTRY_DSN  the DSN of a Sentry, which gets crashes and internal errors, without their words
+  UPDRAFT_SENTRY_ENVIRONMENT  program, lab or test
+  UPDRAFT_PROFILES    yes: Go's profiles at /debug/pprof/ of the operator API, for its full token alone
+
 Usage:
   updraft [flags]
   updraft [command]
