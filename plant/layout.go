@@ -10,7 +10,11 @@ type Layout struct {
 	Racks   []RackLayout
 	Rooms   []RoomLayout
 	Loops   []LoopLayout
+	Probes  []ProbeLayout
 }
+
+// ProbeLayout is what a probe reads, and the room that its place is in, "" for one in a loop.
+type ProbeLayout struct{ Name, Room, Reads string }
 
 // FeedLayout is where a feed takes its power from.
 type FeedLayout struct {
@@ -128,5 +132,31 @@ func (m *Model) Layout() (all Layout) {
 		}
 		all.Loops = append(all.Loops, to)
 	}
+	for _, p := range m.probes {
+		all.Probes = append(all.Probes, ProbeLayout{p.name, m.probeRoom(p.given), p.given.Reads})
+	}
 	return all
+}
+
+// probeRoom returns the name of the room that the place of a probe is in. The probe is one that has been placed.
+func (m *Model) probeRoom(at Probe) string {
+	in := none
+	switch {
+	case at.Rack != "":
+		r, _ := m.byRack.find("rack", at.Rack)
+		in = m.racks[r].room
+	case at.Device != "":
+		d, _ := m.byDevice.find("device", at.Device)
+		in = m.devices[d].room
+	case at.AirHandler != "":
+		in, _, _ = m.airHandler(at.AirHandler)
+	case at.Aisle != "":
+		in, _, _ = m.inRoom(at.Aisle)
+	case at.Room != "":
+		return at.Room
+	}
+	if in == none {
+		return ""
+	}
+	return m.rooms[in].name
 }

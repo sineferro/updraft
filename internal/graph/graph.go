@@ -42,7 +42,17 @@ func (g *Graph) Ask(ctx context.Context, m *plant.Model, s plant.State, out plan
 	if err != nil {
 		return nil, err
 	}
-	about := func(b *gqlguard.Budget) any { return newQuestion(b, m.Layout(), is, known) }
+	about := func(b *gqlguard.Budget) any {
+		q := newQuestion(b, m.Layout(), is, known)
+		q.lay = func(room string) []plant.Flow {
+			flows, err := m.Flows(s, out, room)
+			if err != nil { // Status has taken both, and the room is one of the plant
+				panic(err)
+			}
+			return flows
+		}
+		return q
+	}
 	return g.schema.Ask(ctx, about, text, operation, variables)
 }
 
@@ -60,7 +70,11 @@ type question struct {
 	units   map[string]plant.AirHandlerLayout
 	loops   map[string]plant.LoopLayout
 
-	all plant.Layout
+	all    plant.Layout
+	probes map[string]plant.ProbeLayout
+	// lay lays out the paths of the air of a room, and laid holds those that were asked for.
+	lay  func(room string) []plant.Flow
+	laid map[string][]plant.Flow
 	// The edges the other way round.
 	under, on    map[string][]string // by feed: the feeds and devices on it
 	fanned       map[string][]string // by feed: air handlers
@@ -91,6 +105,7 @@ func add[V comparable](to map[string][]V, by string, v V) {
 
 func newQuestion(b *gqlguard.Budget, l plant.Layout, is plant.Status, known Known) *question {
 	q := &question{Budget: b, is: is, Known: known, all: l,
+		probes: map[string]plant.ProbeLayout{}, laid: map[string][]plant.Flow{},
 		feeds: map[string]plant.FeedLayout{}, devices: map[string]plant.DeviceLayout{}, racks: map[string]plant.RackLayout{},
 		rooms: map[string]plant.RoomLayout{}, aisles: map[string]plant.AisleLayout{}, units: map[string]plant.AirHandlerLayout{},
 		loops: map[string]plant.LoopLayout{},
@@ -136,6 +151,9 @@ func newQuestion(b *gqlguard.Budget, l plant.Layout, is plant.Status, known Know
 			add(q.fanned, u.Feed, u.Name)
 			add(q.cooling, u.Loop, u.Name)
 		}
+	}
+	for _, p := range l.Probes {
+		q.probes[p.Name] = p
 	}
 	for _, loop := range l.Loops {
 		q.loops[loop.Name] = loop

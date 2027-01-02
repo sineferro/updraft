@@ -225,16 +225,22 @@ func TestGraphQLAllFields(t *testing.T) {
 }
 
 const everything = `{
-	rooms {name temperature aisles {name} airHandlers {name flow supply return watts} racks {name behind out door} devices {name}}
+	rooms {name temperature floorPressure ceilingPressure layers {number from to temperature}
+		flows {from to kind layer flow temperature}
+		probes {name at side ru reads temperature pressure flow}
+		aisles {name layers {number from to temperature}} airHandlers {name flow supply return watts speed}
+		racks {name behind out door drop leaks layers {number inlet takes hotShare behind out gives}} devices {name}}
+	probes {name at side ru reads temperature pressure flow}
 	aisles: rooms {aisles {hot temperature pressure}}
 	feeds {name live watts off on {name} other {name} feeds {name} doors {name}
 		chillers {number runs live feed {name} loop {name}}
 		breaker {open load opensEarly opensLate} ups {gives} generator {runs} pdu {name}}
-	devices {name live watts inlet room {name} rack {name}}
+	devices {name live watts inlet outlet speed backwards room {name} rack {name}}
 	pdus {name feed {name pdu {name}} outlets {number on live watts of pdu {name}}}
 	upses {feed {name} gives onBattery charge bridges}
 	generators {feed {name} runs starts}
-	loops {name supply return flow watts set cooledBy {name} cools {name} pumps {runs live} chillers {number} airHandlers {name}}
+	loops {name supply return flow watts set cooled cooledBy {name} cools {name} pumps {runs live} chillers {number up}
+		airHandlers {name}}
 }`
 
 // The questions that the guide puts are answered.

@@ -550,6 +550,7 @@ And who breathes from an aisle, how warm each gets its air, and on which feeds i
 
 An answer is of one moment, and `extensions.seq` is the number of the newest change in it. Follow the changes from there. A
 question that asks for too much is refused, by [the limits](reference/bounds.md). `--graphql=false` answers none.
+[Look at the air](guides/air.md) asks for what is needed to draw a room: pressures, layers and every path of its air.
 
 ## Send it a plant
 
