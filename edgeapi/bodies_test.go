@@ -4,6 +4,7 @@ package edgeapi_test
 
 import (
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"math"
 	"reflect"
 	"strings"
@@ -144,6 +145,16 @@ func TestADeviceIsBounded(t *testing.T) {
 		change(&e)
 		if err := e.Check(); err == nil || !strings.HasPrefix(err.Error(), place+": ") {
 			t.Errorf("%s: %v", place, err)
+		}
+	}
+}
+
+// While nobody drives a device, what it says of a driver is left out, the number too.
+func TestNobodyDrivesSaysNoNumber(t *testing.T) {
+	b, err := jsonv2.Marshal(device())
+	for _, member := range []string{`"driver"`, `"number"`, `"heard"`} {
+		if err != nil || strings.Contains(string(b), member) {
+			t.Errorf("%s is said: %s %v", member, b, err)
 		}
 	}
 }

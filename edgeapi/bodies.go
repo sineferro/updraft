@@ -76,7 +76,7 @@ type Edge struct {
 	TakesCap  bool      `json:"takesCap" doc:"Whether a step may cap what it draws."`
 	// Driver, Number and Heard are left out while nobody drives it.
 	Driver string `json:"driver,omitempty" doc:"Who drives it."`
-	Number uint64 `json:"number,omitempty" doc:"The number of the driver's last step."`
+	Number uint64 `json:"number,omitzero" doc:"The number of the driver's last step."`
 	Heard  string `json:"heard,omitempty" doc:"How long ago the driver was last heard, as '0.4s'."`
 }
 
