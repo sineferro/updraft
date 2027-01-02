@@ -176,7 +176,6 @@ func (m *Model) room(b *balance, arrived []float64) (up [MostLayers]float64) {
 
 func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Output) {
 	layers, first := m.layers, m.ceiling+1
-	even := 1 / float64(layers)
 	n := first + len(m.spec.Aisles)*layers
 	before := make([]float64, 0, n)
 	before = append(append(before, s.Room), s.Above[:layers-1]...)
@@ -190,14 +189,11 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 		b.lines[i][i] = stores[i] / seconds
 		b.heat[i] = float64(b.lines[i][i] * before[i])
 	}
-	for l := range layers {
-		b.heat[l] += float64(in.Heat * even)
-	}
-	for i, machine := range in.Machines {
+	// What no stream carries rises to the top. In a layer that no air passes it would stay, as nothing here is buoyant.
+	b.heat[layers-1] += in.Heat
+	for _, machine := range in.Machines {
 		if machine.In {
-			for l, part := range m.parts[i] {
-				b.heat[l] += float64(machine.Shed * part)
-			}
+			b.heat[layers-1] += machine.Shed
 		}
 	}
 

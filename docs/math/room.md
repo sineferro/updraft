@@ -275,8 +275,8 @@ step. It counts where no aisle beside the rack is closed, also where both sides 
 | a unit that stands, through which air goes backwards | the same two, the other way; the heat of its fan where it draws |
 | what the floor leaks | bottom |
 | what the ceiling sucks in through its gaps, or gives | top |
-| heat that is given to the room (`Input.Heat`) | each 1 / L |
-| `Shed` of a machine in a rack | by its units, w |
+| heat that is given to the room (`Input.Heat`) | top |
+| `Shed` of a machine in a rack | top |
 | `Structure` | each layer touches a body of its own, with 1 / L of what it stores and passes |
 | `Supply` without a floor | bottom |
 
@@ -300,6 +300,8 @@ is R6. `exchanger.SettleApart`.
   is right, and the room is then somewhat too cold above and too warm below.
 - **Still layers of the room.** Where a floor leaks little into a large room, the ten minutes of still air alone say how cold it
   is near the ground.
+- **Heat that no stream carries** goes into the top layer of the room, wherever it is given off. There is no force of buoyancy
+  here, and in a layer that little air passes it would else gather to temperatures that no hall has.
 - **The layer of a unit** is all that is known of where it draws and blows.
 
 ## Compared with what others published

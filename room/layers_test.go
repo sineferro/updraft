@@ -584,3 +584,24 @@ func TestLayersRefused(t *testing.T) {
 		}
 	}
 }
+
+// Heat that no stream carries rises to where the units draw. Where little air passes the bottom of the room it would else stay
+// there, and warm it by tens of kelvins.
+func TestHeatThatNoStreamCarriesGoesToTheTopOfTheRoom(t *testing.T) {
+	spec, in := hall(3, true, 0, 30)
+	still, _ := long(t, spec, in, 20)
+	for name, heats := range map[string]func(*Input){
+		"given":        func(in *Input) { in.Heat = 1000 },
+		"of a machine": func(in *Input) { in.Machines[0].Shed = 1000 },
+	} {
+		spec, in := hall(3, true, 0, 30)
+		heats(&in)
+		s, _ := long(t, spec, in, 20)
+		for l, of := range s.Layers() {
+			// 1000 W in 3 m3/s are 0.28 K.
+			if rise := of - still.Layers()[l]; !(rise > 0.1 && rise < 0.5) {
+				t.Errorf("heat %s: layer %d of the room is %v K warmer", name, l, rise)
+			}
+		}
+	}
+}
