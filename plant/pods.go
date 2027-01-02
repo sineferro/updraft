@@ -165,8 +165,9 @@ type borrowed struct {
 // roomPart has the numbers in a room of the plant of what is in that of a part.
 type roomPart struct {
 	room, aisles, units, racks []int
-	shell                      bool // its air is that of a pod
-	lent                       int  // so many of the aisles, the last ones, are of the hall
+	machines                   []int // in the order of those of the part
+	shell                      bool  // its air is that of a pod
+	lent                       int   // so many of the aisles, the last ones, are of the hall
 }
 
 func (r *roomPart) own() []int { return r.aisles[:len(r.aisles)-r.lent] }
@@ -322,6 +323,7 @@ func (sp *Split) part(at int, of, rackOf []int) (*share, error) {
 				h.loose = append(h.loose, len(p.devices))
 			} else {
 				h.spec.Machines = append(h.spec.Machines, m.rooms[m.devices[i].room].spec.Machines[d.machine])
+				p.rooms[d.room].machines = append(p.rooms[d.room].machines, m.devices[i].machine)
 				d.machine = len(h.machines)
 				h.machines = append(h.machines, len(p.devices))
 			}
@@ -686,6 +688,9 @@ func (p *share) show(out *Output, from Output, hall bool) {
 		lay(aisles, r.own(), was.Aisles)
 		lay(racks, r.racks, was.Racks)
 		lay(units, r.units, was.Units)
+		if len(was.Machines) == len(r.machines) { // what the hall hands round is without them
+			lay(machines, r.machines, was.Machines)
+		}
 		if hall && !r.shell || !hall && p.pod == nil {
 			*to = *was
 			to.Aisles, to.Racks, to.Units, to.Machines = aisles, racks, units, machines
