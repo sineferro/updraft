@@ -30,7 +30,7 @@ func (h *Host) LoadResolved(resolved []byte, step *float64, anew bool) (plantapi
 			return fail(err)
 		}
 	}
-	l, err := h.load(b.Model, &b.Plant, b.Filled, anew)
+	l, err := h.load(b.Model, &b.Plant, p, b.Filled, anew)
 	l.Aside = append([]string{}, b.Aside...)
 	return l, err
 }

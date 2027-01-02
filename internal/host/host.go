@@ -21,6 +21,7 @@ import (
 	"github.com/sineferro/libhootl/api/driven"
 	"github.com/sineferro/libhootl/api/eventlog"
 	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/roost/format/plantfile"
 
 	"github.com/sineferro/updraft/edgeapi"
 	"github.com/sineferro/updraft/internal/link"
@@ -87,6 +88,10 @@ type Config struct {
 	Filled []plant.Filled // the numbers that nobody states of Plant, nil for those that its model filled in
 	Base   clock.Clock    // of the computer
 	Driven bool
+	// Managed has the host keep what the controllers of its PDUs have come to, for Look.
+	Managed bool
+	// From is Plant as the roost resolved it, or nil.
+	From *plantfile.Plant
 	// ParentTimeout is how long a driven host may hear nothing before it says that it has no parent.
 	ParentTimeout time.Duration
 	Log           *slog.Logger
@@ -117,6 +122,7 @@ type Host struct {
 	mu     sync.Mutex
 	model  *plant.Model
 	filled []plant.Filled
+	from   *plantfile.Plant
 	pods   *pods // nil for a whole plant
 	running
 	nextID           int
@@ -134,6 +140,7 @@ type running struct {
 	told  plant.Told   // what the next step has to take in
 	at    time.Time    // the time that state is of
 	queue []entry      // by due, and for one instant by id
+	up    []controller // by the place of their PDU among the model's, copied when it changes
 }
 
 type entry struct {
@@ -168,7 +175,11 @@ func New(c Config) (*Host, error) {
 	if err != nil {
 		return nil, err
 	}
-	h.model, h.state, h.out, h.at = m, s, out, h.clock.Now()
+	h.model, h.state, h.out, h.at, h.from = m, s, out, h.clock.Now(), c.From
+	if c.Managed {
+		h.up = make([]controller, len(m.PDUs()))
+		h.powers()
+	}
 	if c.Plant == nil {
 		h.why.Raise(0, NoPlant)
 		return h, h.linkDevices()
@@ -361,6 +372,7 @@ func (h *Host) advance(to time.Time, seconds float64) (changes []plantapi.Change
 				return nil, nil, err
 			}
 			h.state, h.out, h.told, h.at, seconds = s, out, nil, next, 0
+			h.powers()
 			for _, e := range out.Events {
 				ago := time.Duration(float64((h.model.Seconds(s) - e.At) * float64(time.Second)))
 				changes = append(changes,
@@ -425,6 +437,7 @@ func (h *Host) apply(acts []plant.Act, at time.Time, id int) (changes []plantapi
 		if h.state = next; h.pods != nil {
 			h.pods.hall.Tell(acts...)
 		}
+		h.powers()
 	} else if id == 0 {
 		return nil, nil
 	}
@@ -831,6 +844,11 @@ type View struct {
 func (h *Host) View() View {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.view()
+}
+
+// view requires h.mu.
+func (h *Host) view() View {
 	if err := h.collect(); err != nil {
 		h.c.Log.Error("what the pods have cannot be shown", "error", err)
 	}
@@ -868,11 +886,12 @@ func (h *Host) Load(p plant.Plant, anew bool) (plantapi.Loaded, error) {
 	if err != nil {
 		return plantapi.Loaded{}, refused("bad-plant", err)
 	}
-	return h.load(m, &p, m.Filled(), anew)
+	return h.load(m, &p, nil, m.Filled(), anew)
 }
 
-// load replaces the plant by m, which is the model of p.
-func (h *Host) load(m *plant.Model, p *plant.Plant, filled []plant.Filled, anew bool) (plantapi.Loaded, error) {
+// load replaces the plant by m, which is the model of p, which came of from.
+func (h *Host) load(m *plant.Model, p *plant.Plant, from *plantfile.Plant, filled []plant.Filled,
+	anew bool) (plantapi.Loaded, error) {
 	s, out, rests, err := begin(m)
 	if err != nil {
 		return plantapi.Loaded{}, refused("bad-plant", err)
@@ -933,7 +952,8 @@ func (h *Host) load(m *plant.Model, p *plant.Plant, filled []plant.Filled, anew 
 		return plantapi.Loaded{}, err
 	}
 	unused, kept = at, away
-	h.filled = filled
+	h.filled, h.from = filled, from
+	h.carried(before, was.up, anew)
 	h.goesOn()
 	if h.links != nil {
 		gone = h.relink(linked)

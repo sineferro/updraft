@@ -105,6 +105,7 @@ func (h *Host) Restore(b []byte) (time.Time, error) {
 		h.goBack(h.pods)
 		return h.at, err
 	}
+	h.restored()
 	for _, w := range k.Waiting {
 		h.wait(entry{w.ID, h.at.Add(w.Left), w.Acts})
 		h.nextID = max(h.nextID, w.ID+1)
