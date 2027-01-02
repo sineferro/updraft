@@ -51,9 +51,17 @@ jobs:
           cache-dependency-path: |
             go.sum
             Makefile
+      - name: install net-snmp
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends snmp
+          snmpget -V
       # Uncached, as the setup restores Go's test results too.
       - if: ${{ !cancelled() }}
         run: make test COUNT=1 JSONDIR=timings
+        env:
+          UPDRAFT_E2E: required
       - if: ${{ !cancelled() }}
         run: make bits COUNT=1 JSONDIR=timings
       # For the job "ci", which records where the time went.
