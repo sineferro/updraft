@@ -157,7 +157,7 @@ and `link-back`. The plant tries again each second.
 | `why` | |
 |---|---|
 | `no-answer` | nothing came |
-| `bad-answer` | a number that cannot be, or another count of cords |
+| `bad-answer` | a number that cannot be, as more than 10 MW of heat, or another count of cords |
 | `other-driver` | another plant has the machine; it is free 10 s after that was last heard |
 | `no-edge` | the machine's hardware file does not tell what a plant has to know |
 | `other-form` | it has other cords or circuits than the plant gives it |

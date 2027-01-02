@@ -113,11 +113,11 @@ func TestAnAnswerIsCheckedAgainstItsStep(t *testing.T) {
 		"scale":                 func(s *edgeapi.Stepped) { s.Scale = -1 },
 		"out.feeds":             func(s *edgeapi.Stepped) { s.Out.Feeds = nil },
 		"out.feeds[1]":          func(s *edgeapi.Stepped) { s.Out.Feeds[1] = -1 },
-		"out.exhaust":           func(s *edgeapi.Stepped) { s.Out.Exhaust = math.NaN() },
-		"out.shed":              func(s *edgeapi.Stepped) { s.Out.Shed = 2e9 },
+		"out.exhaust":           func(s *edgeapi.Stepped) { s.Out.Exhaust = 1e8 }, // finite nonsense too
+		"out.shed":              func(s *edgeapi.Stepped) { s.Out.Shed = -1e8 },
 		"out.speed":             func(s *edgeapi.Stepped) { s.Out.Speed = 1.5 },
 		"out.coolant":           func(s *edgeapi.Stepped) { s.Out.Coolant = nil },
-		"out.coolant[0].heat":   func(s *edgeapi.Stepped) { s.Out.Coolant[0].Heat = math.Inf(-1) },
+		"out.coolant[0].heat":   func(s *edgeapi.Stepped) { s.Out.Coolant[0].Heat = math.NaN() },
 		"out.coolant[0].passes": func(s *edgeapi.Stepped) { s.Out.Coolant[0].Passes = 2 },
 	} {
 		a := answer()

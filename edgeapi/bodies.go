@@ -58,6 +58,7 @@ const (
 
 	coldest, hottest = -273.15, 1000 // C
 	mostWatts        = 1e9
+	mostHeat         = 1e7  // W, that a device gives off into air, far more than any machine does
 	mostFlow         = 1e6  // m3/s
 	mostPassing      = 1    // m3/s at a drop of 1 kPa
 	rounded          = 1e-6 // by which the shares of the layers may miss 1
@@ -271,8 +272,8 @@ func (s Stepped) Check(asked Step, of Edge) error {
 	for i, watts := range s.Out.Feeds {
 		w.within(watts, 0, mostWatts, fmt.Sprintf("out.feeds[%d]", i))
 	}
-	w.within(s.Out.Exhaust, -mostWatts, mostWatts, "out.exhaust")
-	w.within(s.Out.Shed, -mostWatts, mostWatts, "out.shed")
+	w.within(s.Out.Exhaust, -mostHeat, mostHeat, "out.exhaust")
+	w.within(s.Out.Shed, -mostHeat, mostHeat, "out.shed")
 	w.within(s.Out.Speed, 0, 1, "out.speed")
 	w.unless(len(s.Out.Coolant) == of.Circuits, "out.coolant", "another count than the circuits")
 	for i, b := range s.Out.Coolant {
