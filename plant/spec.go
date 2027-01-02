@@ -523,6 +523,9 @@ type Room struct {
 	Origin `yaml:",inline"`
 	// m3 of the open room.
 	Volume float64 `yaml:"volume"`
+	// Layers is into how many the air of the open room and of each aisle is taken apart by height, as package room has it.
+	// It is taken as a whole if this is left out.
+	Layers int `yaml:"layers,omitempty"`
 	// What warms and cools with its air: racks, floor, coils. Nothing if it is left out.
 	Structure Structure `yaml:"structure"`
 	// The space that its air handlers blow into. The room if it is left out.

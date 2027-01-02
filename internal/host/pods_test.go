@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"math"
 	"reflect"
 	"slices"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/sineferro/updraft/internal/podapi"
 	"github.com/sineferro/updraft/plant"
 	"github.com/sineferro/updraft/plantapi"
+	"github.com/sineferro/updraft/room"
 )
 
 const podded = `apiVersion: updraft/v1
@@ -587,5 +589,35 @@ func TestPodsOfAHallOnALine(t *testing.T) {
 	}
 	if part, err := p.Part(); err != nil || part.Seconds != 9 {
 		t.Errorf("alone it went on to %v s: %v", part.Seconds, err)
+	}
+}
+
+// A hall with layers of air that is worked out in parts, as they tell each other, has in each layer what the whole one has.
+func TestLayersCrossBetweenHallAndPods(t *testing.T) {
+	layered := strings.Replace(podded, "    volume: 900\n", "    volume: 900\n    layers: 3\n", 1)
+	apart, _, c := cut(t, layered, true)
+	c.Pods, c.Plant = nil, spec(t, layered)
+	c.Plant.Pods = nil
+	whole, err := New(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range []*Host{apart, whole} {
+		steps(t, h, 1, load("r1/n{1..4}", 1))
+		steps(t, h, 60)
+	}
+	got, want := apart.View().State.Rooms[0].Air, whole.View().State.Rooms[0].Air
+	all := func(a room.State) []float64 { return append(a.Layers(), a.Aisles...) }
+	g, w := all(got), all(want)
+	if !apart.Status().Valid || len(w) != 9 || len(g) != len(w) {
+		t.Fatalf("%+v: temperatures by layer %v, of the whole %v", apart.Status(), g, w)
+	}
+	for i := range w {
+		if math.Abs(g[i]-w[i]) > 1e-3 {
+			t.Errorf("temperature %d by layer is %v, in the whole hall %v", i, g[i], w[i])
+		}
+	}
+	if slices.Max(w[:3])-slices.Min(w[:3]) < 0.1 {
+		t.Errorf("the layers of the room are %v", w[:3])
 	}
 }

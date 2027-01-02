@@ -631,8 +631,8 @@ func (p *share) cut(s *State) State {
 	}
 	for _, r := range p.rooms {
 		was := &s.Rooms[r.room[0]]
-		air := was.Air
-		air.Aisles, air.Doors = pick(air.Aisles, r.aisles), pick(air.Doors, r.racks)
+		air, n := was.Air, len(was.Air.Layers())
+		air.Aisles, air.Doors = pick(air.Aisles, cells(r.aisles, n)), pick(air.Doors, r.racks)
 		if len(r.units) == 0 { // the metal and the fans of the units go with them
 			air.Metal, air.Speeds = nil, nil
 		}
@@ -650,7 +650,7 @@ func (p *share) put(s *State, from State, hall bool) {
 	lay(s.Probes, p.probe, from.Probes)
 	for i, r := range p.rooms {
 		to, was := &s.Rooms[r.room[0]], &from.Rooms[i]
-		lay(to.Air.Aisles, r.own(), was.Air.Aisles)
+		lay(to.Air.Aisles, cells(r.own(), len(to.Air.Layers())), was.Air.Aisles)
 		lay(to.Air.Doors, r.racks, was.Air.Doors)
 		lay(to.AirHandlers, r.units, was.AirHandlers)
 		if len(r.units) > 0 {
@@ -690,6 +690,17 @@ func (p *share) show(out *Output, from Output, hall bool) {
 	if hall {
 		out.Feeds, out.Loops = from.Feeds, from.Loops
 	}
+}
+
+// cells are the places of the layers of some aisles in a list that has every aisle with its layers together.
+func cells(aisles []int, layers int) []int {
+	all := make([]int, 0, len(aisles)*layers)
+	for _, a := range aisles {
+		for l := range layers {
+			all = append(all, a*layers+l)
+		}
+	}
+	return all
 }
 
 func pick[V any](all []V, which []int) []V {

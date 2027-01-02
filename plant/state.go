@@ -288,12 +288,15 @@ func (m *Model) check(s *State) error {
 	}
 	for i := range s.Rooms {
 		r, h := &s.Rooms[i], &m.rooms[i]
-		if len(r.Air.Aisles) != len(h.aisles) || len(r.Opened) != len(h.aisles) || len(r.AirHandlers) != len(h.units) ||
+		n := max(h.spec.Layers, 1)
+		if len(r.Air.Above) != n-1 || len(r.Air.StructureAbove) != n-1 || len(r.Air.Aisles) != n*len(h.aisles) ||
+			len(r.Opened) != len(h.aisles) || len(r.AirHandlers) != len(h.units) ||
 			len(r.Doors) != len(h.racks) || len(r.Air.Doors) != len(h.racks) ||
 			len(r.Air.Metal) != h.byUnitIf(storing) || len(r.Air.Speeds) != h.byUnitIf(ramping) {
 			return errOther
 		}
 		good = good && finite(r.Air.Room, r.Air.Structure, r.Air.Supply, r.Air.Floor, r.Air.Ceiling) && finite(r.Air.Aisles...) &&
+			finite(r.Air.Above...) && finite(r.Air.StructureAbove...) &&
 			finite(r.Air.Doors...) && finite(r.Air.Metal...) && !slices.ContainsFunc(r.Air.Speeds, notPart)
 		for _, u := range r.AirHandlers {
 			good = good && part(u.Speed) && finite(u.Set) && u.Water.check() == nil

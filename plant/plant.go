@@ -704,7 +704,7 @@ func (c *compiler) rooms() error {
 		if !(h.dewPoint >= -100 && h.dewPoint <= 100) {
 			return fmt.Errorf("%s/dewPoint: from -100 to 100 C", at)
 		}
-		h.spec = room.Spec{Volume: r.spec.Volume, UnitsPush: r.spec.Push,
+		h.spec = room.Spec{Volume: r.spec.Volume, Layers: r.spec.Layers, UnitsPush: r.spec.Push,
 			Structure: room.Structure{Stores: r.spec.Structure.Stores, Passes: r.spec.Structure.Passes},
 			Floor:     r.spec.Floor.made(), Ceiling: r.spec.Ceiling.made()}
 		if r.spec.Structure == (Structure{}) {
