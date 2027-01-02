@@ -49,6 +49,7 @@ type serveConfig struct {
 	linksFile     string
 	linkTimeout   time.Duration
 	manage        string // file
+	inventory     string // file
 }
 
 func serveCommand() *cobra.Command {
@@ -93,8 +94,10 @@ token the token that was made for this run.`}
 	fl.StringVar(&c.linksFile, "links", "", "a file of links, each with its address, tokenFile and ca")
 	fl.DurationVar(&c.linkTimeout, "link-timeout", link.DefaultTimeout,
 		"how long a linked device may give no good answer before it counts as lost")
-	fl.StringVar(&c.manage, "manage", "", "a file that says which PDUs of the plant answer by SNMP, at which addresses "+
-		"and to whom")
+	fl.StringVar(&c.manage, "manage", "", "a file that says which PDUs of the plant answer by Redfish or SNMP, at which "+
+		"addresses and to whom")
+	fl.StringVar(&c.inventory, "manage-inventory", "", "a file of mode 0600 to write the addresses, certificates and logins "+
+		"of the PDUs of --manage to")
 	fl.BoolVar(&c.graphql, "graphql", true, "answer questions in GraphQL about what hangs on what")
 	cmd.MarkFlagsRequiredTogether("cert", "key")
 	cmd.MarkFlagsRequiredTogether("pod", "pod-token-file")
@@ -106,6 +109,9 @@ token the token that was made for this run.`}
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		if c.asPod && len(args) == 1 || len(args) == 0 && c.from.roost != "" {
 			return exitcode.Usagef("it takes --roost and a plant, or neither, and --as-pod takes neither")
+		}
+		if c.inventory != "" && c.manage == "" {
+			return exitcode.Usagef("--manage-inventory is of the PDUs of --manage")
 		}
 		return serve(cmd.Context(), c, args, cmd.OutOrStdout(), cmd.ErrOrStderr())
 	}

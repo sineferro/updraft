@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/files/secret"
 	"github.com/sineferro/libhootl/net/snmp"
 	"github.com/sineferro/roost/format/roostdir"
 
@@ -134,7 +135,7 @@ func config(things ...string) *Config {
 func opened(t *testing.T, h *counted, c *Config) (*Manager, *clock.Driven) {
 	t.Helper()
 	real := clock.NewDriven(start)
-	m, err := Open(c, h, slog.New(slog.DiscardHandler), real)
+	m, err := Open(c, h, secret.Files{}, slog.New(slog.DiscardHandler), real)
 	if err != nil {
 		t.Fatal(err)
 	}

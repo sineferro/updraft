@@ -110,4 +110,5 @@ has shown what it does, updraft assumes something. This page lists that for what
 | Where the losses of a feed go | Into no room |
 | How long the controller of a PDU takes to start | No time: it answers as soon as it has power |
 | The table by which a PDU answers SNMP, and its boots and engine ID | Invented, no maker's MIB. The ID is made of the PDU's name under 32473, and the boots of the computer's time |
+| What a PDU tells by Redfish | Only what the plant and its kind say. A bank or PDU is `Critical` while its breaker is open, by our rule |
 | What updraft fills in where a plant says nothing | One number for each key, by our choice, and `updraft check` lists it |

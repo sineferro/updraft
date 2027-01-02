@@ -593,12 +593,14 @@ that nobody states, as `check` does. A plant that is wrong is refused with `bad-
 
 ## Manage its PDUs
 
-`updraft serve --manage FILE` answers for PDUs of the plant as their controllers would, so far by SNMP. Each PDU has an address
-of its own. The plant `pdus` of the examples has two, and their kind names the table that shows them. The file says which
-answer, and where. A name and an address may have ranges of the same length.
+`updraft serve --manage FILE` answers for PDUs of the plant as their controllers would, by Redfish, by SNMP or by both. Each PDU
+has an address of its own. The plant `pdus` of the examples has two, and their kind names the table that shows them by SNMP. The
+file says which answer, and where. A name and an address may have ranges of the same length. `snmp:` turns SNMP on, and
+`accounts:` turns Redfish on; without them nothing is served.
 
 ```yaml
 snmp: pdu-snmp.yaml                  # communities and users, mode 0600, beside this file if no path is given
+accounts: pdu-accounts               # who may log in to Redfish, mode 0600
 things:
   "r1-a": {address: 127.0.0.1}
   "r1-b": {address: 127.0.0.2}
@@ -614,8 +616,38 @@ users:
   - {name: admin, auth: SHA-256, authPassword: change-this-one, privacy: AES-128, privacyPassword: and-this-one, write: true}
 ```
 
-    chmod 600 pdu-snmp.yaml
-    updraft serve --roost examples/roost pdus --manage manage.yaml
+`pdu-accounts` has one `user:password:role` per line, the role `Administrator`, `Operator` or `ReadOnly`:
+
+    admin:change-this-one:Administrator
+
+    chmod 600 pdu-snmp.yaml pdu-accounts
+    updraft serve --roost examples/roost pdus --manage manage.yaml --manage-inventory pdus.json
+
+`pdus.json`, of mode 0600, says of each PDU where it answers, the certificate to trust and a login.
+
+### By Redfish
+
+A PDU is `PowerEquipment/RackPDUs/1` of the service at its address, on port 8443, always by TLS. Its certificate is made for the
+run unless the file has `cert: {file: pdus.pem, key: pdus.key}`. Take the one of the inventory, list the outlets with their state,
+switch outlet 5 of `r1-a` off and read it:
+
+    jq -r '.[0].certificate' pdus.json > r1-a.pem
+    pdu=https://127.0.0.1:8443/redfish/v1/PowerEquipment/RackPDUs/1
+    curl --cacert r1-a.pem -u admin:change-this-one "$pdu/Outlets?\$expand=." | jq '.Members[] | {Id, PowerState}'
+    curl --cacert r1-a.pem -u admin:change-this-one -H 'Content-Type: application/json' \
+      -d '{"PowerState":"Off"}' $pdu/Outlets/5/Actions/Outlet.PowerControl
+    curl --cacert r1-a.pem -u admin:change-this-one $pdu/Outlets/5
+
+`PowerState` is `On`, `Off` or `PowerCycle`: off now, and on after the delay of the kind, by the plant's time. A tripped bank is
+closed again by `{"PowerState":"On"}` to `Branches/{n}/Actions/Circuit.BreakerControl`. A kind that does not switch offers
+neither. The service has the mains, the banks as branches, the outlets, the PDU's power and a sensor for each reading and for
+each temperature probe plugged into it. Nothing can be changed by `PATCH`. What the plant does not know, such as energy or power
+factor, is left out.
+
+`PowerState` and `PowerEnabled` follow a switch at once, and what happens upstream of the outlet from the next step of the
+plant on. Readings are those of the last step.
+
+### By SNMP
 
 Outlet 5 of `r1-a` is read, switched off and read again with the programs of [net-snmp](http://www.net-snmp.org/). Column 3 of
 the table of outlets is their power and column 6 their command, each 1 for on and 2 for off:
@@ -630,13 +662,16 @@ an outlet reads as what was asked for at once, and its power as what came of it 
 power: off now, and on 5 s of the plant's time later. One SET of several outlets switches all of them or none, and its error
 index says which one was refused.
 
-- **Addresses and ports.** The port is 1161 unless `ports: {snmp: N}` says another, for all or for one entry; 161 needs a right
-  of the system. Linux has all of 127.0.0.0/8 without setup. updraft binds what it is told, and makes no address.
-- **Who can reach it.** SNMP 2c sends its community in plain text, so an address that other computers reach needs `public: true`.
+- **Addresses and ports.** The ports are 8443 and 1161 unless `ports: {redfish: N, snmp: N}` says others, for all or for one
+  entry; 443 and 161 need a right of the system. Linux has all of 127.0.0.0/8 without setup. updraft binds what it is told,
+  and makes no address.
+- **Who can reach it.** SNMP 2c sends its community in plain text, so an address that other computers reach needs `public: true`,
+  for either face.
   Version 3 has SHA-1, SHA-256 and SHA-512, and AES-128, and not MD5 or DES. A user is answered at its own level only.
-- **A PDU without power** says nothing. Its controller hangs before its own breaker, so one whose breaker has tripped still
-  answers, and one on a dead feed does not. With power back it answers at once, its `sysUpTime` from then, by the plant's time,
-  and its engine with more boots. After a restore of a snapshot it counts from the start of the plant.
+- **A PDU without power** says nothing: it takes no TCP connection, and its Redfish sessions are gone. Its controller hangs
+  before its own breaker, so one whose breaker has tripped still answers, and one on a dead feed does not. With power back
+  it answers at once, its `sysUpTime` from then, by the plant's time, and its engine with more boots. After a restore of a
+  snapshot it counts from the start of the plant.
 - **The table is invented.** No maker's MIB is copied, and 32473 is the number that RFC 5612 keeps for examples. Another can be
   given: it is a file `snmp/NAME.yaml` of the roost, which a kind of PDU names by `manage: {snmp: NAME}`, and `roost check` holds
   it. [This one](../examples/roost/snmp/strip.yaml) shows the form.

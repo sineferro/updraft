@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/sineferro/roost/format/plantfile"
 	"github.com/sineferro/roost/platform/snmpview"
@@ -36,6 +37,10 @@ type PDU struct {
 	once  sync.Once
 	// document is what table reads.
 	document any
+
+	at        time.Time // of the Shot
+	made      sync.Once
+	resources *resources // of Redfish
 }
 
 // Document is the JSON of the PDU, as decoded into an any: its name, its feed, itself and its probes.
@@ -107,7 +112,7 @@ func (m *Manager) take() {
 	}
 	for i, name := range look.View.Model.PDUs() {
 		p := &PDU{Name: name, Feed: st.Feeds[name], Status: st.PDUs[name], Probes: map[string]*plant.ProbeStatus{},
-			Own: m.described.own[name], Controller: look.Controllers[i]}
+			Own: m.described.own[name], Controller: look.Controllers[i], at: look.At}
 		for _, probe := range p.Status.Probes {
 			p.Probes[probe] = st.Probes[probe]
 		}

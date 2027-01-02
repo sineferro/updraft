@@ -74,6 +74,9 @@ var layers = repocheck.Layers{
 			"github.com/sineferro/libhootl/api/validity", "github.com/sineferro/libhootl/clock", "log/slog", "time"},
 		// The faces by which those who manage PDUs see a plant that runs, and do its acts.
 		"internal/manage": {"internal/host", "plant", "plantapi", "github.com/sineferro/libhootl/clock",
+			"github.com/sineferro/libhootl/redfish/service", "github.com/sineferro/libhootl/net/httpserver",
+			"github.com/sineferro/libhootl/net/tlscert", "github.com/sineferro/libhootl/net/tlsfiles",
+			"github.com/sineferro/libhootl/files/wholefile", "os",
 			"github.com/sineferro/libhootl/files/secret", "github.com/sineferro/libhootl/files/yamlfile",
 			"github.com/sineferro/libhootl/net/snmp", "github.com/sineferro/roost/format/plantfile",
 			"github.com/sineferro/roost/format/snmpfile", "github.com/sineferro/roost/platform/snmpview",
@@ -84,7 +87,7 @@ var layers = repocheck.Layers{
 			"github.com/sineferro/libhootl/api/eventlog", "github.com/sineferro/libhootl/api/operator",
 			"github.com/danielgtaylor/huma/v2", "log/slog", "net/http", "time"},
 		"internal/command": {"device", "edge", "edgeapi", "edgeapi/edgeserver", "inside", "internal/link", "plant", "plantapi",
-			"github.com/sineferro/libhootl/files/yamlfile", "net", "net/url",
+			"github.com/sineferro/libhootl/files/yamlfile", "net", "net/netip", "net/url",
 			"github.com/sineferro/libhootl/api/eventlog", "github.com/sineferro/libhootl/api/operator",
 			"github.com/sineferro/roost/platform/physics", "github.com/danielgtaylor/huma/v2", "net/http",
 			"github.com/spf13/pflag", "plant", "plant/fromroost", "internal/api", "internal/host", "internal/manage",

@@ -73,7 +73,7 @@ func TestReadRefuses(t *testing.T) {
 	for _, c := range []struct{ name, manage, secrets, says string }{
 		{"not YAML", "things: [", users, "is not YAML"},
 		{"an unknown field", good + "redfish: x\n", users, "unknown field"},
-		{"no file of secrets named", "things: {a1: {address: 127.0.0.1}}\n", users, "snmp: names the file"},
+		{"no file of secrets named", "things: {a1: {address: 127.0.0.1}}\n", users, "neither snmp: nor accounts:"},
 		{"a file of secrets that is not there", strings.Replace(good, "snmp.yaml", "none.yaml", 1), users, "none.yaml"},
 		{"no things", "snmp: snmp.yaml\n", users, "things: there are none"},
 		{"a bad range", thing(`"a{2..1}": {address: 127.0.0.1}`), users, "things: a{2..1}:"},
@@ -155,7 +155,7 @@ func TestOpenRefuses(t *testing.T) {
 		{"an address that is taken", at, nil, "a1: listen udp " + taken.LocalAddr().String()},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			m, err := Open(c.c, hosted(t, roost(t, c.table)), slog.New(slog.DiscardHandler), clock.Real())
+			m, err := Open(c.c, hosted(t, roost(t, c.table)), secret.Files{}, slog.New(slog.DiscardHandler), clock.Real())
 			if err == nil {
 				m.Close()
 			}

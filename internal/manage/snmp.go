@@ -103,7 +103,8 @@ func (o operator) Do(acts []snmpview.Act) error {
 type thing struct {
 	Thing
 	m    *Manager
-	conn net.PacketConn
+	conn net.PacketConn // nil where SNMP is not served
+	web  *web           // nil where Redfish is not served
 
 	// agent is that of the start of its controller that starts counts, nil before the first.
 	agent  *snmp.Agent

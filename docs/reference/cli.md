@@ -300,7 +300,8 @@ Flags:
       --link-token-file string        the file of the token that the devices of --link take, mode 0600
       --links string                  a file of links, each with its address, tokenFile and ca
       --listen string                 the address of the API: IP:PORT, or unix:/path for a socket of mode 0600. Without a certificate IP is of loopback, as the API is in plain text then (default "127.0.0.1:0")
-      --manage string                 a file that says which PDUs of the plant answer by SNMP, at which addresses and to whom
+      --manage string                 a file that says which PDUs of the plant answer by Redfish or SNMP, at which addresses and to whom
+      --manage-inventory string       a file of mode 0600 to write the addresses, certificates and logins of the PDUs of --manage to
       --parent-timeout duration       how long a driven plant hears nothing before it says that it has no parent (default 10s)
       --pod NAME=ADDRESS              where a pod or hall of the plant is worked out, as NAME=ADDRESS, with the address that the pod prints as api. It may be given again (default [])
       --pod-ca string                 the file of the CA that signs the certificates of pods at https addresses, PEM. Without it those are trusted that the system trusts
