@@ -75,6 +75,9 @@ there hot air comes back through the same gaps.
 - The room `hall` has 430 paths. A rack has 11 in a hall of three layers, and 14 where hot air comes round its row, so 480 racks
   have some 5000 to 7000. The [limit of a question](../reference/schema.graphql) is on the things that it visits, 30 000: all
   paths of such a room can be asked at once, but a question that asks for them five times over is refused.
+- A step of a second of a hall of 320 servers takes some 0.3 ms on a computer of today. That is for the halls of the benchmark
+  `BenchmarkHall320` in package `plant`: four rows, open or with a contained cold aisle, and no cooled doors. A hall with passive
+  doors takes longer, up to some four times as long with a contained cold aisle.
 
 ## A device
 
