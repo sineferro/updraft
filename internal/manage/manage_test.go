@@ -312,14 +312,55 @@ func TestSetAllOrNone(t *testing.T) {
 	}
 }
 
-// A power cycle is off now and on after the table's delay, both in the plant's time.
+// managed is the roost of strips with another word of what those who manage one are told.
+func managed(t *testing.T, says string) *counted {
+	t.Helper()
+	dir := roost(t, nil)
+	other := strings.Replace(strips, "switched: true, cycleSeconds: 5, ", says, 1)
+	write(t, filepath.Join(dir, "plants/strips.yaml"), other)
+	return hosted(t, dir)
+}
+
+// Outlets that do not switch are not switched by SNMP, and nothing else of the same SET is done. An operator stands above
+// the device.
+func TestSetOfOutletsThatDoNotSwitch(t *testing.T) {
+	h := managed(t, "")
+	m, _ := opened(t, h, config("a1"))
+	const breaker = table + ".2.1.6.1"
+	for name, c := range map[string]struct {
+		values map[string]int
+		at     int
+	}{
+		"off":               {map[string]int{outletCommand + "1": 2}, 0},
+		"on":                {map[string]int{outletCommand + "1": 1}, 0},
+		"a cycle":           {map[string]int{outletCommand + "1": 3}, 0},
+		"after what is set": {map[string]int{breaker: 1, outletCommand + "2": 2}, 1},
+	} {
+		err := set(t, m, "a1", c.values)
+		if e, is := errors.AsType[*snmp.SetError](err); !is || e.Index != c.at || e.Status != snmp.StatusNotWritable {
+			t.Errorf("%s: refused as %v", name, err)
+		}
+	}
+	if on := outlets(t, h, "a1"); !on[0] || !on[1] || acts(t, h) != nil {
+		t.Errorf("outlets %v, acts %v", on, acts(t, h))
+	}
+	if err := set(t, m, "a1", map[string]int{breaker: 1}); err != nil {
+		t.Errorf("what is no outlet: %v", err)
+	}
+	pass(t, h, 1, plantapi.Act{Do: "feed/off", Of: "a1/1"})
+	if outlets(t, h, "a1")[0] {
+		t.Error("the operator did not switch it")
+	}
+}
+
+// A power cycle is off now and on after the cycle's time of the kind, both in the plant's time.
 func TestPowerCycle(t *testing.T) {
-	h := hosted(t, roost(t, nil))
+	h := managed(t, "switched: true, cycleSeconds: 8, ")
 	m, _ := opened(t, h, config("a1"))
 	if err := set(t, m, "a1", map[string]int{outletCommand + "1": 3}); err != nil {
 		t.Fatal(err)
 	}
-	pass(t, h, 4)
+	pass(t, h, 7)
 	if outlets(t, h, "a1")[0] {
 		t.Error("on before its time")
 	}

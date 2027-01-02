@@ -8,7 +8,9 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/libhootl/net/snmp"
@@ -80,12 +82,23 @@ func acting(t *snmpfile.Table) error {
 }
 
 // operator does what a SET asks for, as the operator's own acts.
-type operator struct{ plant Plant }
+type operator struct {
+	plant Plant
+	// fixed is what the names of the thing's outlets start with where they do not switch, and empty where they do.
+	fixed string
+}
 
 func (o operator) Check(acts []snmpview.Act) error {
 	all, err := timed(acts)
 	if err != nil {
 		return err
+	}
+	for _, a := range all {
+		if n, of := strings.CutPrefix(a.Act.Of, o.fixed); o.fixed != "" && of && strings.HasPrefix(a.Act.Do, "feed/") {
+			if _, err := strconv.Atoi(n); err == nil {
+				return fmt.Errorf("outlet %s does not switch: %w", a.Act.Of, snmpview.ErrNotWritable)
+			}
+		}
 	}
 	return o.plant.CheckAll(all)
 }
@@ -123,8 +136,16 @@ func newAgent(c *Config, engine snmp.Engine, view func() snmp.View, by clock.Clo
 }
 
 func (t *thing) view() snmp.View {
+	does := operator{plant: t.m.plant}
+	var cycle time.Duration
+	if kind := t.shown.Kind.Manage; kind != nil {
+		cycle = cycleOf(kind)
+		if !kind.Switched {
+			does.fixed = t.Name + "/"
+		}
+	}
 	return t.shown.table.View(snmpview.Thing{Name: t.Name, Document: t.shown.Document(), UpTime: t.shown.Controller.Up,
-		Operator: operator{t.m.plant}})
+		Cycle: cycle, Operator: does})
 }
 
 // answer is what the thing says to a datagram, or nil. One whose controller has no power says nothing. Power that comes back

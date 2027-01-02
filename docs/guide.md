@@ -659,8 +659,9 @@ the table of outlets is their power and column 6 their command, each 1 for on an
 
 A command is the act that an operator does, `POST /v0/feed/off` of `r1-a/5`, and is among the changes as that. The command of
 an outlet reads as what was asked for at once, and its power as what came of it from the next step on. A command of 3 cycles the
-power: off now, and on 5 s of the plant's time later. One SET of several outlets switches all of them or none, and its error
-index says which one was refused.
+power: off now, and on again the `cycleSeconds` of the PDU's kind later, in the plant's time, as by Redfish. One SET of
+several outlets switches all of them or none, and its error index says which one was refused. The outlets of a kind that is not
+`switched` refuse every command with `notWritable`.
 
 - **Addresses and ports.** The ports are 8443 and 1161 unless `ports: {redfish: N, snmp: N}` says others, for all or for one
   entry; 443 and 161 need a right of the system. Linux has all of 127.0.0.0/8 without setup. updraft binds what it is told,

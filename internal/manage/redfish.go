@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/sineferro/libhootl/redfish/service"
+	"github.com/sineferro/roost/format/plantfile"
 
 	"github.com/sineferro/updraft/internal/host"
 	"github.com/sineferro/updraft/plant"
@@ -186,7 +187,7 @@ func (r *resources) show(p *PDU) {
 		set(pdu, "Model", kind.Model)
 		set(pdu, "PartNumber", kind.PartNumber)
 		switched, outletType = kind.Switched, kind.OutletType
-		cycle = time.Duration(float64(kind.CycleSeconds * float64(time.Second)))
+		cycle = cycleOf(kind)
 	}
 	r.collection(rootPath+"/Managers", "ManagerCollection", "Managers", []string{manager})
 	r.add(manager, "Manager.v1_19_0", "1", "Manager", own)
@@ -277,4 +278,9 @@ func (a action) chosen(sent map[string]any) (string, error) {
 		return "", &service.Problem{ID: "ActionParameterValueNotInList", Args: []string{value, parameter, a.name}}
 	}
 	return value, nil
+}
+
+// cycleOf is how long an outlet of a kind that is power-cycled stays off.
+func cycleOf(kind *plantfile.Manage) time.Duration {
+	return time.Duration(float64(kind.CycleSeconds * float64(time.Second)))
 }
