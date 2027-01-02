@@ -76,6 +76,25 @@ func (h *Host) Look() Look {
 	return l
 }
 
+// PowerChanged is closed once a controller has lost its power or has it again, or the PDUs may be others. Ask for it before
+// a Look, so that nothing is missed.
+func (h *Host) PowerChanged() <-chan struct{} {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.changed == nil {
+		h.changed = make(chan struct{})
+	}
+	return h.changed
+}
+
+// tellPower requires h.mu.
+func (h *Host) tellPower() {
+	if h.changed != nil {
+		close(h.changed)
+		h.changed = nil
+	}
+}
+
 // powers notes which controllers have gone dark, and which have power again. It is called after all that changes the state,
 // so that nothing hangs on who looks. It requires h.mu.
 func (h *Host) powers() {
@@ -98,6 +117,7 @@ func (h *Host) powers() {
 	}
 	if next != nil {
 		h.up = next
+		h.tellPower()
 	}
 }
 
@@ -121,6 +141,7 @@ func (h *Host) carried(before *plant.Model, was []controller, anew bool) {
 		}
 	}
 	h.powers()
+	h.tellPower()
 }
 
 // restored has all controllers up since the plant began, as a snapshot does not hold since when. It requires h.mu.
@@ -130,6 +151,7 @@ func (h *Host) restored() {
 		h.up[i].since = 0
 	}
 	h.powers()
+	h.tellPower()
 }
 
 // try says what DoAll would refuse, and does nothing. It gives the acts of at once, and those of each later time by their

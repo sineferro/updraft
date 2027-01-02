@@ -220,3 +220,30 @@ func wantRefused(t *testing.T, what string, err error, word string) {
 		t.Errorf("%s: %v, want %s", what, err, word)
 	}
 }
+
+// Those who wait hear of a controller that loses its power or has it again, and of no other act.
+func TestPowerChanged(t *testing.T) {
+	h := managedAt(t)
+	told := func(changed <-chan struct{}) bool {
+		select {
+		case <-changed:
+			return true
+		default:
+			return false
+		}
+	}
+	for _, c := range []struct {
+		do, of string
+		want   bool
+	}{
+		{"feed/off", "p/1", false}, {"feed/off", "row", true}, {"feed/on", "row", true}, {"feed/on", "p/1", false},
+	} {
+		changed := h.PowerChanged()
+		if _, err := h.Do(plantapi.Act{Do: c.do, Of: c.of}); err != nil {
+			t.Fatal(err)
+		}
+		if told(changed) != c.want {
+			t.Errorf("%s %s: told %t", c.do, c.of, !c.want)
+		}
+	}
+}

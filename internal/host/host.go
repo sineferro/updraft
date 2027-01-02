@@ -135,12 +135,13 @@ type Host struct {
 
 // running is what a step changes.
 type running struct {
-	state plant.State
-	out   plant.Output // of the last step
-	told  plant.Told   // what the next step has to take in
-	at    time.Time    // the time that state is of
-	queue []entry      // by due, and for one instant by id
-	up    []controller // by the place of their PDU among the model's, copied when it changes
+	state   plant.State
+	out     plant.Output  // of the last step
+	told    plant.Told    // what the next step has to take in
+	at      time.Time     // the time that state is of
+	queue   []entry       // by due, and for one instant by id
+	up      []controller  // by the place of their PDU among the model's, copied when it changes
+	changed chan struct{} // closed by tellPower, nil where nobody waits
 }
 
 type entry struct {
