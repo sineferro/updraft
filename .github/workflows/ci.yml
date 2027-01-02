@@ -55,7 +55,7 @@ jobs:
       - if: ${{ !cancelled() }}
         run: make test COUNT=1 JSONDIR=timings
       - if: ${{ !cancelled() }}
-        run: make bits COUNT=1
+        run: make bits COUNT=1 JSONDIR=timings
       # For the job "ci", which records where the time went.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
@@ -146,7 +146,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: make dist
       - if: ${{ !cancelled() }}
-        run: make test-image
+        run: make test-image JSONDIR=timings
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: timings-functional-release
+          path: timings/
+          retention-days: 14
+          overwrite: true
   ci:
     needs: [lint, unit, race, race-rooms, arm64, release]
     if: ${{ !cancelled() }}

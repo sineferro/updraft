@@ -7,5 +7,11 @@
 set -euo pipefail
 [[ $# == 1 ]] || { echo "usage: test-image.sh IMAGE" >&2; exit 2; }
 cd "$(dirname "$0")/.."
+[[ -z ${JSONDIR:-} ]] || { mkdir -p "$JSONDIR" && JSONDIR=$(cd "$JSONDIR" && pwd); }
+# Where JSONDIR is set, the events of the tests go there too, as go test -json, for their times.
+tests() {
+  if [[ -z ${JSONDIR:-} ]]; then "${GO:-go}" test "$@"; return; fi
+  "${GO:-go}" test -json "$@" | tee "$JSONDIR/test-image.json" | jq -j '.Output // empty'
+}
 containers=${CONTAINERS:-$(command -v docker || command -v nerdctl)}
-UPDRAFT_CONTAINERS=$containers UPDRAFT_IMAGE=$1 "${GO:-go}" test -count=1 -run '^TestImage$' -v .
+UPDRAFT_CONTAINERS=$containers UPDRAFT_IMAGE=$1 tests -count=1 -run '^TestImage$' -v .

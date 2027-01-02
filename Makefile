@@ -55,9 +55,10 @@ test:
 
 ## bits: the tests where Go computes in other ways: without and with fused products, and in WebAssembly. It needs node
 bits:
-	GOARCH=amd64 GOAMD64=v1 $(GO) test $(TESTFLAGS) $(MODEL)
-	GOARCH=amd64 GOAMD64=v3 $(GO) test $(TESTFLAGS) $(MODEL)
-	GOOS=js GOARCH=wasm $(GO) test $(TESTFLAGS) -exec "$$($(GO) env GOROOT)/lib/wasm/go_js_wasm_exec" $(BROWSER)
+	set -o pipefail; GOARCH=amd64 GOAMD64=v1 $(GO) test $(asjson) $(TESTFLAGS) $(MODEL) $(call keep,bits-v1)
+	set -o pipefail; GOARCH=amd64 GOAMD64=v3 $(GO) test $(asjson) $(TESTFLAGS) $(MODEL) $(call keep,bits-v3)
+	set -o pipefail; GOOS=js GOARCH=wasm $(GO) test $(asjson) $(TESTFLAGS) \
+		-exec "$$($(GO) env GOROOT)/lib/wasm/go_js_wasm_exec" $(BROWSER) $(call keep,bits-wasm)
 
 ## race: the same as test, under the race detector
 race: race-rooms race-rest
