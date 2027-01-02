@@ -4,6 +4,7 @@ package plant
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -289,4 +290,26 @@ func TestHeatGoesUpAStackOfDevices(t *testing.T) {
 		s, out = a.step(t, s, nil, 1)
 	}
 	near(t, "in pods", out.Devices[n2].Inlet, want, 0.01)
+}
+
+// A layer of air has the rack units whose middle is in it, and one on a border goes up.
+func TestLayerUnits(t *testing.T) {
+	for _, c := range []struct {
+		units, layers int
+		want          string
+	}{
+		{48, 3, "1-16 17-32 33-48"},
+		{42, 4, "1-10 11-21 22-31 32-42"},
+		{42, 1, "1-42"},
+		{1, 3, "1-0 1-1 2-1"}, // fewer units than layers leave some without one
+	} {
+		var got []string
+		for l := range c.layers {
+			from, to := LayerUnits(c.units, c.layers, l+1)
+			got = append(got, fmt.Sprintf("%d-%d", from, to))
+		}
+		if strings.Join(got, " ") != c.want {
+			t.Errorf("%d units in %d layers: %v, want %s", c.units, c.layers, got, c.want)
+		}
+	}
 }

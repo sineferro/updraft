@@ -1165,6 +1165,13 @@ func (m *Model) units(at int) (top int) {
 	return top
 }
 
+// LayerUnits returns the first and the last rack unit of a layer of air, 1 for the bottom one, in a hall of some units and
+// layers, both 1 or more. A layer has the units whose middle is in it. One that has none has a last unit below its first.
+func LayerUnits(units, layers, layer int) (from, to int) {
+	below := func(layer int) int { return (2*layer*units + layers - 1) / (2 * layers) }
+	return below(layer-1) + 1, below(layer)
+}
+
 // byUnits returns the part of the units from the first to the last that lies in each layer of a hall of some units.
 func byUnits(units [2]int, top, layers int) []float64 {
 	from, to := float64(units[0]-1), float64(units[1])
