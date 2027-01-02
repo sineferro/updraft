@@ -325,7 +325,7 @@ func (m *Model) check(s *State) error {
 		good = good && finite(p.Temperature)
 	}
 	for _, p := range s.Pods {
-		good = good && finite(p.Hall.FloorPush, p.Hall.Floor, p.Hall.Room, p.Owed) && finite(p.Late...)
+		good = good && finite(p.Hall.FloorPush, p.Hall.Floor, p.Owed) && finite(p.Hall.Room...) && finite(p.Late...)
 	}
 	if !good {
 		return errors.New("plant: the state has a number that makes no sense")

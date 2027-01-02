@@ -583,13 +583,4 @@ func TestLayersRefused(t *testing.T) {
 			t.Errorf("%s was taken", name)
 		}
 	}
-	spec, _ := oneRack(1)
-	spec.Units, spec.Volume = nil, 1
-	if _, err := NewPod(spec, nil); err == nil {
-		t.Error("a pod of three layers was taken")
-	}
-	spec.Layers, spec.Machines[0].Layers, spec.Machines[1].Layers, spec.Machines[2].Layers = 1, nil, nil, nil
-	if _, err := NewPod(spec, nil); err != nil {
-		t.Error(err)
-	}
 }

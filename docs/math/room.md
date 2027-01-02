@@ -196,14 +196,19 @@ nothing.
 A straight line in place of the curve is not enough: where all fans of a hall stop at once it took six steps to come to rest
 and left inlets 3 K off.
 
-**Open aisles and racks on the open floor** need no curve, as no pressure hangs on them. For the room, and for each aisle that
-is the hall's, a pod tells what comes into it, `Q_in` at a mean temperature, and what it takes out, `Q_out`. The hall adds to
-the balance of that zone
+**Open aisles and racks on the open floor** need no curve, as no pressure hangs on them. For each layer of the room, and of
+each aisle that is the hall's, a pod tells what comes into it, `Q_in` at a mean temperature, and what it takes out, `Q_out`. The
+hall adds to the balance of that zone
 
     rho c_p Q_in (T_in - T),    and Q_in - Q_out to its air,
 
-and answers with its temperature `T` at the end of the step. Where the share of hot air goes by the mix (R4), it also answers
-with what the floor supplies there as a part of what all machines at the aisle take in.
+and answers with its temperature `T` at the end of the step. The hall alone moves air up in the room and in the shared aisles
+(R11), mixes still air there, and has the structure and the units. Of `Q_in` a pod also says what is still air that the top of
+its own open aisle changes with the room, as that passes no layer. Over all these layers `Q_in - Q_out` adds up to what comes
+through the tiles, `Q`. Where the hall finds another `Q` than the pod reckoned with, the difference goes into the room: over
+the top of an open aisle, and into all layers alike through the gaps of a closed one. `Model.fix`, `Port.supplying`,
+`Model.beside`. Where the share of hot air goes by the mix (R4), it also answers with what the floor supplies there as a part
+of what all machines at the aisle take in.
 
 What is left apart at the end of a step is not lost. The pod keeps the difference between the heat that it gave and the heat
 that the hall reckoned with, and tells it in J beside the heat of the next step, W. The hall takes it over that step, once. The

@@ -170,7 +170,7 @@ type Output struct {
 	// or goes to anything but their own racks: how warm they get then hangs on leaks that hardly anybody knows.
 	OutOfRange bool
 
-	gives []given // of a pod: to the room, and to the aisles that it shares
+	gives []Beside // of a pod: to the room, and to the aisles that it shares
 }
 
 // UnitOutput is what an air handler does.
@@ -377,6 +377,9 @@ func (m *Model) place(i int, r Rack) error {
 	}
 	return nil
 }
+
+// Layers returns the temperatures of the layers of the open room, from the bottom up.
+func (s State) Layers() []float64 { return append([]float64{s.Room}, s.Above...) }
 
 // Start returns the state with everything at one temperature.
 func (m *Model) Start(temperature float64) State {

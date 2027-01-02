@@ -242,10 +242,12 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 			fromRoom[a], up[a] = m.aisle(&b, in, a, stores, seconds)
 		}
 	}
-	up0 := m.room(&b, arrived[:])
+	var up0 [MostLayers]float64
 	var gives []given
-	if m.pod {
+	if m.pod { // air goes up in the room of the hall, which alone mixes it
 		gives = m.fix(&b, before)
+	} else {
+		up0 = m.room(&b, arrived[:])
 	}
 
 	still, follows := b.solve(m.order)
@@ -308,11 +310,12 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 	if m.pod {
 		breathed := m.breathed(f)
 		for i := range gives {
-			if gives[i].settle(now); i > 0 {
-				gives[i].Breathes = breathed[m.shared[i-1]]
+			its := gives[i].settle(now)
+			if i > 0 {
+				its.Breathes = breathed[m.shared[i-1]]
 			}
+			out.gives = append(out.gives, its)
 		}
-		out.gives = gives
 	}
 	under := now[m.floor]
 	if m.spec.Floor == nil {
@@ -323,7 +326,7 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 		if len(p.Shared) > 0 {
 			shares = in.Shares[i]
 		}
-		out.Took = append(out.Took, p.took(now[open], under, now[first:], shares))
+		out.Took = append(out.Took, p.took(now[:layers], under, now[first:], shares))
 	}
 	for a := range out.Aisles {
 		layers := next.Aisles[a*m.layers : (a+1)*m.layers]
@@ -561,7 +564,7 @@ func (m *Model) Share(in Input, s State, out Output, a int) Shared {
 			}
 		}
 	}
-	share := Shared{Temperature: s.Aisles[a*m.layers]}
+	share := Shared{Temperature: slices.Clone(s.Aisles[a*m.layers : (a+1)*m.layers])}
 	if breathed > 0 {
 		share.Enough = max(out.Aisles[a].Supplied, 0) / breathed
 	}

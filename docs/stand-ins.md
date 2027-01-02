@@ -81,6 +81,7 @@ has shown what it does, updraft assumes something. This page lists that for what
 | How air moves up and down behind the machines of a rack | Only what one height gets too much goes to the next. One push for the whole back. A height that nothing comes to has the air of the hot side there |
 | What moves air up and down an aisle or the room | What comes in and goes out at each height, and no buoyancy. Still air evens out by a constant of 10 minutes, invented |
 | Cold air that goes over the top of an aisle with too much supply | It goes into the top layer of the room, and does not sink there |
+| Heat that a pod of a hall still owes, or gave too much | It goes into all layers of the room alike, whichever layer it was of |
 | How the share of hot air in an open row goes with the supply | It stays, or the share of the mix does, by a switch. Nobody measured it |
 | What a door's fans push | What the drop of the door at its rated flow is, unless somebody has their curve |
 | What air handlers do against a pressure | They move a fixed flow up to a pressure, and share a plenum evenly |

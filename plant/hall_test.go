@@ -483,7 +483,7 @@ func TestALostPod(t *testing.T) {
 		}
 	}
 	near(t, "the draw of the pod that is lost", out.Feeds[m.byFeed["a1"]].Drawn, drawn, 1e-6*drawn)
-	near(t, "the room", s.Rooms[0].Air.Room, was.Keeps.Hall.Room, 0.01)
+	near(t, "the room", s.Rooms[0].Air.Room, was.Keeps.Hall.Room[0], 0.01)
 	if last := a.hall.last[0]; last.Turns != -1 || last.Goes != -1 {
 		t.Errorf("what is lost turns in %v s and %v s, and would cut each step there", last.Turns, last.Goes)
 	}
