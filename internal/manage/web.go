@@ -34,6 +34,10 @@ type web struct {
 	stop   context.CancelFunc
 	over   chan struct{}
 	starts uint64 // of the controller that is served
+	served net.Listener
+	failed error // why serving ended, set before over is closed
+	// failing says that it was logged that the thing is not served, and not yet that it is again.
+	failing bool
 }
 
 // certificates makes what each address shows: the files of the Config, or one that is made for the address and holds for as
@@ -97,13 +101,16 @@ func (m *Manager) powered(shot *Shot, name string) (bool, uint64) {
 	return false, 0
 }
 
+// tryAgain is how long a thing with power that is not served waits for the next try.
+const tryAgain = time.Second
+
 // reconcile has those things take connections whose controllers have power, and no other. A controller that has been without
-// power since it was looked at starts anew, without its sessions.
-func (m *Manager) reconcile(ctx context.Context) {
+// power since it was looked at starts anew, without its sessions. It says whether one with power is not served.
+func (m *Manager) reconcile(ctx context.Context) (missing bool) {
 	m.tcp.Lock()
 	defer m.tcp.Unlock()
 	if m.closed || ctx.Err() != nil {
-		return
+		return false
 	}
 	shot := m.Now()
 	for _, t := range m.things {
@@ -111,6 +118,15 @@ func (m *Manager) reconcile(ctx context.Context) {
 			continue
 		}
 		on, starts := m.powered(shot, t.Name)
+		if err := t.web.ended(); err != nil {
+			t.web.end()
+			if !t.web.failing {
+				m.log.Error("a PDU is no longer served by Redfish", "thing", t.Name, "error", err)
+				t.web.failing = true
+			}
+			missing = missing || on
+			continue // not at once, as it may end the same way
+		}
 		if t.web.stop != nil && (!on || starts != t.web.starts) {
 			t.web.end()
 		}
@@ -123,19 +139,28 @@ func (m *Manager) reconcile(ctx context.Context) {
 		}
 		if t.web.waits == nil {
 			if err := m.listen(t); err != nil {
-				m.log.Error("a PDU is not served by Redfish", "thing", t.Name, "error", err)
+				if !t.web.failing {
+					m.log.Error("a PDU is not served by Redfish", "thing", t.Name, "error", err)
+					t.web.failing = true
+				}
+				missing = true
 				continue
 			}
 		}
+		if t.web.failing {
+			m.log.Info("a PDU is served by Redfish again", "thing", t.Name)
+			t.web.failing = false
+		}
 		m.serveWeb(ctx, t, starts)
 	}
+	return missing
 }
 
 // serveWeb serves the listener of a thing with a service of its own, so that no session of before holds.
 func (m *Manager) serveWeb(ctx context.Context, t *thing, starts uint64) {
 	w, l := t.web, t.web.waits
 	ctx, w.stop = context.WithCancel(ctx)
-	w.waits, w.over, w.starts = nil, make(chan struct{}), starts
+	w.waits, w.served, w.failed, w.over, w.starts = nil, l, nil, make(chan struct{}), starts
 	handler := service.Handler(service.Config{
 		Tree:     func() service.Tree { return m.tree(t.Name) },
 		Act:      func(_ context.Context, target string, body []byte) error { return m.act(t.Name, target, body) },
@@ -146,9 +171,26 @@ func (m *Manager) serveWeb(ctx context.Context, t *thing, starts uint64) {
 	go func(over chan struct{}) {
 		defer close(over)
 		if err := httpserver.Serve(ctx, l, httpserver.Config{Handler: handler, TLS: w.cert.config, Log: m.log}); err != nil {
-			m.log.Error("a PDU is no longer served by Redfish", "thing", t.Name, "error", err)
+			w.failed = err
+			select {
+			case m.again <- struct{}{}:
+			default:
+			}
 		}
 	}(w.over)
+}
+
+// ended is why the server of a listener has ended by itself, nil while it serves or where there is none.
+func (w *web) ended() error {
+	if w.stop == nil {
+		return nil
+	}
+	select {
+	case <-w.over:
+		return w.failed
+	default:
+		return nil
+	}
 }
 
 // end closes the listener of a server and its connections, and waits until it is gone.
@@ -173,7 +215,10 @@ func (m *Manager) watch(ctx context.Context) {
 	defer m.closeWeb()
 	for {
 		changed := m.plant.PowerChanged() // before the look, so that no change is missed
-		m.reconcile(ctx)
+		var later <-chan time.Time        // nil, and never, while all are served
+		if m.reconcile(ctx) {
+			later = m.clock.NewTimer(tryAgain).C()
+		}
 		if m.settled != nil {
 			select {
 			case m.settled <- struct{}{}:
@@ -182,6 +227,8 @@ func (m *Manager) watch(ctx context.Context) {
 		}
 		select {
 		case <-changed:
+		case <-m.again:
+		case <-later:
 		case <-ctx.Done():
 			return
 		}

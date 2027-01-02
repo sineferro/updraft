@@ -47,13 +47,14 @@ type Manager struct {
 
 	tcp     sync.Mutex // guards the web of each thing
 	closed  bool
+	again   chan struct{} // gets a word when a server ends by itself
 	settled chan struct{} // if set, told each time that the listeners follow the power
 }
 
 // Open takes the addresses of the things, and reads the files of their certificate. Where the plant has one, each thing has to
 // be a PDU of it, and one that answers SNMP one that names a table.
 func Open(c *Config, p Plant, files secret.Files, log *slog.Logger, by clock.Clock) (*Manager, error) {
-	m := &Manager{config: c, plant: p, clock: by, log: log}
+	m := &Manager{config: c, plant: p, clock: by, log: log, again: make(chan struct{}, 1)}
 	// Whoever is wrong about a user or a community hears of it now, and not at the first request.
 	if len(c.Communities)+len(c.Users) > 0 {
 		if _, err := newAgent(c, snmp.NewEngine("check", by.Now()), func() snmp.View { return nil }, by); err != nil {

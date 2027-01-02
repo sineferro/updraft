@@ -43,6 +43,12 @@ type served struct {
 // faces manages things of the strips by Redfish and SNMP, and returns once they are served.
 func faces(t *testing.T, things ...string) *served {
 	t.Helper()
+	return facesTo(t, slog.New(slog.DiscardHandler), things...)
+}
+
+// facesTo is faces with a log.
+func facesTo(t *testing.T, log *slog.Logger, things ...string) *served {
+	t.Helper()
 	h := hosted(t, roost(t, nil))
 	c := config(things...)
 	c.Accounts = []service.Account{{Name: "admin", Password: passphrase, Role: service.Administrator},
@@ -50,7 +56,7 @@ func faces(t *testing.T, things ...string) *served {
 	for i := range c.Things {
 		c.Things[i].Redfish = netip.MustParseAddrPort("127.0.0.1:0")
 	}
-	m, err := Open(c, h, secret.Files{}, slog.New(slog.DiscardHandler), clock.NewDriven(time.Now()))
+	m, err := Open(c, h, secret.Files{}, log, clock.NewDriven(time.Now()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -486,5 +492,66 @@ func TestRedfishOfWhatTheRoostSays(t *testing.T) {
 	}
 	if _, _, is := r.Resource(pduPath + "/Sensors/temperature-draught"); is {
 		t.Error("a probe of flow has a sensor of temperature")
+	}
+}
+
+// A PDU whose address is taken when its power returns, or whose server ends with an error, is tried again each second, and
+// says so once and once more when it is served.
+func TestRedfishIsTriedAgain(t *testing.T) {
+	var said strings.Builder
+	s := facesTo(t, slog.New(slog.NewTextHandler(&said, nil)), "a1")
+	looked := func() {
+		t.Helper()
+		select {
+		case <-s.m.settled:
+		case <-time.After(10 * time.Second): // only so that a test cannot hang
+			t.Fatal("the listeners were not looked at")
+		}
+	}
+	served := func() bool {
+		status, _, _, err := s.send("a1", http.MethodGet, pduPath, "")
+		return err == nil && status == http.StatusOK
+	}
+	second := func() {
+		t.Helper()
+		s.m.clock.(*clock.Driven).Advance(time.Second)
+		looked()
+	}
+	address := strings.TrimPrefix(s.record("a1").Redfish, "https://")
+
+	pass(t, s.h, 1, plantapi.Act{Do: "feed/off", Of: "row-1"})
+	looked()
+	other, err := net.Listen("tcp", address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	pass(t, s.h, 1, plantapi.Act{Do: "feed/on", Of: "row-1"})
+	looked()
+	second()
+	second()
+	if err := other.Close(); err != nil {
+		t.Fatal(err)
+	}
+	second()
+	if !served() {
+		t.Fatalf("not served once the address is free: %s", said.String())
+	}
+	count := func(words string) int { return strings.Count(said.String(), words) }
+	if count("is not served by Redfish") != 1 || count("is served by Redfish again") != 1 {
+		t.Errorf("said %s", said.String())
+	}
+
+	s.m.tcp.Lock()
+	broken := s.m.thing("a1").web.served
+	s.m.tcp.Unlock()
+	said.Reset()
+	if err := broken.Close(); err != nil {
+		t.Fatal(err)
+	}
+	looked() // the end of the server is looked at
+	second()
+	if !served() || count("is no longer served by Redfish") != 1 || count("is served by Redfish again") != 1 {
+		t.Errorf("served %v, said %s", served(), said.String())
 	}
 }
