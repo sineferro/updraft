@@ -123,6 +123,38 @@ func TestAChangedPlantGoesOn(t *testing.T) {
 	}
 }
 
+// The fan of a unit runs out and its coil stays as warm as it was, though a unit before it is new.
+func TestAUnitKeepsItsFanAndItsCoil(t *testing.T) {
+	with := func(more ...string) Plant {
+		p := lived()
+		kind := p.Kinds.AirHandlers["crah"]
+		kind.Stores, kind.Ramp = new(5e5), new(30.)
+		p.Kinds.AirHandlers["crah"] = kind
+		for _, name := range more {
+			p.Rooms["hall"].AirHandlers[name] = AirHandler{Kind: "crah", Set: 20, Feed: "1-main", Water: &Water{Temperature: 8, Flow: 600}}
+		}
+		return p
+	}
+	m := model(t, with())
+	s, _ := rest(t, m)
+	s, _ = step(t, m, act(t, m, s, Act{Do: AirHandlerOff, Of: "hall/crah2"}), 10)
+	was := s.Rooms[0].Air
+	if !(was.Speeds[1] > 0 && was.Speeds[1] < was.Speeds[0]) || was.Metal[0] == was.Metal[1] {
+		t.Fatalf("crah2 does not run out: %+v", was)
+	}
+	_, at, got, c := carried(t, m, s, with("crah0"))
+	is, fresh := got.Rooms[0].Air, at.Rooms[0].Air
+	if want := append(fresh.Speeds[:1:1], was.Speeds...); !slices.Equal(is.Speeds, want) {
+		t.Errorf("the fans turn at %v, not %v", is.Speeds, want)
+	}
+	if want := append(fresh.Metal[:1:1], was.Metal...); !slices.Equal(is.Metal, want) {
+		t.Errorf("the coils are at %v, not %v", is.Metal, want)
+	}
+	if len(c.Other) != 0 || is.Room != was.Room {
+		t.Errorf("the room is at %v, not %v, and it tells %+v", is.Room, was.Room, c)
+	}
+}
+
 // A feed whose breaker opened has power once it has none, as nobody could close it, though all names are as before.
 func TestABreakerThatMoved(t *testing.T) {
 	m := model(t, cascade())
