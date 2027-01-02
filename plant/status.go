@@ -144,6 +144,8 @@ type DeviceStatus struct {
 	// m3/s of air that pass it, and what the same speed of its fans moves with nothing in the way. Left out if it has no air.
 	Flow *float64 `json:"flow,omitempty"`
 	Free *float64 `json:"free,omitempty"`
+	// The speed of its fans as the free flow has it, 0 to 1. Left out if it has no air.
+	Speed *float64 `json:"speed,omitempty"`
 	// l/min by circuit.
 	Coolant []float64 `json:"coolant,omitempty"`
 	// By part, what its sensor shows, C. Left out for a device that is worked out elsewhere.
@@ -371,7 +373,7 @@ func (m *Model) deviceStatus(i int, s *State, out *Output, caps [][]float64) *De
 		if d.machine != none {
 			flow = s.Devices[i].Air.Flow
 		}
-		status.Flow, status.Free = &flow, &free
+		status.Flow, status.Free, status.Speed = &flow, &free, new(result.Out.Speed)
 	}
 	for _, b := range d.branches {
 		status.Coolant = append(status.Coolant, s.Loops[b.loop].Flows[b.at]/litre)

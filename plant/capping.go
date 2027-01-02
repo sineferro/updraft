@@ -203,7 +203,7 @@ func (c *compiler) rangeOf(m member, e entry[Capping]) (capping.Member, error) {
 }
 
 // lowest returns what a device draws from some cords alone with all of its load, or with that of its job if it is higher: capped
-// as low as it goes, and without a cap.
+// as low as it goes, and without a cap. Its fans are taken at full speed, as that is the most that they may come to.
 func (m *Model) lowest(d *device, cords []int) (floor, most float64) {
 	k := d.kind
 	in := inside.Input{PartOn: k.yes[:len(k.parts)], MoverOn: k.yes[:len(k.fans)], SupplyOn: make([]bool, len(k.cordOf)),

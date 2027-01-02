@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/sineferro/roost/platform/physics"
 
@@ -99,7 +101,9 @@ func filledIn(at string, d *physics.Device) (all []plant.Filled) {
 		})
 	}
 	for _, m := range d.Movers {
-		add("/movers/"+m.Name, m.Filled, func(key string) float64 { return member(m, key) })
+		// A curve is no number: defaults names it.
+		keys := slices.DeleteFunc(slices.Clone(m.Filled), func(key string) bool { return key == "curve" })
+		add("/movers/"+m.Name, keys, func(key string) float64 { return member(m, key) })
 	}
 	for i, s := range d.Supplies {
 		add("/supplies/"+s.Name, s.Filled, func(key string) float64 {
@@ -131,4 +135,73 @@ func member(thing any, key string) float64 {
 	}
 	is, _ := all[key].(float64)
 	return is
+}
+
+// defaults are the lines that say what is taken for the devices and platforms that are worked out here and that their files
+// say nothing of: which fans follow the default curve, and which parts that warm have no die.
+func (b *builder) defaults() (all []string) {
+	add := func(at string, d *physics.Device) {
+		if b.from.Outside && !d.Silent {
+			return
+		}
+		var fans, parts []string
+		for _, m := range d.Movers {
+			if slices.Contains(m.Filled, "curve") {
+				fans = append(fans, m.Name)
+			}
+		}
+		for _, p := range d.Parts {
+			if p.Body.Stores > 0 && p.Die == 0 {
+				parts = append(parts, p.Name)
+			}
+		}
+		if fans != nil {
+			all = append(all, fmt.Sprintf("%s/movers/%s/curve: left out, so they follow the default curve, which is invented", at,
+				ranged(fans)))
+		}
+		if parts != nil {
+			all = append(all, fmt.Sprintf("%s/parts/%s/die: left out, so their sensors jump with the load", at, ranged(parts)))
+		}
+	}
+	for _, name := range sorted(b.from.Devices) {
+		add("/devices/"+name, b.from.Devices[name])
+	}
+	for _, name := range sorted(b.from.Platforms) {
+		add("/platforms/"+name+"/physics", b.from.Platforms[name])
+	}
+	return all
+}
+
+// ranged writes names with those that number one after the other as a range: fan{1..4}, psu.
+func ranged(names []string) string {
+	type run struct {
+		stem        string
+		first, last int
+	}
+	var runs []run
+	for _, name := range names {
+		stem := strings.TrimRight(name, "0123456789")
+		n, err := strconv.Atoi(name[len(stem):])
+		if err != nil || strconv.Itoa(n) != name[len(stem):] {
+			runs = append(runs, run{stem: name, first: -1})
+			continue
+		}
+		if i := slices.IndexFunc(runs, func(r run) bool { return r.stem == stem && r.first >= 0 && r.last == n-1 }); i >= 0 {
+			runs[i].last = n
+			continue
+		}
+		runs = append(runs, run{stem, n, n})
+	}
+	out := make([]string, len(runs))
+	for i, r := range runs {
+		switch {
+		case r.first < 0:
+			out[i] = r.stem
+		case r.first == r.last:
+			out[i] = r.stem + strconv.Itoa(r.first)
+		default:
+			out[i] = fmt.Sprintf("%s{%d..%d}", r.stem, r.first, r.last)
+		}
+	}
+	return strings.Join(out, ", ")
 }

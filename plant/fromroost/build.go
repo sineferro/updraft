@@ -64,6 +64,9 @@ type Built struct {
 	Uncooled []Counted
 	// Aside says of which devices the air does not pass their rack, as no file says what pressure stops it, each once.
 	Aside []string
+	// Defaults says, once for each file of a device or a platform, which fans follow the default curve and which parts have no
+	// die.
+	Defaults []string
 }
 
 func refused(at string, format string, args ...any) error {
@@ -104,7 +107,8 @@ func Build(from *plantfile.Plant) (*Built, error) {
 	}
 	filled = slices.Concat(filled, b.physicsFilled(), b.devicesFilled(), model.Filled())
 	return &Built{Plant: b.out, Model: model, Filled: filled,
-		Paired: counted(b.paired), Uncooled: counted(b.uncooled), Aside: sorted(b.aside)}, nil
+		Paired: counted(b.paired), Uncooled: counted(b.uncooled), Aside: sorted(b.aside),
+		Defaults: b.defaults()}, nil
 }
 
 // physicsFilled are the numbers that the files of halls and racks leave out.

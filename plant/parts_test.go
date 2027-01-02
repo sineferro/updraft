@@ -47,7 +47,7 @@ func openFloor() Plant {
 	change(p.Racks, "r2-{1..10}", func(r *Rack) { r.Door, r.DoorLoop = "", "" })
 	p.Feeds["a3"] = Feed{On: "1-main", Breaker: "row", Rating: 130e3}
 	p.Racks["nv-{1..2}"] = Rack{Kind: "rack", Room: "hall", Door: "passive", DoorLoop: "cdu", Devices: map[string]Device{
-		"t{1..18}": {Kind: "blade", Feeds: []string{"a3"}, Loops: []string{"cdu"}, Load: new(0.6)}}}
+		"t{1..18}": {Kind: "blade", Feeds: []string{"a3"}, Loops: []string{"cdu"}, Load: new(0.6), Speed: new(1.0)}}}
 	p.Racks["wet-{1..2}"] = Rack{Kind: "rack", Room: "hall", Devices: map[string]Device{
 		"t{1..18}": {Kind: "tray", Feeds: []string{"a3"}, Loops: []string{"cdu"}, Load: new(0.6)}}}
 	p.Devices = map[string]Device{"tub{1..4}": {Kind: "tray", Feeds: []string{"a3"}, Loops: []string{"cdu"}, Load: new(0.6)}}
@@ -145,7 +145,7 @@ func aSiteOfHalls() Plant {
 	p := openFloor()
 	p.Rooms["east"] = aHall(1, "cold", "").Rooms["hall"]
 	p.Racks["e-{1..10}"] = Rack{Kind: "rack", Room: "east", Cold: "c1", Hot: "h1", Door: "passive", DoorLoop: "cdu",
-		Devices: map[string]Device{"n{1..10}": {Kind: "server", Feeds: []string{"a1", "b1"}, Load: new(0.6)}}}
+		Devices: map[string]Device{"n{1..10}": {Kind: "server", Feeds: []string{"a1", "b1"}, Load: new(0.6), Speed: new(1.0)}}}
 	change(p.Feeds, "a{1..2}", func(f *Feed) { f.Rating = 100e3 })
 	change(p.Feeds, "b{1..2}", func(f *Feed) { f.Rating = 100e3 })
 	return p

@@ -118,6 +118,9 @@ func countStruct(v reflect.Value, at string, in *group, counted *[]Stated) error
 	if v.Type() == reflect.TypeFor[AirHandler]() { // what it is set to is a choice
 		in = nil
 	}
+	if v.Type() == reflect.TypeFor[Curve]() && v.Interface().(Curve).Default {
+		in = nil
+	}
 	own := false
 	for f := range v.Type().Fields() {
 		if f.Type == ofOrigin {

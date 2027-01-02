@@ -35,7 +35,10 @@ racks that are alike. [roost's reference](https://github.com/sineferro/roost/blo
 ```console
 $ updraft check --roost examples/roost hall
 hall: feeds 3, rooms 1, devices 200, loops 2
-numbers in the roost: 248 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 97
+numbers in the roost: 248 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 100
+/devices/liquid-tray/parts/gpu{1..4}/die: left out, so their sensors jump with the load
+/devices/node/movers/fan{1..4}/curve: left out, so they follow the default curve, which is invented
+/devices/node/parts/cpu{1..2}, gpu{1..4}/die: left out, so their sensors jump with the load
   /halls/hall/airHandlers/unit-1/speed           1
   /halls/hall/airHandlers/unit-2/speed           1
   /halls/hall/airHandlers/unit-3/speed           1
@@ -44,7 +47,8 @@ numbers in the roost: 248 invented, 11 read-off-a-figure. Filled in where it say
 
 Each block of a file may say where its numbers come from, by `from`. What the plant, its halls and its racks leave out and a
 plant needs has a value all the same, and `check` lists each: they are invented, by us. Those of a file of a device or of a
-platform are listed once, not for each machine, with flows in m3/s.
+platform are listed once, not for each machine, with flows in m3/s. Fans for which the file of a device states neither a speed nor
+a curve follow the default curve, and parts that warm and have no `die` are named too.
 A file that is wrong is refused with its line or its place, and the command ends with 2.
 
 ## At rest
@@ -52,18 +56,18 @@ A file that is wrong is refused with its line or its place, and the command ends
 ```console
 $ updraft rest --roost examples/roost hall
 FEED     kW     LOAD  OPENS EARLY  LATE
-a        159.7  65 %  never        never
-b        159.7  65 %  never        never
+a        154.8  63 %  never        never
+b        154.8  63 %  never        never
 cooling  15.9
 ...
 RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid            42.5  27.8            27.8               t1/gpu1       72.9
-row1-1 to row1-4  11.5  23.3     100 %  34.8               n1/gpu1       57.1
-row2-1 to row2-4  11.5  22.3     98 %   34.1      12.0     n1/gpu1       56.4
-row3-1 to row3-4  11.5  22.8     98 %   34.6               n1/gpu1       56.9
-row4-1 to row4-4  11.5  22.8     96 %   34.9      12.1     n1/gpu1       57.2
-row5-1 to row5-4  11.5  22.6     97 %   34.4               n1/gpu1       56.8
-row6-1 to row6-4  11.5  22.8     95 %   34.9      12.0     n1/gpu1       57.3
+liquid            42.5  23.9            23.9               t1/gpu1       72.8
+row1-1 to row1-4  11.1  23.4     100 %  43.0               n1/gpu1       65.8
+row2-1 to row2-4  11.1  22.4     97 %   42.7      11.3     n1/gpu1       65.5
+row3-1 to row3-4  11.1  22.4     101 %  41.6               n1/gpu1       65.1
+row4-1 to row4-4  11.1  22.4     98 %   42.6      11.4     n1/gpu1       65.4
+row5-1 to row5-4  11.1  22.3     99 %   42.5               n1/gpu1       65.3
+row6-1 to row6-4  11.1  22.6     96 %   43.0      11.2     n1/gpu1       65.8
 ...
 ```
 
@@ -78,16 +82,16 @@ with nothing in the way: a door takes some of it. `never` means that the breaker
 $ updraft run --roost examples/roost hall examples/scenarios/lost-feed.yaml
 AT       WHAT            OF
 10s      > feed/off      a
-1m17.4s  breaker/opened  b
-1m17.4s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
+1m30.2s  breaker/opened  b
+1m30.2s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
 ...
 ```
 
-A `>` marks what the scenario did. The rest followed: feed `b` had to carry all, its breaker opened after 67 seconds, and the hall
+A `>` marks what the scenario did. The rest followed: feed `b` had to carry all, its breaker opened after 80 seconds, and the hall
 went dark.
 
-**Do not believe the 67 seconds.** The curve was read off a figure that does not say from what load the breaker was tested, so
-there are two readings of it. The file goes by the early one. With `runsOn: late` the same breaker holds for nearly seven minutes.
+**Do not believe the 80 seconds.** The curve was read off a figure that does not say from what load the breaker was tested, so
+there are two readings of it. The file goes by the early one. With `runsOn: late` the same breaker holds for over eight minutes.
 A real one may open before the first or after the second. What holds under both is that it opens.
 
 In [lost-feed-shed.yaml](../examples/scenarios/lost-feed-shed.yaml) somebody takes three rows down to a tenth of their load, 20
@@ -101,7 +105,7 @@ AT   WHAT        OF
 ...
 FEED     kW  LOAD  OPENS EARLY  LATE
 a        dark
-b        227.3  93 %  never  never
+b        216.4  88 %  never  never
 ...
 ```
 
@@ -114,35 +118,29 @@ contained cold aisle of the rows 3 and 4, to help.
 
 ```console
 $ updraft run --roost examples/roost hall examples/scenarios/lost-air-handler.yaml
-AT     WHAT               OF
-1m     > airHandler/off   hall/unit-3
-1m7s   inlet/over-limit   row1-1/n1, row1-1/n2, row1-1/n3 and 29 more
-1m38s  inlet/over-limit   row6-1/n1, row6-1/n2, row6-1/n3 and 29 more
-1m59s  inlet/over-limit   row5-1/n1, row5-1/n2, row5-1/n3 and 29 more
-11m    > aisle/open       hall/cold-3
-11m1s  inlet/over-limit   row3-1/n1, row3-1/n2, row3-1/n3 and 29 more
-11m1s  inlet/under-limit  row5-1/n1, row5-1/n2, row5-1/n3 and 61 more
-11m2s  inlet/under-limit  row1-1/n1, row1-1/n2, row1-1/n3 and 29 more
-11m3s  inlet/over-limit   row4-1/n1, row4-1/n2, row4-1/n3 and 29 more
+AT     WHAT              OF
+1m     > airHandler/off  hall/unit-3
+11m    > aisle/open      hall/cold-3
+11m1s  inlet/over-limit  row3-1/n1, row3-1/n2, row3-1/n3 and 29 more
 ...
 RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid            42.5  29.9            29.3               t1/gpu1       73.0
-row1-1 to row1-4  11.5  24.0     100 %  35.5               n1/gpu1       57.8
-row2-1 to row2-4  11.5  22.6     98 %   34.4      12.1     n1/gpu1       56.7
-row3-1 to row3-4  11.5  27.8     100 %  39.3               n1/gpu1       61.5
-row4-1 to row4-4  11.5  26.0     98 %   37.8      14.7     n1/gpu1       60.1
-row5-1 to row5-4  11.5  23.5     97 %   35.4               n1/gpu1       57.7
-row6-1 to row6-4  11.5  23.5     95 %   35.7      12.5     n1/gpu1       58.0
+liquid            42.5  25.4            25.1               t1/gpu1       72.9
+row1-1 to row1-4  11.1  24.2     100 %  43.7               n1/gpu1       66.5
+row2-1 to row2-4  11.1  22.5     97 %   42.8      11.3     n1/gpu1       65.6
+row3-1 to row3-4  11.1  25.3     100 %  44.1               n1/gpu1       66.9
+row4-1 to row4-4  11.1  22.9     97 %   42.6      11.5     n1/gpu1       65.4
+row5-1 to row5-4  11.1  22.7     97 %   43.1               n1/gpu1       66.0
+row6-1 to row6-4  11.1  23.0     95 %   43.6      11.3     n1/gpu1       66.5
 ...
 ```
 
 Do not plan by such times: a room that a run calls out of range has no answer at all, and in others they were off by
 many times against real rooms, see [the comparisons](math/room.md#compared-with-what-others-published).
 
-The open row 1 and the rows 5 and 6 pass the limit for their inlets, 25 C in this file, within a minute. Row 2 has doors and
-stays below it. The rows 3 and 4 take what air is left, as fans of a contained aisle pull on the floor. To open that aisle gives
-the others air back, and pushes the rows 3 and 4 over the limit. [When an air handler is lost](containment-and-doors.md) has more
-on what containment and doors do.
+No inlet passes its limit, 25 C in this file, while the cold aisle stays contained: the fans of the servers follow their curves,
+draw less air than at full speed, and two units give enough. The open row 1 comes nearest, at 24.2 C. To open the aisle gives the
+others air back, and pushes row 3 over the limit. [When an air handler is lost](containment-and-doors.md) has more on what
+containment and doors do.
 
 ## The pumps are lost
 
@@ -175,15 +173,15 @@ AT     WHAT               OF
 1m     > feed/off         mechanical
 1m     chiller/stopped    facility/1, facility/2
 3m     > feed/on          mechanical
-7m8s   inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
+7m20s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
 8m     chiller/runs       facility/1, facility/2
-8m39s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
+8m32s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
 ...
 ```
 
 Two minutes without power are seven without cooling, as a chiller needs five to start again. The file has to say that number, and
 all hangs on it and on the volume of the water. The water warms from 12 to 26 C. The valve of the CDU holds the cold plates at
-their 32 C all the same, and the room gets warm. Then the chillers run flat out for minutes, at 45 kW where they drew 18 before,
+their 32 C all the same, and the room gets warm. Then the chillers run flat out for minutes, at 45 kW where they drew 17 before,
 so a feed that was sized for the usual draw may open just then.
 
 ## The utility is lost
@@ -223,7 +221,7 @@ AT       WHAT              OF
 ```
 
 The UPS carries the servers for the 15 s, and nobody notices. What takes longer is the chillers: they have no UPS, so they need
-three more minutes. The room draws 57 kW, but once they run, flat out for what has got warm, the generator has to give 82. **A
+three more minutes. The room draws 55 kW, but once they run, flat out for what has got warm, the generator has to give 80. **A
 generator that is sized for the usual draw may open its breaker just then.**
 
 Ten minutes after the utility is back the switch returns. It gives nothing for a tenth of a second, and that is enough to stop the
@@ -251,18 +249,18 @@ A cord that names the PDU gets a free outlet, from the bank with the most free o
 
 ```console
 $ updraft run --roost examples/roost pdus examples/scenarios/lost-pdu.yaml
-AT       WHAT            OF
-1m       > feed/off      r1-a
-3m27.8s  breaker/opened  r1-b/bank1, r1-b/bank2
-3m27.8s  device/dark     r1/n1, r1/n2, r1/n4 and 3 more
+AT      WHAT            OF
+1m      > feed/off      r1-a
+4m5.6s  breaker/opened  r1-b/bank1, r1-b/bank2
+4m5.6s  device/dark     r1/n1, r1/n2, r1/n4 and 3 more
 ...
 PDU   kW   BANKS             OUTLETS IN USE  SWITCHED OFF  AMPERES
 r1-a  0.0  dark, dark, dark  8 of 24                       L1 0.0, L2 0.0, L3 0.0
-r1-b  2.6  open, open, 78 %  8 of 24                       L1 12.3, L2 0.0, L3 12.3
+r1-b  2.5  open, open, 76 %  8 of 24                       L1 12.0, L2 0.0, L3 12.0
 ...
 ```
 
-Two banks of B have three servers each, and go to 1.17 of their rating. They open, and six servers go dark though B itself is
+Two banks of B have three servers each, and go to 1.14 of their rating. They open, and six servers go dark though B itself is
 well. The third bank has two servers and holds. The probe that was plugged into A reads nothing any more.
 
 All of a PDU is feeds, so `feed/off` of `r1-a` takes everything, of `r1-a/5` one outlet, and `breaker/close` of `r1-b/bank1`

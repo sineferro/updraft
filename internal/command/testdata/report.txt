@@ -165,6 +165,9 @@ It leaves these out, and they were filled in. All of them are invented:
 - `/devices/small/feeds/1/`: share 0.5
 - `/devices/small/feeds/2/`: share 0.5
 - `/`: step 1
+- `/devices/box/parts/all/die`: left out, so their sensors jump with the load
+- `/devices/large/parts/all/die`: left out, so their sensors jump with the load
+- `/devices/small/parts/all/die`: left out, so their sensors jump with the load
 
 ## What this is not to be used for
 

@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/sineferro/updraft/inside"
 )
 
 // Act is something that somebody does to a plant, or that breaks in it.
@@ -41,6 +43,7 @@ const (
 	FanOff   Verb = "fan/off" // a device for all of its fans, or device/fan
 	FanOn    Verb = "fan/on"
 	FanSpeed Verb = "fan/speed" // 0 to 1
+	FanCurve Verb = "fan/curve" // the same as FanOff, back from a speed to their curves
 
 	PumpsRun  Verb = "pumps/run"  // a loop, and how many are to run, the others wait
 	LoopSet   Verb = "loop/set"   // C that it gives its coolant, if it can
@@ -197,6 +200,7 @@ func deviceDeeds() map[Verb]deed {
 		FanSpeed: {of: aFan, to: fromZero, do: toPart(onFans(func(d *DeviceState, fan int, to float64) {
 			d.Speeds[fan] = to
 		}))},
+		FanCurve:    {of: aFan, do: curveFans},
 		DeviceOff:   {of: aDevice, do: onDevice(true)},
 		DeviceOn:    {of: aDevice, do: onDevice(false)},
 		Load:        {of: aPart, to: "0 to 1, or W for a part whose load is in watts", do: onParts(loadPart)},
@@ -349,6 +353,26 @@ func onFans(set func(d *DeviceState, fan int, to float64)) doing {
 		}
 		return nil
 	}
+}
+
+// curveFans leaves the fans that have a curve to it again.
+func curveFans(m *Model, s *State, of string, _ float64) error {
+	i, fans, err := m.within(of, "fan", func(k *deviceKind) []string { return k.fans })
+	if err != nil {
+		return err
+	}
+	d, curved := &s.Devices[i], m.devices[i].kind.curved
+	d.Speeds = slices.Clone(d.Speeds)
+	found := false
+	for _, fan := range fans {
+		if curved[fan] {
+			d.Speeds[fan], found = inside.ByCurve, true
+		}
+	}
+	if !found {
+		return fmt.Errorf("%s has no curve", of)
+	}
+	return nil
 }
 
 // toPart refuses a number that is no part of a whole.

@@ -49,7 +49,7 @@ type DeviceState struct {
 	Off      bool          `json:"off,omitempty"`
 	Loads    []float64     `json:"loads,omitempty"`    // by part
 	Caps     []float64     `json:"caps,omitempty"`     // by part, W, -1 for none. Empty if no part has one
-	Speeds   []float64     `json:"speeds,omitempty"`   // by fan
+	Speeds   []float64     `json:"speeds,omitempty"`   // by fan, -1 for one that its curve sets
 	FansOut  []bool        `json:"fansOut,omitempty"`  // empty if none is
 	Failed   []bool        `json:"failed,omitempty"`   // by supply, empty if none has
 	Supplies []SupplyState `json:"supplies,omitempty"` // empty if they remember nothing
@@ -154,6 +154,11 @@ func (m *Model) Start(temperature float64) State {
 			}
 		}
 		to.Speeds = slices.Repeat([]float64{d.speed}, len(d.kind.fans))
+		for fan, curved := range d.kind.curved {
+			if d.speed == inside.ByCurve && !curved {
+				to.Speeds[fan] = 1
+			}
+		}
 	}
 	for i := range m.rooms {
 		h, to := &m.rooms[i], &s.Rooms[i]
@@ -268,6 +273,9 @@ func (m *Model) check(s *State) error {
 			!either(len(d.Failed), len(k.supplies)) || !either(len(d.Marks.Parts), len(k.parts)) ||
 			k.guarded && len(d.Supplies) != len(k.supplies) {
 			return errOther
+		}
+		for fan, speed := range d.Speeds {
+			good = good && (part(speed) || speed == inside.ByCurve && k.curved[fan])
 		}
 		for n, supply := range d.Supplies {
 			if !k.guarded || (supply.Limit == nil) != (k.supplies[n].limit == nil) {

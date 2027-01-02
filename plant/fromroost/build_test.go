@@ -92,13 +92,20 @@ func TestFrozen(t *testing.T) {
 	}
 	for name, start := range map[string]float64{"power": 20, "chillers": 22} {
 		t.Run(name, func(t *testing.T) {
-			b := built(t, resolved(t, name))
+			b := pinned(t, built(t, resolved(t, name)))
 			s, out := after600(t, b.Model, start)
 			status, err := b.Model.Status(s, out)
 			if err != nil {
 				t.Fatal(err)
 			}
 			s.Of = ""
+			// The speeds that curves would set are new in a state and in an output, and here all are 1.
+			for i := range s.Devices {
+				s.Devices[i].Inside.Speeds = nil
+				if of := out.Devices[i].Inside; of != nil {
+					of.Speeds = nil
+				}
+			}
 			was := want[name]
 			same := func(what string, is float64, in map[string]float64, of string) {
 				if w, ok := in[of]; !ok || !near(is, w) {
@@ -128,6 +135,29 @@ func TestFrozen(t *testing.T) {
 	}
 }
 
+// pinned is a plant with every fan at full speed, as all were before they had curves, which the frozen numbers are from.
+func pinned(t *testing.T, b *fromroost.Built) *fromroost.Built {
+	t.Helper()
+	pin := func(devices map[string]plant.Device) {
+		for name, d := range devices {
+			if len(b.Plant.Kinds.Devices[d.Kind].Fans) > 0 {
+				d.Speed = new(1.0)
+				devices[name] = d
+			}
+		}
+	}
+	pin(b.Plant.Devices)
+	for _, r := range b.Plant.Racks {
+		pin(r.Devices)
+	}
+	m, err := plant.New(b.Plant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Model = m
+	return b
+}
+
 // parliament's hall comes to what it came to when it was frozen, to 1e-9 and not to the bit: the devices have other names, and
 // so the parts of some sums are in another order.
 func TestTheHallOfParliament(t *testing.T) {
@@ -139,7 +169,7 @@ func TestTheHallOfParliament(t *testing.T) {
 	if err := json.Unmarshal(text, &want); err != nil {
 		t.Fatal(err)
 	}
-	b := built(t, resolved(t, "hall"))
+	b := pinned(t, built(t, resolved(t, "hall")))
 	s, out := after600(t, b.Model, 22)
 	status, err := b.Model.Status(s, out)
 	if err != nil {

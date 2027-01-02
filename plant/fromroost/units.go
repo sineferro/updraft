@@ -57,7 +57,7 @@ func (b *builder) units() error {
 			r = b.racks[u.Rack]
 			spot = r.spots[u.Slot]
 		}
-		cords, movers, err := b.cords(m, len(u.Feeds))
+		cords, err := b.cords(m, len(u.Feeds))
 		if err != nil {
 			return err
 		}
@@ -70,9 +70,6 @@ func (b *builder) units() error {
 		}
 		if !m.outside {
 			d.Load, d.Loads = new(u.Load), u.Loads
-			if movers > 0 {
-				d.Speed = new(1.0)
-			}
 		}
 		if r == nil {
 			d.Room, d.Air = u.In, u.Air
@@ -96,16 +93,16 @@ func (b *builder) units() error {
 	return b.pipes()
 }
 
-// cords is how many cords the machine has in the plant, and how many movers.
-func (b *builder) cords(m machine, fed int) (cords, movers int, err error) {
+// cords is how many cords the machine has in the plant.
+func (b *builder) cords(m machine, fed int) (cords int, err error) {
 	if m.outside {
-		return fed, 0, nil
+		return fed, nil
 	}
 	cords = 1
 	for _, s := range m.is.Supplies {
 		cords = max(cords, s.Feed+1)
 	}
-	return cords, len(m.is.Movers), nil
+	return cords, nil
 }
 
 // kind is the name of the kind of a machine that takes some rack units and has some cords, which it makes if need be.
@@ -180,10 +177,10 @@ func within(m machine) (plant.DeviceKind, error) {
 	for _, p := range d.Parts {
 		k.Parts[p.Name] = plant.Part{Idle: p.Idle, Busy: p.Busy, ClockExponent: new(p.ClockExponent), Leaks: p.Leaks,
 			LeaksFrom: p.LeaksFrom, Lowest: p.Lowest, Stores: p.Body.Stores, Within: p.Body.Within, Passes: p.Body.Passes,
-			ToAir: p.Body.ToAir, Limit: p.Limit}
+			ToAir: p.Body.ToAir, Die: p.Die, Limit: p.Limit}
 	}
 	for _, f := range d.Movers {
-		k.Fans[f.Name] = plant.Fan{Still: f.Still, Turning: f.Turning, Supply: f.In}
+		k.Fans[f.Name] = plant.Fan{Still: f.Still, Turning: f.Turning, Supply: f.In, Curve: curve(f)}
 	}
 	for _, s := range d.Supplies {
 		to := plant.Supply{Cord: s.Feed + 1, Rated: s.Rated, Retries: s.Retries, RetryAfter: s.RetryAfter, Forgets: s.Forgets,
@@ -214,6 +211,22 @@ func within(m machine) (plant.DeviceKind, error) {
 		k.Coolant = append(k.Coolant, s)
 	}
 	return k, nil
+}
+
+// curve is the curve of a mover as the roost has it. The roost leaves the lines by a limit to who simulates it.
+func curve(m physics.Mover) *plant.Curve {
+	c := m.Curve
+	if c == nil {
+		return nil
+	}
+	pairs := func(points []physics.CurvePoint) (out [][2]float64) {
+		for _, p := range points {
+			out = append(out, [2]float64{p.Temperature, p.Speed})
+		}
+		return out
+	}
+	return &plant.Curve{Inlet: pairs(c.Inlet), Parts: pairs(c.Parts), Of: c.Of, Rises: new(c.Rises), Falls: new(c.Falls),
+		Default: slices.Contains(m.Filled, "curve")}
 }
 
 func stream(d *physics.Device, from physics.Stream, flow float64) plant.Stream {

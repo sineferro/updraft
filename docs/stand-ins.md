@@ -40,6 +40,8 @@ has shown what it does, updraft assumes something. This page lists that for what
 | When a fan inside a supply turns | While that is plugged in and works. An overload that takes the supply off leaves it on. So a specification asks for: Open Rack V3 HPR V2 12kW PSU, revision 1.0.0, source 5 of [limits](math/limits.md), page 33. That it stands without the feed is our reading: another may live off the other supplies |
 | What a valve in a loose circuit does | Without a `Chassis` for that stream it has nothing to work against, and lets all through at 1 % open |
 | How streams of one device share the air that a room gives it | By one pressure on all. None flows against the others |
+| How fast a fan turns that nothing sets | By its curve: by the file's, else 0.2 of full speed at an inlet of 23 C to 0.7 at 41, and for each part with a body 0.2 at 35 K below its limit, or 85 C, to full at it. It goes up by 0.02 of full speed a second and down by 0.005. The part lines and both rates are invented. `updraft check` names each default curve |
+| What a device may draw at most and at least, for a program that caps | With its fans at full speed, also where their curves would have them slower |
 | When a flow stops | At once with its fans or pumps, though pumps were seen to take 10 to 20 s. Below 1 cm3/s or so of air there is none |
 | What a part does in a flow that runs backwards | The same as in one that runs forwards |
 | How dense the air is | 1206 J/(m3 K) always. No height above the sea, no humidity |

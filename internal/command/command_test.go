@@ -256,7 +256,7 @@ func TestJSON(t *testing.T) {
 	}
 	opened := ended.Happened[1]
 	if first := ended.Happened[0]; first.At != 10 || !first.Act || opened.Act || opened.What != "breaker/opened" ||
-		opened.Of != "b" || !(opened.At > 60 && opened.At < 90) {
+		opened.Of != "b" || !(opened.At > 60 && opened.At < 120) {
 		t.Errorf("%+v", ended.Happened[:2])
 	}
 	if st := ended.Status; st.Seconds != 300 || !st.Feeds["b"].Breaker.Open || len(st.Devices) != 200 ||
@@ -366,7 +366,7 @@ func TestARackIsAsBadAsItsWorstDevice(t *testing.T) {
 	acts := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 30s\n"+
 		"acts: [{at: 1s, do: fan/off, of: \"row2-1/n1/fan{1..3}\"}]\n")
 	text, _ := run(t, exitcode.Done, on("run", hall, acts)...)
-	for _, line := range []string{"\nrow2-1            11.5  22.3     63 % ", "\nrow2-2 to row2-4  11.5  22.3     98 % "} {
+	for _, line := range []string{"\nrow2-1            11.1  22.4     75 % ", "\nrow2-2 to row2-4  11.1  22.4     97 % "} {
 		if !strings.Contains(text, line) {
 			t.Errorf("%q is not in\n%s", line, text)
 		}
@@ -501,7 +501,7 @@ func TestReport(t *testing.T) {
 
 // The verdicts count the breakers of banks too, and a page counts no outlet as a feed.
 func TestBanksCountInAVerdict(t *testing.T) {
-	heavy := changed(t, "devices/pdu-server.yaml", "busy: 420", "busy: 3000")
+	heavy := changed(t, "devices/pdu-server.yaml", "busy: 450", "busy: 3000")
 	if _, says := run(t, exitcode.Findings, "rest", "--roost", heavy, "pdus"); !strings.Contains(says, "r1-a/bank1") {
 		t.Errorf("it says %q", says)
 	}

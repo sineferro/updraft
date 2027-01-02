@@ -58,8 +58,9 @@ func allOn() device.On {
 
 // calm are readings that a device can have; others are laid over them.
 func calm(others map[string]float64) func(string) float64 {
-	at := map[string]float64{"air.in": 25, "air.sensor": 25, "air.given": 3, "left.in": 35, "left.given": 1.5, "left.open": 1, "gpu1.load": 0.5,
-		"gpu1.cap": 300, "gpu1.job": 0, "gpu1.foul": 1, "board.watts": 60, "fan1.duty": 0.5}
+	at := map[string]float64{"air.in": 25, "air.sensor": 25, "air.given": 3, "left.in": 35, "left.given": 1.5, "left.open": 1,
+		"gpu1.load": 0.5,
+		"gpu1.cap":  300, "gpu1.job": 0, "gpu1.foul": 1, "board.watts": 60, "fan1.duty": 0.5}
 	return func(id string) float64 {
 		if v, ok := others[id]; ok {
 			return v
@@ -188,8 +189,8 @@ func TestInputTakesAnyReading(t *testing.T) {
 func TestReads(t *testing.T) {
 	reads := deviceOf(t, small()).Reads()
 	slices.Sort(reads)
-	if want := []string{"air.given", "air.in", "air.sensor", "board.watts", "fan1.duty", "gpu1.cap", "gpu1.foul", "gpu1.job", "gpu1.load",
-		"left.given", "left.in", "left.open"}; !slices.Equal(reads, want) {
+	if want := []string{"air.given", "air.in", "air.sensor", "board.watts", "fan1.duty", "gpu1.cap", "gpu1.foul", "gpu1.job",
+		"gpu1.load", "left.given", "left.in", "left.open"}; !slices.Equal(reads, want) {
 		t.Errorf("Reads = %v, want %v", reads, want)
 	}
 }

@@ -44,6 +44,7 @@ What is done at one time is done in the order of the file, and shows from the ne
 | `door/speed` | the rack whose door it is | 0 to 1 |
 | `door/startWater` | the rack whose door it is |  |
 | `door/stopWater` | the rack whose door it is |  |
+| `fan/curve` | a device for all of its fans, or one of them, as `r1/n1/fan2` |  |
 | `fan/off` | a device for all of its fans, or one of them, as `r1/n1/fan2` |  |
 | `fan/on` | a device for all of its fans, or one of them, as `r1/n1/fan2` |  |
 | `fan/speed` | a device for all of its fans, or one of them, as `r1/n1/fan2` | 0 to 1 |

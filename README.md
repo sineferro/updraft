@@ -26,8 +26,8 @@ It reads a plant from a [roost](https://github.com/sineferro/roost), a directory
 $ updraft run --roost examples/roost hall examples/scenarios/lost-feed.yaml
 AT       WHAT            OF
 10s      > feed/off      a
-1m17.4s  breaker/opened  b
-1m17.4s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
+1m30.2s  breaker/opened  b
+1m30.2s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
 ...
 ```
 

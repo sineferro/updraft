@@ -14,6 +14,7 @@ import (
 	"github.com/sineferro/updraft/edge"
 	"github.com/sineferro/updraft/exchanger"
 	"github.com/sineferro/updraft/feeds"
+	"github.com/sineferro/updraft/inside"
 	"github.com/sineferro/updraft/loop"
 	"github.com/sineferro/updraft/room"
 )
@@ -991,11 +992,11 @@ func (c *compiler) settings(made *device, d Device) error {
 		return nil
 	}
 	made.load = c.or(made.written+"/load", d.Load, 1)
-	made.speed = 1
-	if made.kind.speeds > 0 {
-		made.speed = c.or(made.written+"/speed", d.Speed, 1)
+	made.speed = inside.ByCurve
+	if d.Speed != nil {
+		made.speed = *d.Speed
 	}
-	if !(made.load >= 0 && made.load <= 1) || !(made.speed >= 0 && made.speed <= 1) {
+	if !(made.load >= 0 && made.load <= 1) || d.Speed != nil && !part(made.speed) {
 		return errors.New("load, speed: from 0 to 1")
 	}
 	loads, err := each("loads", d.Loads)

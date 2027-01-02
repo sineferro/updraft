@@ -139,7 +139,8 @@ aisle.`,
 		}
 		if asJSON {
 			return writeJSON(w, map[string]any{"has": has, "numbers": m.Origins(), "filled": l.filled,
-				"unmoving": m.Unmoving(), "paired": l.built.Paired, "uncooled": l.built.Uncooled, "aside": l.built.Aside})
+				"unmoving": m.Unmoving(), "paired": l.built.Paired, "uncooled": l.built.Uncooled, "aside": l.built.Aside,
+				"defaults": l.built.Defaults})
 		}
 		fmt.Fprintf(w, "%s: feeds %d%s, rooms %d, devices %d, loops %d\n%s\n", args[0], has["feeds"], pdus, has["rooms"],
 			has["devices"], has["loops"], numbers(l))
@@ -149,7 +150,7 @@ aisle.`,
 		for _, said := range slices.Concat(l.built.Paired, l.built.Uncooled) {
 			fmt.Fprintln(w, said)
 		}
-		for _, line := range l.built.Aside {
+		for _, line := range slices.Concat(l.built.Aside, l.built.Defaults) {
 			fmt.Fprintln(w, line)
 		}
 		rows := table{}

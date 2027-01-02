@@ -259,6 +259,17 @@
           {
             "properties": {
               "act": {
+                "const": "fan-curve"
+              },
+              "body": {
+                "$ref": "#/components/schemas/OfBody"
+              }
+            },
+            "type": "object"
+          },
+          {
+            "properties": {
+              "act": {
                 "const": "fan-off"
               },
               "body": {
@@ -897,6 +908,9 @@
               "type": "number"
             },
             "type": "object"
+          },
+          "speed": {
+            "type": "number"
           },
           "supplies": {
             "additionalProperties": {
@@ -5595,6 +5609,140 @@
           }
         },
         "summary": "Do door/stopWater",
+        "tags": [
+          "Acts"
+        ],
+        "x-max-body-bytes": 65536,
+        "x-read-only-token": false
+      }
+    },
+    "/v0/fan/curve": {
+      "post": {
+        "description": "Of: a device for all of its fans, or one of them, as `r1/n1/fan2`.",
+        "operationId": "fan-curve",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "of": "NAME"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/OfBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "bad-body",
+                        "invalid"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Bad Request, with one of these reasons:\n\n- `bad-body`: The call is not as it is to be: a member is missing, unknown or of another type, or a value is out of its range.\n- `invalid`: There is nothing of that name, or it cannot take the act or the value. `detail` says which."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "read-only"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Forbidden, with one of these reasons:\n\n- `read-only`: A token of the file of `--read-token-file`."
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-late"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Timeout, with one of these reasons:\n\n- `too-late`: The body did not come within 30 seconds."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "no-plant",
+                        "pod-lost"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-large"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Entity Too Large, with one of these reasons:\n\n- `too-large`: The body has more than 65536 bytes."
+          }
+        },
+        "summary": "Do fan/curve",
         "tags": [
           "Acts"
         ],

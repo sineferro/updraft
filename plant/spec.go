@@ -272,6 +272,8 @@ type Part struct {
 	Passes float64 `yaml:"passes"`
 	// W/K to the air around the device, at any flow.
 	ToAir float64 `yaml:"toAir"`
+	// J/K of the die alone. The die is `within` of the rest of the part, and the sensor reads it. One body if it is left out.
+	Die float64 `yaml:"die,omitempty" json:",omitempty"`
 	// C of its sensor above which a run says so. Nothing else follows from it. None if it is left out.
 	Limit *float64 `yaml:"limit"`
 }
@@ -285,6 +287,28 @@ type Fan struct {
 	// The supply that it is in. It stands while that has failed or has no feed, and turns on if a limit took that off. None if
 	// it is left out.
 	Supply string `yaml:"supply"`
+	// How fast it turns, by temperatures. Left out, a fan in the air gets the default curve: by the inlet, 0.2 of full speed at
+	// 23 C up to 0.7 at 41, and by each part with a body of its device, unless it is in a supply. A pump that moves coolant alone
+	// has none and turns fully.
+	Curve *Curve `yaml:"curve,omitempty" json:",omitempty"`
+}
+
+// Curve is the speed of a fan by temperatures: the most that any of its lines wants. A line is pairs of a temperature in C and a
+// speed from 0 to 1, is straight from pair to pair, and flat outside of them.
+type Curve struct {
+	// By what the sensor at the inlet shows.
+	Inlet [][2]float64 `yaml:"inlet,omitempty" json:",omitempty"`
+	// By the sensor of each part of `of`. Left out with an `of`, each by a line of its own: 0.2 at 35 K below its limit, and full
+	// at the limit, which is 85 C for a part without one.
+	Parts [][2]float64 `yaml:"parts,omitempty" json:",omitempty"`
+	// The parts that `parts` is for. All with a body if it is left out.
+	Of []string `yaml:"of,omitempty" json:",omitempty"`
+	// How much of full speed the speed may go up in a second. 0.02 if it is left out.
+	Rises *float64 `yaml:"rises,omitempty" json:",omitempty"`
+	// And down. 0.005 if it is left out.
+	Falls *float64 `yaml:"falls,omitempty" json:",omitempty"`
+	// Nobody states its numbers, which are not counted among those of the plant.
+	Default bool `yaml:"default,omitempty" json:",omitempty"`
 }
 
 // Supply turns the power of a feed into that of the parts.
@@ -598,7 +622,7 @@ type Device struct {
 	Load *float64 `yaml:"load"`
 	// By name of a part, where that differs. W for a part with an `idle` of 0 and a `busy` of 1.
 	Loads map[string]float64 `yaml:"loads,omitempty"`
-	// Of its fans, 0 to 1. 1 if it is left out. No fan here follows a temperature.
+	// Of its fans, 0 to 1. Left out, those with a curve follow it, and the others turn fully.
 	Speed *float64 `yaml:"speed"`
 	// The lowest rack unit that it takes, from 1 at the bottom. Each next one of a range stands on the one before. Only a probe
 	// behind the rack asks for it.

@@ -1,11 +1,17 @@
 hall: feeds 3, rooms 1, devices 200, loops 2
-numbers in the roost: 248 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 97
+numbers in the roost: 248 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 100
+/devices/liquid-tray/parts/gpu{1..4}/die: left out, so their sensors jump with the load
+/devices/node/movers/fan{1..4}/curve: left out, so they follow the default curve, which is invented
+/devices/node/parts/cpu{1..2}, gpu{1..4}/die: left out, so their sensors jump with the load
   /halls/hall/airHandlers/unit-1/speed           1
   /halls/hall/airHandlers/unit-2/speed           1
   /halls/hall/airHandlers/unit-3/speed           1
+  /kinds/airHandlers/unit/blows                  300
   /kinds/airHandlers/unit/coil/exponent          0.7
   /kinds/airHandlers/unit/coil/waterExponent     0.7
   /kinds/airHandlers/unit/coil/waterPart         0.5
+  /kinds/airHandlers/unit/draws                  2000
+  /kinds/airHandlers/unit/ramp                   30
   /kinds/loops/chilled/exchanger/exponent        0.7
   /kinds/loops/chilled/exchanger/waterExponent   0.7
   /kinds/loops/chilled/exchanger/waterPart       0.5

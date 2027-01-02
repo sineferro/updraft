@@ -85,7 +85,7 @@ func aHall(rows int, contained, door string) Plant {
 	for row := range rows {
 		n := digits(row + 1)
 		r := Rack{Kind: "rack", Room: "hall", Cold: "c" + n, Hot: "h" + n, Devices: map[string]Device{
-			"n{1..10}": {Kind: "server", Feeds: []string{"a" + n, "b" + n}, Load: new(0.6)}}}
+			"n{1..10}": {Kind: "server", Feeds: []string{"a" + n, "b" + n}, Load: new(0.6), Speed: new(1.0)}}}
 		if door != "" {
 			r.Door, r.DoorLoop = door, "cdu"
 		}
@@ -150,7 +150,7 @@ func TestAtRestTheHeatLeavesAsItCame(t *testing.T) {
 	for _, contained := range []string{"", "cold", "hot"} {
 		for _, door := range []string{"", "passive"} {
 			p := aHall(2, contained, door)
-			p.Devices = map[string]Device{"box": {Kind: "server", Room: "hall", Feeds: []string{"a1", "b1"}}}
+			p.Devices = map[string]Device{"box": {Kind: "server", Room: "hall", Feeds: []string{"a1", "b1"}, Speed: new(1.0)}}
 			m := model(t, p)
 			s, out := rest(t, m)
 			in, leaves := 0.0, 0.0
@@ -429,6 +429,11 @@ func TestADeviceFromOutside(t *testing.T) {
 		r := p.Racks["r1-{1..10}"]
 		r.Devices = map[string]Device{"n{1..9}": r.Devices["n{1..10}"], "x": {Kind: "probe", Feeds: []string{"a1"},
 			Loops: []string{"cdu"}}}
+		if !kind.Outside {
+			x := r.Devices["x"]
+			x.Speed = new(1.0)
+			r.Devices["x"] = x
+		}
 		p.Racks["r1-{1..10}"] = r
 		return p
 	}
@@ -540,10 +545,12 @@ func TestFilledAndOrigins(t *testing.T) {
 	want := map[string]float64{"/step": 1, "/kinds/racks/rack/hotShare": 0.2, "/kinds/breakers/row/testedFrom/0": 0,
 		"/kinds/breakers/row/testedFrom/1": 1, "/kinds/devices/server/line": 0.6, "/kinds/devices/server/air/0/exponent": 0.33,
 		"/kinds/devices/server/air/0/walls": 0.7, "/kinds/devices/server/air/0/chassis": 0.4,
-		"/kinds/devices/server/air/0/hole": 0.5, "/kinds/devices/server/parts/cpu/clockExponent": 2,
+		"/kinds/devices/server/air/0/hole":                 0.5,
+		"/kinds/devices/server/fans/fan{1..2}/curve/rises": 0.02, "/kinds/devices/server/fans/fan{1..2}/curve/falls": 0.005,
+		"/kinds/devices/server/parts/cpu/clockExponent":       2,
 		"/kinds/devices/server/parts/gpu{1..2}/clockExponent": 2, "/kinds/airHandlers/crah/coil/exponent": 0.7,
 		"/kinds/airHandlers/crah/coil/waterExponent": 0.7, "/kinds/airHandlers/crah/coil/waterPart": 0.5,
-		"/rooms/hall/dewPoint": 10, "/rooms/hall/airHandlers/crah{1..1}/speed": 1, "/racks/r1-{1..10}/devices/n{1..10}/speed": 1}
+		"/rooms/hall/dewPoint": 10, "/rooms/hall/airHandlers/crah{1..1}/speed": 1}
 	if !reflect.DeepEqual(filled, want) {
 		t.Errorf("filled in are %v, want %v", filled, want)
 	}
@@ -622,6 +629,8 @@ func TestActs(t *testing.T) {
 		{Act{FanOff, "r1-1/n1/fan1", nil}, []Act{{FanOn, "r1-1/n1/fan1", nil}},
 			func(_ State, o Output) float64 { return o.Devices[n1].Out.Speed }, false},
 		{Act{FanSpeed, "r1-1/n1", new(0.5)}, []Act{{FanSpeed, "r1-1/n1", new(1.)}},
+			func(_ State, o Output) float64 { return o.Devices[n1].Out.Speed }, false},
+		{Act{FanCurve, "r1-1/n1", nil}, []Act{{FanSpeed, "r1-1/n1", new(1.)}},
 			func(_ State, o Output) float64 { return o.Devices[n1].Out.Speed }, false},
 		{Act{PumpsRun, "cdu", new(1.)}, []Act{{PumpsRun, "cdu", new(2.)}}, func(_ State,
 			o Output) float64 {
@@ -952,7 +961,7 @@ func TestFeedsOnWhichNothingHangs(t *testing.T) {
 	l := p.Loops["cdu"]
 	l.Feeds = []string{"a1", "pump"}
 	p.Loops["cdu"] = l
-	p.Devices = map[string]Device{"alone": {Kind: "server", Room: "hall", Feeds: []string{"cord", "a1"}}}
+	p.Devices = map[string]Device{"alone": {Kind: "server", Room: "hall", Feeds: []string{"cord", "a1"}, Speed: new(1.0)}}
 	if got, want := model(t, p).Unused(), []string{"before-x", "x1", "x2"}; !slices.Equal(got, want) {
 		t.Errorf("nothing hangs on %q, want %q", got, want)
 	}
@@ -1080,7 +1089,7 @@ func TestWithoutAisles(t *testing.T) {
 	r := p.Racks["r1-{1..10}"]
 	r.Cold, r.Hot = "", ""
 	p.Racks["r1-{1..10}"] = r
-	p.Devices = map[string]Device{"alone": {Kind: "server", Feeds: []string{"a1", "b1"}, Air: new(30.)}}
+	p.Devices = map[string]Device{"alone": {Kind: "server", Feeds: []string{"a1", "b1"}, Air: new(30.), Speed: new(1.0)}}
 	m := model(t, p)
 	if m.racks[0].kind.Cold != room.Open {
 		t.Error("it is in an aisle")

@@ -388,6 +388,8 @@ func (k *desk) input(m *Model, s *State, i int, feedsLive []bool, live bool) ins
 	in := inside.Input{PartOn: on[:len(kind.parts)], MoverOn: on[:len(kind.fans)], SupplyOn: on[:len(kind.cordOf)],
 		Load: state.Loads,
 		Cap:  kind.noCap, Speed: state.Speeds, Edge: edge.In{Air: state.Air, Coolant: k.coolant}}
+	// A rest takes a flow that a room tells as that of these speeds.
+	in.Before = state.Inside.Speeds
 	if (len(state.FansOut) > 0 || len(kind.fanIn) > 0) && live {
 		k.fans = k.fans[:0]
 		for n := range kind.fans {
@@ -696,9 +698,15 @@ func (m *Model) mark(s *State, out *Output) {
 // passes in it. A breaker that is open stays so, and one that has more to carry than its rating is as warm as one that carries
 // that, so a step from there will open it. There may be no rest, as where heat goes into a room and nothing takes it out.
 func (m *Model) Rest(s State, told Told) (State, Output, error) {
+	next, out, _, err := m.rest(s, told)
+	return next, out, err
+}
+
+// rest is Rest, and also counts the rounds.
+func (m *Model) rest(s State, told Told) (State, Output, int, error) {
 	next, err := m.take(s, told)
 	if err != nil {
-		return State{}, Output{}, err
+		return State{}, Output{}, 0, err
 	}
 	for i := range next.Capping {
 		next.Capping[i].Loop = capping.State{}
@@ -708,10 +716,10 @@ func (m *Model) Rest(s State, told Told) (State, Output, error) {
 	m.restSupplies(&next, live, nil)
 	m.settleChillers(&next, live, math.Inf(1))
 	out := Output{of: m.digest}
-	for range 1000 {
+	for round := 1; round <= 1000; round++ {
 		moved, err := m.settle(&next, live, &out)
 		if err != nil {
-			return State{}, Output{}, err
+			return State{}, Output{}, 0, err
 		}
 		if moved < 1e-7 {
 			next.Feeds, out.Feeds = m.tree.Rest(next.Feeds, feeds.Input{On: next.On, Drawn: m.drawn(&next, live, &out),
@@ -722,10 +730,10 @@ func (m *Model) Rest(s State, told Told) (State, Output, error) {
 			m.stopChillers(&next, live, m.Seconds(next), &out)
 			m.settleProbes(&next, math.Inf(1), &out)
 			m.mark(&next, &out)
-			return next, out, nil
+			return next, out, round, nil
 		}
 	}
-	return State{}, Output{}, fmt.Errorf("%w: what goes on in it keeps changing", ErrNoRest)
+	return State{}, Output{}, 0, fmt.Errorf("%w: what goes on in it keeps changing", ErrNoRest)
 }
 
 // ErrNoRest says that a plant never comes to rest.
@@ -740,6 +748,11 @@ func (m *Model) settle(s *State, live []bool, out *Output) (moved float64, err e
 	}
 	before := make([]edge.Air, len(m.devices))
 	for i := range bodies {
+		for n, speed := range s.Devices[i].Inside.Speeds {
+			if n < len(bodies[i].Speeds) {
+				moved = max(moved, math.Abs(bodies[i].Speeds[n]-speed))
+			}
+		}
 		s.Devices[i].Inside, before[i] = bodies[i], s.Devices[i].Air
 	}
 	rooms := make([]room.Input, len(m.rooms))
