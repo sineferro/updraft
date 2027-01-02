@@ -162,6 +162,7 @@ and `link-back`. The plant tries again each second.
 | `no-edge` | the machine's hardware file does not tell what a plant has to know |
 | `other-form` | it has other cords or circuits than the plant gives it |
 | `no-cap` | a program of the plant caps it, and it takes no cap |
+| `same-device` | another link has that process, by another address; a process is one device |
 | `refused` | it refused for another reason |
 
 What is said of a linked device by others, `plant/told` and the `told` of a step, is refused with `linked`.

@@ -432,3 +432,25 @@ func TestLeaves(t *testing.T) {
 		t.Errorf("%+v %v %v", of, err, b.left)
 	}
 }
+
+// A process is one device, whatever addresses lead to it: the run that it tells says so. The second link has it once the first
+// is gone.
+func TestOneProcessTwice(t *testing.T) {
+	d := newCounted(t, true)
+	r := newRig(t, map[string]Device{"a": d, "b": d})
+	r.post(0, 10, "a")
+	r.answered(t)
+	r.post(0, 30, "b")
+	r.until(t, r.state("b", Lost))
+	if h := r.one("b"); h.Why != SameDevice || h.Out != nil || r.one("a").State != Linked {
+		t.Fatalf("%+v, and a %+v", h, r.one("a"))
+	}
+	if _, asked := d.asked(); len(asked) != 1 {
+		t.Fatalf("stepped %d times", len(asked))
+	}
+	r.Drop("a")
+	r.until(t, r.state("b", Linked))
+	if got := draw(r.one("b")); got != 130 {
+		t.Errorf("b draws %v", got)
+	}
+}

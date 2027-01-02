@@ -39,7 +39,9 @@ const (
 	BadAnswer = "bad-answer"
 	OtherForm = "other-form" // it has other cords or circuits than in the plant
 	NoCap     = "no-cap"     // a program of the plant caps it, and it takes no cap
-	Refused   = "refused"
+	// SameDevice is of a process that another link has already, by another address.
+	SameDevice = "same-device"
+	Refused    = "refused"
 )
 
 // The kinds of a Change.
@@ -114,6 +116,7 @@ type one struct {
 	busy    bool     // with a message that was taken from next
 	heard   Heard
 	overdue bool
+	process string      // the run that its device told, "" if another link has that process
 	limit   clock.Timer // until it is overdue
 	tries   uint64      // which limit that is
 }
@@ -294,6 +297,7 @@ func (o *one) run() {
 			continue
 		}
 		if why, atOnce := o.ask(&a); why != "" {
+			a.edge = nil // it may be another process by now, which another link has
 			o.failed(why, atOnce)
 			o.pause()
 		}
@@ -347,6 +351,20 @@ func (o *one) pause() {
 	}
 }
 
+// claim takes the run of a device for a link, unless another has it and is not lost.
+func (o *one) claim(run string) bool {
+	o.set.mu.Lock()
+	defer o.set.mu.Unlock()
+	o.process = ""
+	for _, other := range o.set.all {
+		if run != "" && other.process == run && !other.overdue {
+			return false
+		}
+	}
+	o.process = run
+	return true
+}
+
 // ask sends what is in hand, and gives why that came to nothing, and whether the device is lost by that at once.
 func (o *one) ask(a *asking) (why string, atOnce bool) {
 	o.arm()
@@ -359,6 +377,9 @@ func (o *one) ask(a *asking) (why string, atOnce bool) {
 		}
 		if of.Check() != nil {
 			return BadAnswer, true
+		}
+		if !o.claim(of.Run) {
+			return SameDevice, true
 		}
 		a.edge = &of
 	}

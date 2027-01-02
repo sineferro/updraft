@@ -9,7 +9,9 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/sineferro/libhootl/api/client"
@@ -33,6 +35,7 @@ const (
 
 // Device is the fake. It is safe for concurrent use.
 type Device struct {
+	run    string // another for each fake, as for each start of a program
 	driven bool
 	faults []Fault
 	clock  *clock.Driven // its own, which Silence moves
@@ -48,9 +51,13 @@ type Device struct {
 	spoil func(*edgeapi.Stepped)
 }
 
+var made atomic.Uint64
+
 // New is a fake, driven or free. Close ends it.
 func New(driven bool, faults ...Fault) *Device {
-	d := &Device{driven: driven, faults: faults, clock: clock.NewDriven(time.Unix(0, 0).UTC()), now: time.Unix(0, 0).UTC()}
+	epoch := time.Unix(0, 0).UTC()
+	d := &Device{run: "fake-" + strconv.FormatUint(made.Add(1), 10), driven: driven, faults: faults,
+		clock: clock.NewDriven(epoch), now: epoch}
 	if !driven {
 		d.scale = 1
 	}
@@ -116,7 +123,7 @@ func (d *Device) about() edgeapi.Edge {
 	if d.driven {
 		mode = edgeapi.Driven
 	}
-	return edgeapi.Edge{Run: "fake", Mode: mode, Now: d.now, Scale: d.scale, SetsScale: !d.driven,
+	return edgeapi.Edge{Run: d.run, Mode: mode, Now: d.now, Scale: d.scale, SetsScale: !d.driven,
 		Cords: []string{"a", "b"}, Circuits: 1, TakesCap: true}
 }
 
