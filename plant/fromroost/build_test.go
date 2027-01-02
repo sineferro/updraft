@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -105,6 +106,13 @@ func TestFrozen(t *testing.T) {
 				if of := out.Devices[i].Inside; of != nil {
 					of.Speeds = nil
 				}
+			}
+			// So is the pressure at which a containment gave way, and here none did.
+			for i := range s.Rooms {
+				if slices.ContainsFunc(s.Rooms[i].Gave, func(pa float64) bool { return pa != 0 }) {
+					t.Errorf("a containment gave way: %v Pa", s.Rooms[i].Gave)
+				}
+				s.Rooms[i].Gave = nil
 			}
 			was := want[name]
 			same := func(what string, is float64, in map[string]float64, of string) {

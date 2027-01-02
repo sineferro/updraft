@@ -87,7 +87,20 @@ func names[L any](all []L, name func(L) string) []string {
 	return made
 }
 
-func asRoom(n node) roomNode         { return roomNode{n} }
+func asRoom(n node) roomNode { return roomNode{n} }
+
+// openingNode is why an aisle stands open, which is no thing with a name.
+type openingNode struct{ is plant.Opening }
+
+func (o openingNode) By() string { return o.is.By }
+
+func (o openingNode) Pressure() *float64 {
+	if o.is.Pressure == 0 {
+		return nil
+	}
+	return &o.is.Pressure
+}
+
 func asAisle(n node) aisleNode       { return aisleNode{n} }
 func asAirHandler(n node) airHandler { return airHandler{n} }
 func asRack(n node) rackNode         { return rackNode{n} }
@@ -254,10 +267,16 @@ func (a aisleNode) Room() *roomNode {
 	room, _ := a.inRoom()
 	return one(a.q, a.q.rooms, room, asRoom)
 }
-func (a aisleNode) Hot() bool              { return a.q.aisles[a.name].Hot }
-func (a aisleNode) Contained() bool        { return a.q.aisles[a.name].Contained }
-func (a aisleNode) Temperature() float64   { return a.status().Temperature }
-func (a aisleNode) Pressure() float64      { return a.status().Pressure }
+func (a aisleNode) Hot() bool            { return a.q.aisles[a.name].Hot }
+func (a aisleNode) Contained() bool      { return a.q.aisles[a.name].Contained }
+func (a aisleNode) Temperature() float64 { return a.status().Temperature }
+func (a aisleNode) Pressure() float64    { return a.status().Pressure }
+func (a aisleNode) Opened() *openingNode {
+	if is := a.status().Opened; is != nil {
+		return &openingNode{*is}
+	}
+	return nil
+}
 func (a aisleNode) Breathing() []*rackNode { return nodes(a.q, a.q.breathes[a.name], asRack) }
 func (a aisleNode) Blowing() []*rackNode   { return nodes(a.q, a.q.blows[a.name], asRack) }
 

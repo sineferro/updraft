@@ -644,7 +644,7 @@ func (p *share) cut(s *State) State {
 			air.Metal, air.Speeds = nil, nil
 		}
 		to.Rooms = append(to.Rooms, RoomState{Air: air, AirHandlers: pick(was.AirHandlers, r.units),
-			Opened: pick(was.Opened, r.aisles), Doors: pick(was.Doors, r.racks),
+			Opened: pick(was.Opened, r.aisles), Gave: pick(was.Gave, r.aisles), Doors: pick(was.Doors, r.racks),
 			OutOfRange: was.OutOfRange && !r.shell && p.pod == nil}) // the other part tells of it
 	}
 	return to
@@ -664,6 +664,7 @@ func (p *share) put(s *State, from State, hall bool) {
 			to.Air.Metal, to.Air.Speeds = was.Air.Metal, was.Air.Speeds
 		}
 		lay(to.Opened, r.own(), was.Opened)
+		lay(to.Gave, r.own(), was.Gave)
 		lay(to.Doors, r.racks, was.Doors)
 		if hall && !r.shell || !hall && p.pod == nil {
 			was.Air.Aisles, was.Air.Doors = to.Air.Aisles, to.Air.Doors

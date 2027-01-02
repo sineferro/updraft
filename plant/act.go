@@ -284,7 +284,9 @@ func onAisle(open bool) doing {
 			err = fmt.Errorf("the aisle %s is not contained", of)
 		}
 		if err == nil {
-			s.Rooms[r].Opened[a] = open
+			if s.Rooms[r].Opened[a] = open; !open {
+				s.Rooms[r].Gave[a] = 0
+			}
 		}
 		return err
 	}

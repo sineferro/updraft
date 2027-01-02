@@ -634,6 +634,9 @@
             },
             "type": "array"
           },
+          "opened": {
+            "$ref": "#/components/schemas/Opening"
+          },
           "pressure": {
             "type": "number"
           },
@@ -1652,6 +1655,26 @@
           "pod",
           "at",
           "things"
+        ],
+        "type": "object"
+      },
+      "Opening": {
+        "properties": {
+          "by": {
+            "description": "An act opened it, or its containment gave way.",
+            "enum": [
+              "act",
+              "burst"
+            ],
+            "type": "string"
+          },
+          "pressure": {
+            "description": "Pa against the room at which it gave way.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "by"
         ],
         "type": "object"
       },

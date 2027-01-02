@@ -198,3 +198,50 @@ func TestTheContainmentOfAPodGivesWay(t *testing.T) {
 		t.Errorf("inlets are %v K apart, events %v s, and there is no other for %v", d.inlet, d.event, d.missed)
 	}
 }
+
+// The status says of an aisle that stands open why it does, which is kept with the state.
+func TestAnOpenAisleSaysWhy(t *testing.T) {
+	slow := 0.2
+	units := Act{Do: AirHandlerSpeed, Of: "hall/crah1", To: &slow}
+	holds := between(t, aHall(1, "cold", ""), "c1", units)
+	m := model(t, holding(aHall(1, "cold", ""), holds))
+	opening := func(s State, out Output) string {
+		t.Helper()
+		return asJSON(t, statusOf(t, m, s, out).Rooms["hall"].Aisles["c1"].Opened)
+	}
+	s, out := rest(t, m)
+	if got := opening(s, out); got != "null" {
+		t.Errorf("shut it says %s", got)
+	}
+	open, shut := Act{Do: AisleOpen, Of: "hall/c1"}, Act{Do: AisleShut, Of: "hall/c1"}
+	acted, actedOut := step(t, m, act(t, m, s, open), 1)
+	if got := opening(acted, actedOut); got != `{"by":"act"}` {
+		t.Errorf("opened by an act it says %s", got)
+	}
+	s = act(t, m, s, units)
+	var gave []Event
+	for at := 0; at < 30 && len(gave) == 0; at++ {
+		s, out = step(t, m, s, 1)
+		gave = bursts(out.Events)
+	}
+	if len(gave) != 1 {
+		t.Fatalf("it tells %+v", gave)
+	}
+	burst := asJSON(t, Opening{By: "burst", Pressure: gave[0].Pressure})
+	if got := opening(s, out); got != burst {
+		t.Errorf("burst it says %s, not %s", got, burst)
+	}
+	var kept State
+	if err := json.Unmarshal([]byte(asJSON(t, s)), &kept); err != nil {
+		t.Fatal(err)
+	}
+	// An act that opens what has given way does not make it whole.
+	again, againOut := step(t, m, act(t, m, kept, open), 1)
+	if got := opening(again, againOut); got != burst {
+		t.Errorf("saved and opened it says %s, not %s", got, burst)
+	}
+	mended, mendedOut := step(t, m, act(t, m, again, shut, Act{Do: AirHandlerSpeed, Of: "hall/crah1", To: new(1.0)}), 1)
+	if got := opening(mended, mendedOut); got != "null" {
+		t.Errorf("shut again it says %s", got)
+	}
+}

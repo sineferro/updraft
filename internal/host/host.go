@@ -409,7 +409,7 @@ func (h *Host) apply(acts []plant.Act, at time.Time, id int) (changes []plantapi
 	if len(acts) == 0 {
 		return nil, nil
 	}
-	if slices.ContainsFunc(acts, func(a plant.Act) bool { return a.Do == plant.SupplyReset || a.Do == plant.AisleShut }) {
+	if slices.ContainsFunc(acts, func(a plant.Act) bool { return a.Do == plant.SupplyReset }) {
 		if err := h.collect(); err != nil { // whether that does anything hangs on what the pods have come to
 			return nil, err
 		}

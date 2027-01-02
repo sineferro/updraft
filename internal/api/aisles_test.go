@@ -138,6 +138,9 @@ func TestAHotAisleThatIsOpened(t *testing.T) {
 	if end.pressure("hot-5") != 0 || end.Racks["row5-1"].Leaks != 0 || end.Racks["row5-1"].Drop != 0 {
 		t.Errorf("the opened aisle is at %v Pa, and the rack %+v", end.pressure("hot-5"), end.Racks["row5-1"])
 	}
+	if got := end.Rooms["hall"].Aisles["hot-5"].Opened; got == nil || *got != (plant.Opening{By: "act"}) {
+		t.Errorf("the opened aisle says %+v", got)
+	}
 	// The room takes what the aisle held back.
 	if was, is := rest.path(t, "room", "aisle/hot-5", 3), end.path(t, "room", "aisle/hot-5", 3); !(is < was && is < 0) {
 		t.Errorf("at the top %v goes from the room to the aisle, and was %v", is, was)
@@ -201,6 +204,10 @@ func TestAContainmentBurstsWhenTheAirHandlersStop(t *testing.T) {
 	if after.pressure("hot-5") != 0 || after.Racks["row5-1"].Leaks != 0 || !(after.perTurn(server) > before.perTurn(server)) {
 		t.Errorf("after it went the aisle is at %v Pa, and a server moves %v of its free flow", after.pressure("hot-5"),
 			after.perTurn(server))
+	}
+	if got := after.Rooms["hall"].Aisles["hot-5"].Opened; before.Rooms["hall"].Aisles["hot-5"].Opened != nil ||
+		got == nil || got.By != "burst" || !(got.Pressure > before.pressure("hot-5")) {
+		t.Errorf("after it went the aisle says %+v", got)
 	}
 	// The open rows warm from the top: by what they are warmer than behind a sound containment.
 	more := func(device string) float64 { return after.Devices[device].Inlet - whole[2].Devices[device].Inlet }

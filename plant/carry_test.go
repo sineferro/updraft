@@ -62,6 +62,7 @@ func TestAPlantThatIsTheSameTakesTheState(t *testing.T) {
 func TestAChangedPlantGoesOn(t *testing.T) {
 	m := model(t, lived())
 	s := running(t, m)
+	s.Rooms[0].Gave[0] = 7 // its aisle stands open, and now because it gave way
 
 	changed := lived()
 	changed.Feeds["a0"] = Feed{On: "1-main"}
@@ -91,7 +92,7 @@ func TestAChangedPlantGoesOn(t *testing.T) {
 	if asJSON(t, room.AirHandlers) != asJSON(t, []AirHandlerState{fresh.AirHandlers[0], old.AirHandlers[0], old.AirHandlers[1]}) {
 		t.Errorf("the air handlers are %+v", room.AirHandlers)
 	}
-	if !room.Opened[0] || room.Air.Room != old.Air.Room || room.Air.Aisles[0] != old.Air.Aisles[0] {
+	if !room.Opened[0] || room.Gave[0] != 7 || room.Air.Room != old.Air.Room || room.Air.Aisles[0] != old.Air.Aisles[0] {
 		t.Errorf("the hall is %+v, and was %+v", room, old)
 	}
 	if d := slices.Index(next.Names().Rooms[0].Racks, Named{Name: "r1-1", Is: "true"}); d < 0 || !room.Doors[d].Open {

@@ -123,6 +123,12 @@ type RoomStatus struct {
 	OutOfRange bool `json:"outOfRange,omitempty"`
 }
 
+// Opening is why a contained aisle stands open.
+type Opening struct {
+	By       string  `json:"by" enum:"act,burst" doc:"An act opened it, or its containment gave way."`
+	Pressure float64 `json:"pressure,omitempty" doc:"Pa against the room at which it gave way."`
+}
+
 // AisleStatus is the air of an aisle.
 type AisleStatus struct {
 	Temperature float64 `json:"temperature"`
@@ -135,6 +141,8 @@ type AisleStatus struct {
 	Supplied *float64  `json:"supplied,omitempty"` // from the floor, and of a hot aisle below 0, as it leaves
 	FromRoom []float64 `json:"fromRoom,omitempty"`
 	ToRacks  []float64 `json:"toRacks,omitempty"` // below 0 from them
+	// Left out if it is shut, and of an aisle that is not contained.
+	Opened *Opening `json:"opened,omitempty"`
 }
 
 // RackLayerStatus is one layer of a rack. Flows are in m3/s.
@@ -369,7 +377,9 @@ func (m *Model) Status(s State, out Output) (Status, error) {
 		status := &RoomStatus{Temperature: result.Room, OutOfRange: result.OutOfRange, Aisles: map[string]*AisleStatus{},
 			AirHandlers: map[string]*AirHandlerStatus{}}
 		for n, a := range h.aisles {
-			status.Aisles[a.name] = aisleStatus(result.Aisles[n], h.spec.Aisles[n].Hot)
+			aisle := aisleStatus(result.Aisles[n], h.spec.Aisles[n].Hot)
+			aisle.Opened = opening(&s.Rooms[i], n)
+			status.Aisles[a.name] = aisle
 		}
 		if result.Layers != nil {
 			status.Units, status.Layers, status.Up = m.units(i), temperatures(result.Layers), rising(result.Layers)
@@ -442,6 +452,16 @@ func aisleStatus(result room.AisleOutput, hot bool) *AisleStatus {
 		status.FromRoom, status.ToRacks = append(status.FromRoom, l.FromRoom), append(status.ToRacks, l.ToRacks)
 	}
 	return status
+}
+
+func opening(s *RoomState, a int) *Opening {
+	switch {
+	case !s.Opened[a]:
+		return nil
+	case s.Gave[a] != 0:
+		return &Opening{By: "burst", Pressure: s.Gave[a]}
+	}
+	return &Opening{By: "act"}
 }
 
 // againstRoom returns the pressure against the open room of a place whose air helps the fans by a push: of a cold aisle and the

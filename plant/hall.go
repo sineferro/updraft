@@ -252,6 +252,12 @@ func (h *Hall) Step(s State, told Told, seconds float64) (State, Output, error) 
 		return State{}, Output{}, err
 	}
 	sp.hall.put(&next, part, true)
+	// What a pod has opened the hall keeps too: a pod may be lost and begin anew before it is collected.
+	for _, e := range some.Events {
+		if e.What == AisleBurst {
+			sp.whole.gaveWay(&next, e)
+		}
+	}
 	if err := sp.whole.check(&next); err != nil { // as Model.Step does
 		undo()
 		return State{}, Output{}, err

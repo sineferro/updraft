@@ -211,6 +211,7 @@ func (s State) copied() State {
 	for i := range s.Rooms {
 		r := &s.Rooms[i]
 		r.AirHandlers, r.Opened, r.Doors = slices.Clone(r.AirHandlers), slices.Clone(r.Opened), slices.Clone(r.Doors)
+		r.Gave = slices.Clone(r.Gave)
 	}
 	for i := range s.Loops {
 		s.Loops[i].Chillers = slices.Clone(s.Loops[i].Chillers)
@@ -737,13 +738,24 @@ func (m *Model) burst(s *State, out *Output) (did bool) {
 			}
 			pressure := againstRoom(out.Rooms[i].Aisles[a].Push, h.spec.Aisles[a].Hot)
 			if math.Abs(pressure) > holds {
-				state.Opened[a], did = true, true
+				state.Opened[a], state.Gave[a], did = true, pressure, true
 				out.Events = append(out.Events,
 					Event{At: m.Seconds(*s), What: AisleBurst, Of: h.name + "/" + h.aisles[a].name, Pressure: pressure})
 			}
 		}
 	}
 	return did
+}
+
+// gaveWay puts into a state what an event AisleBurst of this plant tells.
+func (m *Model) gaveWay(s *State, e Event) {
+	r, name, err := m.inRoom(e.Of)
+	if err != nil {
+		return
+	}
+	if a, err := m.rooms[r].byAisle.find("aisle", name); err == nil {
+		s.Rooms[r].Opened[a], s.Rooms[r].Gave[a] = true, e.Pressure
+	}
 }
 
 // Holds says whether a containment of the plant can give way.

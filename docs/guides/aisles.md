@@ -87,6 +87,10 @@ was passed, though a limit can be passed too. `holds` of an aisle is the pressur
 panel bears. Above it the aisle is open from the next step on, as if somebody had opened it, with the event `aisle/burst`. It
 stays open until the act `aisle/shut`, and holds no more than before then.
 
+An aisle that stands open says so, in the status and in GraphQL, with its member `opened`. Its `by` is `act`, or `burst` for one
+that gave way, and then `pressure` is what it was under at that moment, in Pa. A shut aisle has no `opened`, and neither has one
+that is not contained. The act `aisle/open` on an aisle that gave way leaves it at `burst`.
+
 Without `holds` no breach is worked out. That does not say that a panel never goes: in a sound containment the fans of the
 servers are in trouble from the back pressure long before one does.
 

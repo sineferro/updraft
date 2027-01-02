@@ -73,6 +73,8 @@ type Aisle {
   temperature: Float!
   "Pa against the open room, above 0 where it is higher."
   pressure: Float!
+  "Why a contained one stands open. Null if it is shut, and of one that is not contained."
+  opened: Opening
   "From the bottom up. None in a hall of one."
   layers: [Layer!]!
   "The racks whose devices breathe from it."
@@ -285,6 +287,14 @@ type Chiller {
   "How far it has come up, 0 to 1."
   up: Float!
   feed: Feed
+}
+
+"Why a contained aisle stands open."
+type Opening {
+  "act, or burst for one whose containment gave way."
+  by: String!
+  "Pa against the room at which it gave way. Null for an act."
+  pressure: Float
 }
 
 "A layer of air by height, of a room or of an aisle."

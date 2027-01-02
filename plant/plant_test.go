@@ -1027,6 +1027,8 @@ func TestStates(t *testing.T) {
 		"bodies":       func(s *State) { s.Devices[3].Inside.Parts = nil },
 		"aisles":       func(s *State) { s.Rooms[0].Air.Aisles = nil },
 		"opened":       func(s *State) { s.Rooms[0].Opened = nil },
+		"gave":         func(s *State) { s.Rooms[0].Gave = nil },
+		"gave, shut":   func(s *State) { s.Rooms[0].Gave[0] = 5 },
 		"air handlers": func(s *State) { s.Rooms[0].AirHandlers = nil },
 		"doors":        func(s *State) { s.Rooms[0].Doors = nil },
 		"metal":        func(s *State) { s.Rooms[0].Air.Doors = nil },

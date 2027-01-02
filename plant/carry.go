@@ -305,6 +305,7 @@ func (c *carrying) aisles(i int, now, had RoomNames, from RoomState) {
 			}
 			if same {
 				lend(to.Rooms[i].Opened, from.Opened, a, b)
+				lend(to.Rooms[i].Gave, from.Gave, a, b)
 			}
 		})
 	})

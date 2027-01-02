@@ -74,8 +74,10 @@ type RoomState struct {
 	Air         room.State        `json:"air"`
 	AirHandlers []AirHandlerState `json:"airHandlers"`
 	Opened      []bool            `json:"opened"` // by aisle
-	Doors       []DoorState       `json:"doors"`  // by rack
-	OutOfRange  bool              `json:"outOfRange,omitempty"`
+	// By aisle, the Pa at which its containment gave way, and 0 for one that has not.
+	Gave       []float64   `json:"gave,omitempty"`
+	Doors      []DoorState `json:"doors"` // by rack
+	OutOfRange bool        `json:"outOfRange,omitempty"`
 }
 
 // AirHandlerState is what an air handler is set to.
@@ -164,6 +166,7 @@ func (m *Model) Start(temperature float64) State {
 	for i := range m.rooms {
 		h, to := &m.rooms[i], &s.Rooms[i]
 		to.Air, to.Opened = h.model.Start(temperature), make([]bool, len(h.aisles))
+		to.Gave = make([]float64, len(h.aisles))
 		to.AirHandlers, to.Doors = make([]AirHandlerState, len(h.units)), make([]DoorState, len(h.racks))
 		for n, u := range h.units {
 			to.AirHandlers[n] = AirHandlerState{Speed: u.speed, Set: u.set, Water: u.water.fixed}
@@ -296,7 +299,7 @@ func (m *Model) check(s *State) error {
 		r, h := &s.Rooms[i], &m.rooms[i]
 		n := max(h.spec.Layers, 1)
 		if len(r.Air.Above) != n-1 || len(r.Air.StructureAbove) != n-1 || len(r.Air.Aisles) != n*len(h.aisles) ||
-			len(r.Opened) != len(h.aisles) || len(r.AirHandlers) != len(h.units) ||
+			len(r.Opened) != len(h.aisles) || len(r.Gave) != len(h.aisles) || len(r.AirHandlers) != len(h.units) ||
 			len(r.Doors) != len(h.racks) || len(r.Air.Doors) != len(h.racks) ||
 			len(r.Air.Metal) != h.byUnitIf(storing) || len(r.Air.Speeds) != h.byUnitIf(ramping) {
 			return errOther
@@ -304,6 +307,9 @@ func (m *Model) check(s *State) error {
 		good = good && finite(r.Air.Room, r.Air.Structure, r.Air.Supply, r.Air.Floor, r.Air.Ceiling) && finite(r.Air.Aisles...) &&
 			finite(r.Air.Above...) && finite(r.Air.StructureAbove...) &&
 			finite(r.Air.Doors...) && finite(r.Air.Metal...) && !slices.ContainsFunc(r.Air.Speeds, notPart)
+		for a, pressure := range r.Gave {
+			good = good && finite(pressure) && (pressure == 0 || r.Opened[a])
+		}
 		for _, u := range r.AirHandlers {
 			good = good && part(u.Speed) && finite(u.Set) && u.Water.check() == nil
 		}
