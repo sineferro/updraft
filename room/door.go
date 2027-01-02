@@ -6,9 +6,7 @@ import (
 	"errors"
 	"math"
 
-	"github.com/sineferro/updraft/edge"
 	"github.com/sineferro/updraft/exchanger"
-	"github.com/sineferro/updraft/internal/num"
 )
 
 // Door is a cooled door at the back of a rack. What blows from the machines passes it, and so does what leaks past them.
@@ -71,48 +69,11 @@ func (d *Door) watts(in DoorInput) float64 {
 	return float64(d.Fans.Watts * float64(in.Speed*float64(in.Speed*in.Speed)))
 }
 
-// passage is a door during a step. The metal follows its two streams exactly, with both as they come in at the end of the step.
-// So what leaves the door is a straight line of what comes in: keeps times that, and adds.
-type passage struct {
-	keeps, adds float64
-	toMetal     float64 // W/K
-	toWater     float64
-	water       float64 // C
-	still       float64 // the part of the metal's distance from its rest that it has over the step in the mean
-	left        float64 // and the part at the end
-	metal       float64 // at the start, C
-}
-
 // pass returns how a door treats a flow of air over some seconds.
 func (d *Door) pass(in DoorInput, metal, air, seconds float64) passage {
-	coil := float64(air * (1 - d.Bypass))
+	through := float64(air * (1 - d.Bypass))
 	if in.Open {
-		coil = 0
+		through = 0
 	}
-	p := passage{keeps: 1, water: in.Water.Temperature, metal: metal, still: 1, left: 1}
-	p.toMetal, p.toWater = d.Coil.Halves(exchanger.Of(coil, edge.AirPerDegree), exchanger.Of(in.Water.Flow, exchanger.Water))
-	both := p.toMetal + p.toWater
-	if both == 0 {
-		return p
-	}
-	times := float64(seconds*both) / d.Stores
-	p.left = num.Exp(-times)
-	p.still = (1 - p.left) / times
-	if p.toMetal > 0 {
-		takes := p.toMetal / float64(air*edge.AirPerDegree)
-		p.keeps = 1 - float64(takes*(1-float64((1-p.still)*(p.toMetal/both))))
-		p.adds = float64(takes * (float64(float64((1-p.still)*(p.toWater/both))*in.Water.Temperature) + float64(p.still*metal)))
-	}
-	return p
-}
-
-// after returns the metal at the end of the step, and the heat that went into the water, for the air that came in, W.
-func (p passage) after(air float64) (metal, heat float64) {
-	both := p.toMetal + p.toWater
-	if both == 0 {
-		return p.metal, 0
-	}
-	rest := (float64(p.toMetal*air) + float64(p.toWater*p.water)) / both
-	mean := rest + float64((p.metal-rest)*p.still)
-	return rest + float64((p.metal-rest)*p.left), float64(p.toWater * (mean - p.water))
+	return core{d.Coil, d.Stores}.pass(air, through, in.Water, metal, seconds)
 }

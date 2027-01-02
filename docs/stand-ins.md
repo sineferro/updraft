@@ -80,6 +80,8 @@ has shown what it does, updraft assumes something. This page lists that for what
 | How the share of hot air in an open row goes with the supply | It stays, or the share of the mix does, by a switch. Nobody measured it |
 | What a door's fans push | What the drop of the door at its rated flow is, unless somebody has their curve |
 | What air handlers do against a pressure | They move a fixed flow up to a pressure, and share a plenum evenly |
+| The coil of an air handler that stores heat | One temperature for its metal and water. Its valve acts at once, and is shut while no air goes forward |
+| How the fan of an air handler runs up and down | In a straight line, by the ramp that it has |
 | A closed aisle without supply | No answer. It is marked as out of range when less than half of what the machines move comes from anything but their own racks, and no temperature above 100 C or below -40 C is told. The half is ours |
 | What stores heat in a hall | Two bodies of one temperature each: one touches the open room, the other the air that units blow. Fitted in one laboratory, invented for any other hall |
 | Warm air that rises, moisture | None. A coil is dry |

@@ -126,33 +126,57 @@ func through(heat, film float64) float64 {
 	return float64(heat * (1 - num.Exp(-1/float64(film*heat))))
 }
 
+// Line is how a stream leaves a coil, as a straight line of what comes in: it goes Part of the way from there to To. The zero
+// value leaves it as it is.
+type Line struct {
+	Part float64 // 0 to 1
+	To   float64 // C
+}
+
+// Of returns the temperature of what leaves, for that of what comes in.
+func (l Line) Of(in float64) float64 { return in - float64(l.Part*(in-l.To)) }
+
 // Cooled is one of the streams that a coolant is cooled in: the coil of an air handler, or the exchanger of a loop. A valve holds
-// what leaves it at Set as long as it can. It never warms the stream.
+// what leaves it at Set as long as it can: between Shut, what metal does to it without coolant, and Full, with the valve open.
+// It never warms the stream.
 type Cooled struct {
 	Heat   float64 // of the stream, W/K
-	Passes float64 // to the far side, W/K
 	Warmer float64 // the stream comes in by this much warmer than the place it is drawn from, K
 	Set    float64 // C
-	Far    float64 // the far side, as it comes in, C
+	Full   Line
+	Shut   Line // the zero value where nothing stores heat
 }
 
 // Out returns the temperature of the stream as it leaves, for that of the place it is drawn from.
 func (c Cooled) Out(from float64) float64 {
 	in := from + c.Warmer
-	return min(in, max(c.Set, in-float64(c.Passes/c.Heat*(in-c.Far))))
+	return min(c.Shut.Of(in), max(c.Set, c.Full.Of(in)))
 }
 
-// bends returns the temperatures of the place at which cooling begins, and at which its valve is full open.
-func (c Cooled) bends() (begins, full float64) {
-	begins = max(c.Set, c.Far) - c.Warmer
-	left := 1 - c.Passes/c.Heat
-	switch {
-	case c.Far >= c.Set:
-		return begins, begins
-	case left <= 0:
-		return begins, math.Inf(1)
+// at returns the line that Out goes by around a temperature of the place.
+func (c Cooled) at(from float64) Line {
+	in := from + c.Warmer
+	switch full := c.Full.Of(in); {
+	case c.Shut.Of(in) <= max(c.Set, full):
+		return c.Shut
+	case full >= c.Set:
+		return c.Full
 	}
-	return begins, (c.Set-float64((1-left)*c.Far))/left - c.Warmer
+	return Line{Part: 1, To: c.Set}
+}
+
+// bends returns the temperatures of the place at which Out may go over from one line to another, and NaN for the rest.
+func (c Cooled) bends() [3]float64 {
+	bends := [3]float64{math.NaN(), math.NaN(), math.NaN()}
+	for n, l := range []Line{c.Shut, c.Full} {
+		if left := 1 - l.Part; left > 0 {
+			bends[n] = (c.Set-float64((1-left)*l.To))/left - c.Warmer
+		}
+	}
+	if apart := c.Full.Part - c.Shut.Part; apart != 0 {
+		bends[2] = (float64(c.Full.Part*c.Full.To)-float64(c.Shut.Part*c.Shut.To))/apart - c.Warmer
+	}
+	return bends
 }
 
 // Settle returns the temperature t of the place that streams are drawn from, where t = still + follows m, and m is the mean of
@@ -166,29 +190,37 @@ func Settle(still, follows float64, cooled []Cooled) float64 {
 		heat += c.Heat
 	}
 	// Between two bends the mean is a straight line, so the right piece has the answer in closed form.
-	from := math.Inf(-1)
+	from, to := math.Inf(-1), math.Inf(1)
 	for _, c := range cooled {
-		begins, full := c.bends()
-		for _, bend := range []float64{begins, full} {
+		for _, bend := range c.bends() {
 			if bend > from && !math.IsInf(bend, 1) && bend-still-float64(follows*Mean(cooled, bend)) <= 0 {
 				from = bend
 			}
 		}
 	}
+	for _, c := range cooled {
+		for _, bend := range c.bends() {
+			if bend > from && bend < to {
+				to = bend
+			}
+		}
+	}
+	within := 0.0
+	switch low, high := !math.IsInf(from, -1), !math.IsInf(to, 1); {
+	case low && high:
+		within = from/2 + to/2
+	case low:
+		within = from + 1
+	case high:
+		within = to - 1
+	}
 	slope, at0 := 0.0, 0.0
 	for _, c := range cooled {
 		part := c.Heat / heat
-		begins, full := c.bends()
-		switch left := 1 - c.Passes/c.Heat; {
-		case from >= full:
-			slope += float64(part * left)
-			at0 += float64(part * (float64(left*c.Warmer) + float64((1-left)*c.Far)))
-		case from >= begins:
-			at0 += float64(part * c.Set)
-		default:
-			slope += part
-			at0 += float64(part * c.Warmer)
-		}
+		line := c.at(within)
+		left := 1 - line.Part
+		slope += float64(part * left)
+		at0 += float64(part * (float64(left*c.Warmer) + float64((1-left)*line.To)))
 	}
 	return (still + float64(follows*at0)) / (1 - float64(follows*slope))
 }

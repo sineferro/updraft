@@ -115,7 +115,8 @@ zone, whatever fails.
   The error is of the first order: 1 s against 0.1 s differs by less than 0.25 K 20 s after half of the units stopped, and by less
   than 0.1 K after 200 s.
 - **Air handlers** give what comes to them, cooled to their set point or as far as their coil can (X1 and X2 in
-  [loops](loop.md)). They never warm it. Air that is drawn forward through a unit that stands still crosses its coil.
+  [loops](loop.md)). Warm metal of a coil never warms it further than it came in. Air that is drawn forward through a unit that
+  stands still crosses its coil. The metal of the coil and the ramp of the fan are in R7.
 - **The four numbers of what stores heat are known for no room but one**, and there they are a fit: 15.2 MJ/K and 15.4 kW/K in the
   room and 5.6 MJ/K and 77 kW/K where the supply passes, for 215 m2 [9]. For any other hall they are invented. See
   [below](#what-the-supply-stores-which-data-fit-it-and-which-test-it).
@@ -129,13 +130,13 @@ zone, whatever fails.
   `State` goes on, so that heat is kept. The half is ours. All 12 missed times of [10] are marked, and no other row of the
   two laboratories is while a unit or the floor feeds the aisle.
 
-### R7. The coil of a door
+### R7. The coil of a door and of an air handler
 
     C_d dT_d/dt = g_a (T_x - T_d) - g_w (T_d - T_w)
     T_o = T_x - (1 - beta) g_a (T_x - T_d) / K,    heat to the water = g_w (T_d - T_w)
     g_a = K (1 - exp(-UA_a / K)),    1 / g_w = 1 / (e K_min) - 1 / g_a
 
-`Door.pass` in `room/door.go`, and `Exchanger.Halves`. T_d is its metal with the water in it, C_d (`Stores`) what they store,
+`passage` in `room/coil.go`, and `Exchanger.Halves`. T_d is its metal with the water in it, C_d (`Stores`) what they store,
 T_w the water that comes. Below 0.1 % of the coil's rated air g_w goes over to what it is with no air, UA's water side alone,
 without a jump. K is of the air that passes the coil, 1 - beta of all (`Bypass`). K_min is the lesser of that and of the
 water's, and e is X1's, so at rest a door is just its exchanger. UA_a is the conductance of its air side alone.
@@ -144,6 +145,26 @@ water's, and e is X1's, so at rest a door is just its exchanger. UA_a is the con
 - **Water stopped:** g_w = 0, and the metal goes to T_x. **Open:** beta = 1 and no drag. **Fans stopped:** the drag stays.
 - **It holds** for a dry coil: keep the water above the dew point. Water in the door that stands is mixed with the metal.
 - **Compared with** one door whose water stopped [13]: C_d = 50 kJ/K was fitted to all seven points.
+
+An air handler (`Unit`) with `Stores` has the same metal, all of its air through it, and a valve that holds a set point:
+
+    full(T_in) = T_o with the water,   shut(T_in) = T_o with g_w = 0
+    leaves = min(shut(T_in), max(T_set, full(T_in))),   at T_set:  T_d' = T_in - K (T_in - T_set) / g_a
+    heat to the water = K (T_in - leaves) - C_d (T_d' - T_d) / h
+
+T_in is what it draws, warmed by its fan, T_d' the metal at the end of the step. On `full` and `shut` T_d' is that of the
+equation above. With the valve part open T_d' is the metal that gives the set point. So heat is kept on all three lines, and at
+rest C_d cancels. `handling` in `room/coil.go`.
+
+- **From:** ours. The valve is ideal: it has no time of its own.
+- **No air forward:** the metal stays as it is, and no water takes from it. Air that goes back through a unit that stands does
+  not meet it.
+- **Without `Stores`** the coil is there at once, as X2 has it.
+- **Nobody measured `Stores` or `Ramp` of an air handler** that we know of: they are invented.
+
+A fan with a `Ramp` of r seconds goes to what it is set at by at most h / r in a step, and to 0 when it is off or has no power.
+Flow and watts go by the speed at the end of the step, and it draws nothing while it runs out. Without `Ramp` it is there at
+once. **From:** ours, a straight line. `Model.speeds`.
 
 ### R8. Two measures
 

@@ -138,7 +138,8 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 
 	structure := b.touch(open, m.spec.Structure, s.Structure, seconds)
 	supply := b.touch(m.given(), m.spec.Supply, s.Supply, seconds)
-	cooled := m.units(&b, in, f)
+	speeds := m.speeds(s, in, seconds)
+	cooled, coils := m.units(&b, s, in, f, speeds, seconds)
 	for a, aisle := range m.spec.Aisles {
 		if slices.Contains(m.shared, a) {
 			continue // the hall supplies it
@@ -182,7 +183,8 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 
 	next := State{Room: now[open], Floor: now[floor], Ceiling: now[ceiling], Aisles: now[aisles:], Doors: slices.Clone(s.Doors),
 		Structure: s.Structure + float64(structure*(now[open]-s.Structure)),
-		Supply:    s.Supply + float64(supply*(now[m.given()]-s.Supply))}
+		Supply:    s.Supply + float64(supply*(now[m.given()]-s.Supply)),
+		Metal:     slices.Clone(s.Metal), Speeds: speeds}
 	out := m.output(f)
 	for a := range out.Aisles {
 		out.Aisles[a].FromRoom = fromRoom[zone(a)]
@@ -193,9 +195,13 @@ func (m *Model) heat(s State, in Input, f *flows, seconds float64) (State, Outpu
 		switch {
 		case u.Flow > 0:
 			c := cooled[running]
-			running++
 			u.Return, u.Supply = at, c.Out(at)
-			u.Heat = float64(c.Heat * (at + c.Warmer - u.Supply))
+			metal, heat := coils[running].after(c, at, u.Supply, seconds)
+			u.Heat = heat
+			if m.spec.Units[i].Stores > 0 {
+				next.Metal[i] = metal
+			}
+			running++
 		default: // backwards, as it is
 			u.Return, u.Supply = now[from], now[m.given()]
 		}
@@ -270,14 +276,19 @@ func (m *Model) stores() []float64 {
 	return stores
 }
 
-// units brings in what the units move, and returns those that air passes on its way to the machines.
-func (m *Model) units(b *balance, in Input, f *flows) (cooled []exchanger.Cooled) {
+// units brings in what the units move, and returns those that air passes on its way to the machines, and their coils.
+func (m *Model) units(b *balance, s State, in Input, f *flows, speeds []float64, seconds float64) (cooled []exchanger.Cooled,
+	coils []handling) {
 	from, to := m.drawn(), m.given()
 	for i, u := range m.spec.Units {
 		passes, its := f.units[i], in.Units[i]
 		fan := 0.0
 		if its.On {
-			fan = float64(u.Fan * float64(its.Speed*float64(its.Speed*its.Speed)))
+			speed := its.Speed
+			if speeds != nil {
+				speed = speeds[i]
+			}
+			fan = float64(u.Fan * float64(speed*float64(speed*speed)))
 		}
 		if passes <= 0 {
 			b.move(to, from, -passes)
@@ -285,14 +296,23 @@ func (m *Model) units(b *balance, in Input, f *flows) (cooled []exchanger.Cooled
 			continue
 		}
 		air, water := exchanger.Of(passes, edge.AirPerDegree), exchanger.Of(its.Water.Flow, exchanger.Water)
-		cooled = append(cooled, exchanger.Cooled{Heat: air.Heat, Passes: u.Coil.Passes(air, water), Warmer: fan / air.Heat,
-			Set: its.Set, Far: its.Water.Temperature})
+		c := exchanger.Cooled{Heat: air.Heat, Warmer: fan / air.Heat, Set: its.Set}
+		var h handling
+		if u.Stores > 0 {
+			metal := core{u.Coil, u.Stores}
+			h = handling{full: metal.pass(passes, passes, its.Water, s.Metal[i], seconds),
+				shut: metal.pass(passes, passes, exchanger.Fluid{}, s.Metal[i], seconds), metal: s.Metal[i], stores: u.Stores}
+			c.Full, c.Shut = h.full.line(), h.shut.line()
+		} else {
+			c.Full = exchanger.Line{Part: u.Coil.Passes(air, water) / air.Heat, To: its.Water.Temperature}
+		}
+		cooled, coils = append(cooled, c), append(coils, h)
 		b.lines[to][to] += air.Heat
 		b.units[to] += air.Heat
 		b.gains[to] += passes
 		b.gains[from] -= passes
 	}
-	return cooled
+	return cooled, coils
 }
 
 // racks brings in what passes the racks.

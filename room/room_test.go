@@ -420,9 +420,10 @@ func combination(leak float64) (Spec, Input) {
 func kept(t testing.TB, m *Model, s State, in Input, seconds float64) (State, Output) {
 	t.Helper()
 	next, out := m.Step(s, in, seconds)
+	turns := turning(in, m.speeds(s, in, seconds))
 	gains, moved := in.Heat, 1+math.Abs(in.Heat)
 	coldest := min(s.Room, s.Structure, s.Supply, s.Floor, s.Ceiling, slices.Min(s.Doors))
-	coldest = min(coldest, slices.Min(s.Aisles))
+	coldest = slices.Min(append([]float64{coldest}, s.Aisles...))
 	add := func(watts float64) { gains, moved = gains+watts, moved+math.Abs(watts) }
 	for _, one := range in.Machines {
 		if one.In {
@@ -432,8 +433,12 @@ func kept(t testing.TB, m *Model, s State, in Input, seconds float64) (State, Ou
 	}
 	for i, u := range out.Units {
 		add(-u.Heat)
+		if s.Metal != nil && m.spec.Units[i].Stores > 0 {
+			coldest = min(coldest, s.Metal[i], in.Units[i].Water.Temperature)
+		}
 		if does := in.Units[i]; does.On {
-			add(m.spec.Units[i].Fan * does.Speed * does.Speed * does.Speed)
+			speed := turns.Units[i].Speed
+			add(m.spec.Units[i].Fan * speed * speed * speed)
 			coldest = min(coldest, max(does.Set, does.Water.Temperature))
 		} else if u.Flow > 0 {
 			coldest = min(coldest, max(does.Set, does.Water.Temperature))
@@ -453,6 +458,11 @@ func kept(t testing.TB, m *Model, s State, in Input, seconds float64) (State, Ou
 		moved += stores * math.Abs(to-from) / seconds
 	}
 	air := m.stores()
+	for i, unit := range m.spec.Units {
+		if unit.Stores > 0 {
+			store(unit.Stores, s.Metal[i], next.Metal[i])
+		}
+	}
 	store(air[open], s.Room, next.Room)
 	store(air[floor], s.Floor, next.Floor)
 	store(air[ceiling], s.Ceiling, next.Ceiling)
@@ -475,7 +485,7 @@ func kept(t testing.TB, m *Model, s State, in Input, seconds float64) (State, Ou
 			t.Fatalf("something has %v C, and what cools has %v: %+v", now, coldest, next)
 		}
 	}
-	keptAir(t, m, in, out)
+	keptAir(t, m, turns, out)
 	return next, out
 }
 

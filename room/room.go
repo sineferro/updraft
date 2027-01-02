@@ -54,6 +54,8 @@ type Unit struct {
 	Standing float64 // what passes it while it stands, m3/s at 1 Pa. 0 if it has a damper
 	Fan      float64 // what its fan adds to the air at full speed, W
 	Coil     exchanger.Exchanger
+	Stores   float64 // of its metal and the water in it, J/K. 0 for a coil that is there at once
+	Ramp     float64 // s that its fan takes from standing to full speed, and back. 0 for at once
 }
 
 // Aisle is the space between rows that machines breathe from (cold) or blow into (hot).
@@ -126,6 +128,10 @@ type State struct {
 	Ceiling   float64   `json:"ceiling"`
 	Aisles    []float64 `json:"aisles"`
 	Doors     []float64 `json:"doors"` // by rack, of the metal and the water in it
+	// Metal is by unit, of the metal and the water in its coil, and Speeds that of its fan now. Each is nil where no unit of
+	// the hall has Stores, or a Ramp.
+	Metal  []float64 `json:"metal,omitempty"`
+	Speeds []float64 `json:"speeds,omitempty"`
 }
 
 // Output is what went on during a step.
@@ -220,8 +226,8 @@ func New(spec Spec) (*Model, error) {
 	}
 	m := &Model{spec: spec, inRack: make([][]int, len(spec.Racks)), atAisle: make([][]int, len(spec.Aisles))}
 	for i, u := range spec.Units {
-		if !(u.Flow > 0) || !finite(0, u.Flow, u.Standing, u.Fan) {
-			return nil, fmt.Errorf("room: unit %d has to move air, and a leak and a fan of 0 or more", i)
+		if !(u.Flow > 0) || !finite(0, u.Flow, u.Standing, u.Fan, u.Stores, u.Ramp) {
+			return nil, fmt.Errorf("room: unit %d has to move air, and a leak, a fan, a heat store and a ramp of 0 or more", i)
 		}
 		if err := u.Coil.Check(); err != nil {
 			return nil, fmt.Errorf("room: unit %d: %w", i, err)
@@ -305,7 +311,48 @@ func (m *Model) Start(temperature float64) State {
 	for i := range s.Doors {
 		s.Doors[i] = temperature
 	}
+	// The fans of units with a ramp stand, and start with the first step.
+	if slices.ContainsFunc(m.spec.Units, func(u Unit) bool { return u.Stores > 0 }) {
+		s.Metal = slices.Repeat([]float64{temperature}, len(m.spec.Units))
+	}
+	if slices.ContainsFunc(m.spec.Units, ramps) {
+		s.Speeds = make([]float64, len(m.spec.Units))
+	}
 	return s
+}
+
+func ramps(u Unit) bool { return u.Ramp > 0 }
+
+// speeds returns how fast the fans of the units turn at the end of a step, and nil if all do at once as they are told.
+func (m *Model) speeds(s State, in Input, seconds float64) []float64 {
+	if !slices.ContainsFunc(m.spec.Units, ramps) {
+		return nil
+	}
+	speeds := make([]float64, len(m.spec.Units))
+	for i, u := range m.spec.Units {
+		to := 0.0
+		if in.Units[i].On {
+			to = in.Units[i].Speed
+		}
+		speeds[i] = to
+		if u.Ramp > 0 {
+			by := seconds / u.Ramp
+			speeds[i] = min(max(to, s.Speeds[i]-by), s.Speeds[i]+by)
+		}
+	}
+	return speeds
+}
+
+// turning returns the input with units as the flows have them: what turns moves air, with power or without.
+func turning(in Input, speeds []float64) Input {
+	if speeds == nil {
+		return in
+	}
+	in.Units = slices.Clone(in.Units)
+	for i, speed := range speeds {
+		in.Units[i].On, in.Units[i].Speed = speed > 0, speed
+	}
+	return in
 }
 
 // Step returns the state after some seconds in which the input stays as it is, and what went on in them. The flows are settled
@@ -336,10 +383,12 @@ func (f *Flows) Solved() int64 { return f.solved.Load() }
 // flows are a function of the model and of these parts of the input, and all of them are compared, so what is taken is what
 // would be worked out.
 func (m *Model) StepOn(s State, in Input, last *Flows, seconds float64) (State, Output) {
+	blows := turning(in, m.speeds(s, in, seconds))
 	was := last.last.Load()
-	if was == nil || !in.blowsAs(was.in) {
-		was = &solved{Input{Units: slices.Clone(in.Units), Opened: slices.Clone(in.Opened), Machines: slices.Clone(in.Machines),
-			Doors: slices.Clone(in.Doors), Ports: slices.Clone(in.Ports), floorPush: in.floorPush}, m.flows(in)}
+	if was == nil || !blows.blowsAs(was.in) {
+		was = &solved{Input{Units: slices.Clone(blows.Units), Opened: slices.Clone(in.Opened),
+			Machines: slices.Clone(in.Machines), Doors: slices.Clone(in.Doors), Ports: slices.Clone(in.Ports),
+			floorPush: in.floorPush}, m.flows(blows)}
 		last.solved.Add(1)
 		last.last.Store(was)
 	}
@@ -361,7 +410,7 @@ func (in Input) blowsAs(other Input) bool {
 // It begins at a state, as what no air passes keeps its temperature.
 func (m *Model) Rest(s State, in Input) (State, Output, bool) {
 	const long, still = 1e9, 1e-6 // s, K
-	flows := m.flows(in)
+	flows := m.flows(turning(in, m.speeds(s, in, long)))
 	var out Output
 	for range 4 {
 		before := s
@@ -380,6 +429,9 @@ func apart(a, b State) float64 {
 	}
 	for i := range a.Doors {
 		most = max(most, math.Abs(a.Doors[i]-b.Doors[i]))
+	}
+	for i := range a.Metal {
+		most = max(most, math.Abs(a.Metal[i]-b.Metal[i]))
 	}
 	return most
 }

@@ -263,8 +263,8 @@ func (m *Model) Step(s State, in Input, seconds float64) (State, Output) {
 			next.Return, leaves = chilled(still, follows, set, in.Chill/hot.Heat)
 		} else {
 			water := exchanger.Of(in.Facility.Flow, exchanger.Water)
-			cooled := exchanger.Cooled{Heat: hot.Heat, Passes: m.spec.Exchanger.Passes(hot, water), Set: set,
-				Far: in.Facility.Temperature}
+			cooled := exchanger.Cooled{Heat: hot.Heat, Set: set,
+				Full: exchanger.Line{Part: m.spec.Exchanger.Passes(hot, water) / hot.Heat, To: in.Facility.Temperature}}
 			next.Return = exchanger.Settle(still, follows, []exchanger.Cooled{cooled})
 			leaves = cooled.Out(next.Return)
 		}

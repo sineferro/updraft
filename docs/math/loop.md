@@ -120,10 +120,12 @@ side stands nothing passes.
 
 ### X2. A valve that holds a set point
 
-    leaves = min(T_in, max(T_set, T_in - e K_min (T_in - T_far) / K))
+    leaves = min(shut(T_in), max(T_set, full(T_in)))
+    full(T_in) = T_in - e K_min (T_in - T_far) / K,   shut(T_in) = T_in
 
-`Cooled.Out`. It cools as far as it can and never warms. Where such streams go round into the place that they are drawn from,
-`Settle` finds the one temperature in closed form, piece by piece.
+`Cooled.Out`. It cools as far as it can and never warms. `full` and `shut` are the straight lines (`Line`) that leave the coil
+with its valve open and shut. A coil that stores heat has others, see [R7](room.md). Where such streams go round into the place
+that they are drawn from, `Settle` finds the one temperature in closed form, piece by piece.
 
 ## Compared with what others published
 
