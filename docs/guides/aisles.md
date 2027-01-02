@@ -85,7 +85,9 @@ room, in every layer.
 A containment is mostly acrylic and tape. One that gives way shows more often a fault of how it was put up than a limit that
 was passed, though a limit can be passed too. `holds` of an aisle is the pressure against the room, either way, that its weakest
 panel bears. Above it the aisle is open from the next step on, as if somebody had opened it, with the event `aisle/burst`. It
-stays open until the act `aisle/shut`, and holds no more than before then.
+stays open until the act `aisle/shut`, and holds no more than before then. `holds` is compared once, at the end of each step, so a
+short peak within a step, as while an air handler changes its speed, is not seen, and whether an aisle gives way can hang on the
+length of the step.
 
 An aisle that stands open says so, in the status and in GraphQL, with its member `opened`. Its `by` is `act`, or `burst` for one
 that gave way, and then `pressure` is what it was under at that moment, in Pa. A shut aisle has no `opened`, and neither has one
