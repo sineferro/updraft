@@ -25,10 +25,12 @@ type shaped struct {
 	cords  int
 	takes  bool // a cap
 	counts chan string
+	airs   chan edgeapi.Air // of the steps
 }
 
 func dev(t *testing.T, cords int) *shaped {
-	d := &shaped{Device: fake.New(true), cords: cords, takes: true, counts: make(chan string, 1000)}
+	d := &shaped{Device: fake.New(true), cords: cords, takes: true, counts: make(chan string, 1000),
+		airs: make(chan edgeapi.Air, 1000)}
 	t.Cleanup(d.Close)
 	return d
 }
@@ -44,6 +46,10 @@ func (d *shaped) Edge(ctx context.Context) (edgeapi.Edge, error) {
 
 func (d *shaped) Step(ctx context.Context, in edgeapi.Step) (edgeapi.Stepped, error) {
 	d.counts <- "step"
+	select {
+	case d.airs <- in.Air:
+	default: // only the first are looked at
+	}
 	in.Power = append(slices.Clone(in.Power), make([]bool, 2-d.cords)...)
 	in.Coolant = []edgeapi.Coolant{{}}
 	a, err := d.Device.Step(ctx, in)
@@ -192,6 +198,37 @@ func TestAStepAsksTheLinks(t *testing.T) {
 	}
 	if runs[0] != runs[1] {
 		t.Errorf("two runs differ:\n%s\n%s", runs[0], runs[1])
+	}
+}
+
+// A device that was never heard moves no air that the plant knows of. It is not told that none passes, as it would go by that.
+func TestTheAirOfADeviceNotHeardYet(t *testing.T) {
+	x := dev(t, 2)
+	r, err := linked(t, true, `apiVersion: updraft/v1
+kind: Plant
+kinds: {devices: {told: {outside: true, cords: 2, flow: 0.1, stops: 100}}}
+feeds: {a: {}, b: {}}
+rooms: {hall: {volume: 100}}
+racks: {r: {room: hall, devices: {x: {kind: told, feeds: [a, b]}}}}
+`, map[string]link.Device{"r/x": x})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.step(t)
+	r.step(t)
+	r.step(t)
+	var all []edgeapi.Air
+	for len(x.airs) > 0 {
+		all = append(all, <-x.airs)
+	}
+	for i, air := range all {
+		// What is told of a flow is what the machine's own speed gives, and none before its first answer.
+		if air.Told && !(air.Flow > 0) {
+			t.Errorf("step %d of %d: told that no air passes: %+v", i, len(all), air)
+		}
+	}
+	if last := all[len(all)-1]; all[0].Told || !last.Told {
+		t.Errorf("told first %+v, last %+v", all[0], last)
 	}
 }
 

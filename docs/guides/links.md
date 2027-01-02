@@ -149,8 +149,8 @@ machines.
 
 A link `waits` until its first answer, is `linked` while it answers, and is `lost` after `--link-timeout`, 2 s, without a good
 answer. A lost machine goes on as it was heard last, but draws nothing from a cord that is dark, and gives off no heat when all
-are. Before its first answer it draws nothing. The status is not `valid` then, by `link-lost`, and the changes have `link-lost`
-and `link-back`. The plant tries again each second.
+are. Before its first answer it draws nothing, and it is not told what air passes, so it goes by its own fans. The status is not
+`valid` then, by `link-lost`, and the changes have `link-lost` and `link-back`. The plant tries again each second.
 
 `GET /v0/plant` has each link with its `state`, `why` it is not linked, and `at`, the time of what is shown of it:
 

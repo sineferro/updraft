@@ -26,6 +26,8 @@ const (
 type links struct {
 	set *link.Set
 	at  map[string]int // by name, the place of the device in the model
+	// taken are those whose answer a step has taken in since the plant was loaded. Of the others it knows no flow of air.
+	taken map[string]bool
 }
 
 // linkDevices starts the links of a host, each to a device that is outside in its plant.
@@ -43,7 +45,7 @@ func (h *Host) linkDevices() error {
 			return err
 		}
 	}
-	h.links = &links{at: at}
+	h.links = &links{at: at, taken: map[string]bool{}}
 	h.links.set = link.New(link.Config{Clock: h.c.Base, Driver: h.log.Run(), Timeout: h.c.LinkTimeout, Changed: h.linkChanged,
 		Log: h.c.Log}, h.c.Links)
 	h.post(0)
@@ -122,6 +124,9 @@ func (h *Host) post(seconds float64) {
 	for name, i := range h.links.at {
 		m := link.Message{At: h.at, Seconds: seconds, Scale: scale, Power: h.model.Cords(h.state, i),
 			In: edgeapi.InOf(h.model.Next(h.state, i))}
+		if !h.links.taken[name] {
+			m.In.Air.Stream = edgeapi.Stream{} // or the device would go by no air at all
+		}
 		if watts := h.model.Cap(h.state, i); !math.IsInf(watts, 1) {
 			m.Cap = &watts
 		}
@@ -145,6 +150,7 @@ func (h *Host) hear() {
 		power, circuits := h.model.Cords(h.state, i), len(h.model.Next(h.state, i).Coolant)
 		if len(one.Out.Feeds) == len(power) && len(one.Out.Coolant) == circuits {
 			heard[name] = device.Dark(one.Out.Edge(), power)
+			h.links.taken[name] = true
 		}
 	}
 	h.told = both(h.told, heard)
@@ -184,6 +190,7 @@ func (h *Host) relink(at map[string]int) (gone []string) {
 		}
 	}
 	h.links.at = at
+	clear(h.links.taken)
 	return gone
 }
 
