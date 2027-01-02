@@ -212,7 +212,7 @@ same holds for the heat that it gives to a loop.
 ## Layers
 
 The air of each aisle and of the open room may have `Layers`, up to 8, one above the other and all with as much air; 0 and 1 are
-the one temperature of the equations above. The space behind the machines of a rack is still mixed as a whole. `w(i, l)` is the
+the one temperature of the equations above. The space behind the machines of a rack has the same layers. `w(i, l)` is the
 part of machine i that is in layer l (`Machine.Layers`), 1 / L in each for one of no known place. The flows in all are those of
 R1 to R4. All of this is **ours**.
 
@@ -237,8 +237,21 @@ other, also change `max(0, V / L / 600 - min(I(l), I(l+1)))` of air with each ot
 top of an open aisle `max(0, V / L / 600 - I(L))` with the top of the room. So still air evens out: a closed aisle by a factor of
 e in 600 s, and three layers of an open one, of which only the top meets the room, in some 3000 s. `Model.aisle`, `Model.room`.
 
-Behind the machines the air of a rack is one, and it goes to the layers of the hot side by what came into the back at each
-height, less what goes back through machines and leaks there. `Model.heights`.
+### R12. Behind the machines of a rack
+
+Each layer behind a rack is mixed air that stores nothing. Into it come the machines that blow forward, each by w(i, l), with
+the mean of their inlet and their exhaust heat in the same parts; leaks, 1 / L each; and, where the back sucks, air of its layer
+of the hot side. With `n(l)` what comes in less what goes back through machines and leaks there, and Q what passes the back:
+
+    gives(l) = Q max(s n(l), 0) / sum of max(s n, 0),   s the sign of Q
+    up(l)    = up(l-1) + n(l) - gives(l),   downwards below 0
+
+Where all alike, nothing goes up or down and each layer blows out what it took. Each pair of layers has air one way only, so
+the layers are solved one after the other. A layer to which nothing comes has the temperature of its layer of the hot side, and
+the heat of machines that stand there goes there. A door takes one coil's heat from the mean, and each layer leaves it at
+`keeps T(l) + adds`, so its heat is that of a rack without layers. The push of a rack is one, as before. `Behind` and `Out` of a
+rack are the means by what each layer gives. The inlet sensor of a machine reads toward the air behind its layers.
+`Model.racks`, `Model.heights`.
 
 ### R13. Round the row
 

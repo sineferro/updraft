@@ -209,6 +209,18 @@ type RackOutput struct {
 	Against  float64 // what the door sets against the machines, below 0 if its fans help
 	Heat     float64 // to the water of the door, W
 	Fans     float64 // draw of the door's fans, W
+	// Layers is from the bottom up, and nil in a hall of one. Behind and Out above are their means by flow.
+	Layers []RackLayerOutput `json:",omitempty"`
+}
+
+// RackLayerOutput is one layer of a rack. Flows are in m3/s.
+type RackLayerOutput struct {
+	Inlet    float64 // of what its machines breathe
+	Takes    float64 // that they take from the cold side
+	HotShare float64 // of it that is from the hot side
+	Behind   float64 // temperature behind the machines and before the door
+	Out      float64 // temperature of what leaves to the hot side
+	Gives    float64 // to the hot side, below 0 from it
 }
 
 // MachineOutput is what a machine gets.

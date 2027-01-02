@@ -214,7 +214,6 @@ func hall(flow float64, floored bool, leak, volume float64) (Spec, Input) {
 	return spec, in
 }
 
-// The air behind a rack is one here, so all layers of the hot aisle have the mean of what leaves the machines.
 func TestAHallByHand(t *testing.T) {
 	for _, one := range []struct {
 		name             string
@@ -225,17 +224,17 @@ func TestAHallByHand(t *testing.T) {
 		up               [2]float64
 		oneCold, oneRoom float64
 	}{
-		{"no floor, 4.5", false, 4.5, 0, 30, [3]float64{20, 20, 100. / 3}, [3]float64{400. / 9, 400. / 9, 400. / 9},
+		{"no floor, 4.5", false, 4.5, 0, 30, [3]float64{20, 20, 100. / 3}, [3]float64{40, 40, 400. / 9},
 			[3]float64{20, 20, 100. / 3}, [2]float64{3.5, 2.5}, 100. / 3, 100. / 3},
-		{"no floor, 3", false, 3, 0, 30, [3]float64{20, 20, 40}, [3]float64{140. / 3, 140. / 3, 140. / 3}, [3]float64{20, 20, 40},
+		{"no floor, 3", false, 3, 0, 30, [3]float64{20, 20, 40}, [3]float64{40, 40, 140. / 3}, [3]float64{20, 20, 40},
 			[2]float64{2, 1}, 40, 40},
-		{"no floor, 2", false, 2, 0, 30, [3]float64{20, 20, 50}, [3]float64{50, 50, 50}, [3]float64{20, 20, 50},
+		{"no floor, 2", false, 2, 0, 30, [3]float64{20, 20, 50}, [3]float64{40, 40, 50}, [3]float64{20, 20, 50},
 			[2]float64{1, 0}, 50, 50},
-		{"no floor, 1", false, 1, 0, 30, [3]float64{20, 80, 80}, [3]float64{80, 80, 80}, [3]float64{20, 80, 80},
+		{"no floor, 1", false, 1, 0, 30, [3]float64{20, 80, 80}, [3]float64{40, 70, 80}, [3]float64{20, 80, 80},
 			[2]float64{0, -1}, 80, 80},
 		{"a floor, 3", true, 3, 0, 30, [3]float64{20, 20, 20}, [3]float64{40, 40, 40}, [3]float64{40, 40, 40},
 			[2]float64{0, 0}, 20, 40},
-		{"a floor, 2", true, 2, 0, 30, [3]float64{20, 20, 50}, [3]float64{50, 50, 50}, [3]float64{50, 50, 50},
+		{"a floor, 2", true, 2, 0, 30, [3]float64{20, 20, 50}, [3]float64{40, 40, 50}, [3]float64{50, 50, 50},
 			[2]float64{0, 0}, 30, 50},
 		{"a floor that leaks", true, 3.3, 1, 30, [3]float64{20, 20, 20}, [3]float64{40, 40, 40},
 			[3]float64{20, 20, 38.18}, [2]float64{0.3, 0.3}, 20, 38.18},
@@ -310,6 +309,92 @@ func TestTheStructureHasLayers(t *testing.T) {
 		near(t, "the body of a layer", body, out.Layers[l].Temperature, 1e-6)
 	}
 	near(t, "the top one", s.StructureAbove[1], 80, 1e-6)
+}
+
+// A machine of 0.1 m3/s and 1206 W is 10 K above its inlet, and only its layer has that.
+func TestARackBlowsOutAtTheHeightWhereItTookIn(t *testing.T) {
+	for _, side := range []int{1, Open} {
+		spec, in := hall(1, true, 0, 30)
+		spec.Racks[0].Hot, spec.Volume = side, 1e30
+		spec.Machines, in.Machines = spec.Machines[:1], []MachineInput{{In: true, Speed: 0.1, Exhaust: 1206}}
+		m := model(t, spec)
+		s := m.Start(20)
+		s.Above[0], s.Above[1], s.Aisles[4], s.Aisles[5] = 25, 30, 25, 30
+		_, out := m.Step(s, in, 1e-9)
+		rack := out.Racks[0]
+		near(t, "behind the bottom", rack.Layers[0].Behind, rack.Layers[0].Inlet+10, 1e-6)
+		near(t, "what it takes there", rack.Layers[0].Takes, 0.1, 1e-9)
+		near(t, "what it gives there", rack.Layers[0].Gives, 0.1, 1e-9)
+		near(t, "behind the rack", rack.Behind, rack.Layers[0].Behind, 1e-9)
+		near(t, "the sensor side of the machine", out.Machines[0].Inlet, 20, 1e-6)
+		for l, above := range []float64{25, 30} {
+			layer := rack.Layers[l+1]
+			near(t, "a layer that nothing comes to", layer.Behind, above, 1e-6)
+			near(t, "what it gives", layer.Gives, 0, 0)
+		}
+	}
+}
+
+// Machines that stand are blown through backwards by those that run, and the air behind goes up or down to them.
+func TestHalfARackStandsAndIsBlownThrough(t *testing.T) {
+	for _, stands := range [][]int{{2}, {0}, {0, 1}} {
+		spec, in := hall(3, true, 0, 30)
+		spec.Aisles[1].Contained, spec.Aisles[1].Leak = true, 0.01
+		for _, i := range stands {
+			in.Machines[i].Speed, in.Machines[i].Exhaust = 0, 0
+		}
+		m := model(t, spec)
+		s := m.Start(22)
+		var out Output
+		for _, h := range []float64{0.01, 1, 100, 1e5} {
+			s, out = kept(t, m, s, in, h)
+		}
+		rack, sum, took := out.Racks[0], 0.0, 0.0
+		for l, layer := range rack.Layers {
+			sum += layer.Gives
+			took += layer.Takes
+			if math.IsNaN(layer.Behind) || math.IsNaN(layer.Out) {
+				t.Fatalf("layer %d: %+v", l, layer)
+			}
+		}
+		near(t, "what the layers give", sum, rack.Flow, 1e-9)
+		if out.Machines[stands[0]].Intake >= 0 || !(took > sum) {
+			t.Errorf("%v: nothing goes back: %+v", stands, out.Machines)
+		}
+	}
+}
+
+// The layer of the machines that stand has what comes to it from the layers of those that run.
+func TestAirBehindARackGoesDownToWhatStands(t *testing.T) {
+	spec, in := hall(3, true, 0, 30)
+	spec.Aisles[1].Contained, spec.Aisles[1].Leak, spec.Volume = true, 1e-6, 1e30
+	in.Machines[0].Speed, in.Machines[0].Exhaust = 0, 0
+	in.Machines[2].Exhaust *= 2
+	m := model(t, spec)
+	s := m.Start(20)
+	copy(s.Aisles[3:], []float64{90, 30, 30}) // what stands at the bottom of the hot side is not what comes
+	_, out := m.Step(s, in, 1e-9)
+	if out.Machines[0].Intake >= 0 {
+		t.Fatalf("it is not blown through: %+v", out.Machines[0])
+	}
+	bottom, above := out.Racks[0].Layers[0].Behind, out.Racks[0].Layers[1].Behind
+	near(t, "behind what stands", bottom, above, 1e-6)
+	near(t, "what it has, which is the air behind it at its height", out.Machines[0].Air.Temperature, bottom, 1e-6)
+}
+
+func TestADoorTakesTheSameWithLayers(t *testing.T) {
+	spec, in := row(openRow, 0, 1, &passive)
+	_, one := rest(t, spec, in)
+	m := model(t, layered(spec, 3))
+	s := m.Start(22)
+	_, three, ok := m.Rest(s, in)
+	if !ok {
+		t.Fatal("no rest")
+	}
+	for r := range one.Racks {
+		near(t, "what a door takes", three.Racks[r].Heat, one.Racks[r].Heat, 1e-9)
+		near(t, "what leaves it", three.Racks[r].Out, one.Racks[r].Out, 1e-6)
+	}
 }
 
 // anyLayers is a random hall of some layers, and what it is told.
