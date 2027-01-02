@@ -9,7 +9,8 @@ stand-ins](../stand-ins.md), and [a guide](../containment-and-doors.md) shows wh
 Temperatures are in C, differences in K, flows V in m3/s, pressures in Pa, heat in W. K = 1206 V is what a flow of air carries,
 W/K. That holds at 20 C, and falls by 1 % for each 3 K. Moisture and the rise of warm air are left out.
 
-A hall is a few **zones** of mixed air: the open room, each aisle, a floor that supplies and a ceiling that takes back. Between
+A hall is a few **zones** of mixed air: the open room, each layer of each aisle, a floor that supplies and a ceiling that takes
+back. Between
 them air passes machines, gaps, tiles and doors. First all flows are settled, then all temperatures.
 
 ## Flows
@@ -208,6 +209,49 @@ What is left apart at the end of a step is not lost. The pod keeps the differenc
 that the hall reckoned with, and tells it in J beside the heat of the next step, W. The hall takes it over that step, once. The
 same holds for the heat that it gives to a loop.
 
+## Layers of aisles
+
+An aisle may have `Layers`, up to 8, one above the other and all with as much air; 0 and 1 are the aisle of one temperature of the
+equations above. The open room and the space behind the machines of a rack are still mixed as a whole. `w(i, l)` is the part of
+machine i that is in layer l (`Machine.Layers`), 1 / L in each for one of no known place. The flows in all are those of R1 to R4.
+All of this is **ours**.
+
+### R10. Machines by layer
+
+A machine takes f w(i, l) from layer l of its cold side and gives its exhaust heat in the same parts. Its inlet is
+`sum of w(i, l) T_in(l)`. `Model.racks`.
+
+### R11. Up an aisle
+
+| Flow | Layer of the aisle |
+|---|---|
+| supplied from the floor into a cold aisle | bottom |
+| drawn from a hot aisle, into the ceiling or the room | top |
+| leaks past the machines of a rack | each 1 / L |
+| to and from the room: open cold aisle with tiles, and any open hot one | top: it goes over the top |
+| to and from the room: open cold aisle without tiles | each what it lacks: air comes along the floor |
+| to and from the room: closed aisle | each 1 / L: its gaps |
+
+What a layer then has too much goes up: `up(l) = up(l-1) + gains(l)`, downwards below 0. Two layers, one above the other, also
+change `max(0, V / L / 600 - min(I(l), I(l+1)))` of air with each other, I the air that comes into a layer, and the top of an open
+aisle `max(0, V / L / 600 - I(L))` with the room. So still air evens out: a closed aisle by a factor of e in 600 s, and three
+layers of an open one, of which only the top meets the room, in some 3000 s. `Model.aisle`.
+
+Behind the machines the air of a rack is one, and it goes to the layers of the hot side by what came into the back at each
+height, less what goes back through machines and leaks there. `Model.heights`.
+
+### R13. Round the row
+
+The part R of what a rack breathes (R5) comes from the **top** layer of its hot side. It falls on the highest layers first: with
+Q = R V of what the machines take in all, from the top down a layer takes `q(l) = min(Q left, f(l))` of the f(l) that its machines
+take, and its share is q(l) / f(l). So the mean is R, as published for a rack, and with R = 0.1 and even machines in three layers
+the top breathes 0.3 of hot air and the others none. **Simulated** inlets have that form, cold up to a height and then a sharp
+step. `Model.fromTheTop`.
+
+- **No force of buoyancy.** That warm air rises is only in where air comes and goes.
+- **The ten minutes** of still air are invented.
+- **Cold air over the top** of an aisle with too much supply goes into the room, which has one temperature.
+
 ## Compared with what others published
 
 `go test -v -run Published ./room` prints each number with its source, theirs, ours, the error we allow, and whether it is a
@@ -299,7 +343,8 @@ T_w + dT (1/e - 1) with the e of [14] gives ours.
 ## What speaks against it
 
 - **No loss of all supply to a closed aisle**, see R6. What it says there is not told as an answer.
-- One temperature for an aisle. End of row and top of rack do not come out of it, and sources differ even on which is hotter.
+- One temperature for each height of an aisle. End of row does not come out of it, and sources differ even on which is hotter,
+  the end of a row or the top of a rack.
   Where one of two units was lost, places in front of one row came to differ by 12 K (measured) [11]. In a large cloud racks of a
   row differed by up to 2 K, and rows by up to 1 K [12] (measured, preprint).
 - What was measured of a loss is from two laboratories with one aisle each: 16 racks of some 5 kW [9], [10], and 8 cabinets of 6

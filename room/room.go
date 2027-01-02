@@ -22,8 +22,13 @@ import (
 // Open is the side of a rack that stands in no aisle, but in the open room.
 const Open = -1
 
+// MostLayers is how many layers the air of an aisle may have.
+const MostLayers = 8
+
 // Spec says what a hall is made of. Input, state and output go by the same numbers.
 type Spec struct {
+	// Layers is how many the air of each aisle has, one above the other, all as large. 0 is 1.
+	Layers    int
 	Volume    float64   // of the open room, m3
 	Structure Structure // that the air of the room touches: walls, racks, what stands about
 	Supply    Structure // that air passes on its way from the units: coils, floor, tiles. Without a Floor it touches the room
@@ -86,6 +91,8 @@ type Machine struct {
 	Rack int
 	Face edge.Face
 	Gap  float64 // that it leaves in the rack while it is out, m3/s at 1 Pa
+	// Layers is the part of it that is in each layer, from the bottom up. Nil for all alike, as for one of no known place.
+	Layers []float64
 }
 
 // Input is what a hall is told for a step. Nothing of it is kept.
@@ -121,13 +128,14 @@ type MachineInput struct {
 
 // State is the temperatures that a hall remembers.
 type State struct {
-	Room      float64   `json:"room"`
-	Structure float64   `json:"structure"`
-	Supply    float64   `json:"supply"`
-	Floor     float64   `json:"floor"`
-	Ceiling   float64   `json:"ceiling"`
-	Aisles    []float64 `json:"aisles"`
-	Doors     []float64 `json:"doors"` // by rack, of the metal and the water in it
+	Room      float64 `json:"room"`
+	Structure float64 `json:"structure"`
+	Supply    float64 `json:"supply"`
+	Floor     float64 `json:"floor"`
+	Ceiling   float64 `json:"ceiling"`
+	// Aisles is by aisle, and of each by layer from the bottom up.
+	Aisles []float64 `json:"aisles"`
+	Doors  []float64 `json:"doors"` // by rack, of the metal and the water in it
 	// Metal is by unit, of the metal and the water in its coil, and Speeds that of its fan now. Each is nil where no unit of
 	// the hall has Stores, or a Ramp.
 	Metal  []float64 `json:"metal,omitempty"`
@@ -166,10 +174,20 @@ type UnitOutput struct {
 
 // AisleOutput is the state of an aisle.
 type AisleOutput struct {
-	Temperature float64
+	Temperature float64 // the mean of its layers
 	Push        float64 // by how much its pressure helps the machines: of a cold aisle over the room, of a hot one below it
 	Supplied    float64 // from the floor, or taken by the ceiling
 	FromRoom    float64 // what comes from the room to make up. Below 0 for what goes there
+	// Layers is from the bottom up, and nil in a hall of one.
+	Layers []LayerOutput `json:",omitempty"`
+}
+
+// LayerOutput is one layer of an aisle. Flows are in m3/s.
+type LayerOutput struct {
+	Temperature float64
+	FromRoom    float64 // below 0 for what goes there
+	ToRacks     float64 // out of the layer into its racks. Below 0 from them
+	Up          float64 // into the layer above. Below 0 from it
 }
 
 // RackOutput is what passes a rack.
@@ -195,11 +213,13 @@ type MachineOutput struct {
 // Model is a hall. It does not change, and may be used by many at once.
 type Model struct {
 	spec    Spec
-	inRack  [][]int // machines
-	atAisle [][]int // racks
-	order   []int   // of the zones, those with the fewest neighbours first
-	pod     bool    // room and floor are as they are told
-	shared  []int   // and these aisles too
+	layers  int
+	parts   [][]float64 // of each machine, that is in each layer
+	inRack  [][]int     // machines
+	atAisle [][]int     // racks
+	order   []int       // of the zones, those with the fewest neighbours first
+	pod     bool        // room and floor are as they are told
+	shared  []int       // and these aisles too
 }
 
 func finite(least float64, numbers ...float64) bool {
@@ -224,7 +244,11 @@ func New(spec Spec) (*Model, error) {
 			return nil, errors.New("room: a plenum has a volume, and units a pressure that they hold, above 0")
 		}
 	}
-	m := &Model{spec: spec, inRack: make([][]int, len(spec.Racks)), atAisle: make([][]int, len(spec.Aisles))}
+	if spec.Layers < 0 || spec.Layers > MostLayers {
+		return nil, fmt.Errorf("room: air has 1 to %d layers", MostLayers)
+	}
+	m := &Model{spec: spec, layers: max(spec.Layers, 1), inRack: make([][]int, len(spec.Racks)),
+		atAisle: make([][]int, len(spec.Aisles))}
 	for i, u := range spec.Units {
 		if !(u.Flow > 0) || !finite(0, u.Flow, u.Standing, u.Fan, u.Stores, u.Ramp) {
 			return nil, fmt.Errorf("room: unit %d has to move air, and a leak, a fan, a heat store and a ramp of 0 or more", i)
@@ -255,6 +279,11 @@ func New(spec Spec) (*Model, error) {
 		if !part(machine.Face.Misreads) || !finite(0, machine.Gap) {
 			return nil, fmt.Errorf("room: machine %d has a sensor that misreads by 0 to 1, and a gap of 0 or more", i)
 		}
+		part, err := m.parted(machine.Layers)
+		if err != nil {
+			return nil, fmt.Errorf("room: machine %d: %w", i, err)
+		}
+		m.parts = append(m.parts, part)
 		m.inRack[machine.Rack] = append(m.inRack[machine.Rack], i)
 	}
 	m.spec.Units = append([]Unit(nil), spec.Units...)
@@ -263,6 +292,27 @@ func New(spec Spec) (*Model, error) {
 	m.spec.Machines = append([]Machine(nil), spec.Machines...)
 	m.order = m.eliminationOrder()
 	return m, nil
+}
+
+// parted returns the part of a machine in each layer.
+func (m *Model) parted(told []float64) ([]float64, error) {
+	if told == nil {
+		return slices.Repeat([]float64{1 / float64(m.layers)}, m.layers), nil
+	}
+	sum := 0.0
+	for _, x := range told {
+		if !part(x) {
+			return nil, errors.New("a part of it in a layer is from 0 to 1")
+		}
+		sum += x
+	}
+	if len(told) != m.layers || !(math.Abs(sum-1) <= 1e-9) {
+		return nil, errors.New("it has a part in each layer, and they make all of it")
+	}
+	if m.layers == 1 {
+		return []float64{1}, nil
+	}
+	return slices.Clone(told), nil
 }
 
 // place notes where a rack stands.
@@ -304,7 +354,7 @@ func (m *Model) place(i int, r Rack) error {
 // Start returns the state with everything at one temperature.
 func (m *Model) Start(temperature float64) State {
 	s := State{Room: temperature, Structure: temperature, Supply: temperature, Floor: temperature,
-		Ceiling: temperature, Aisles: make([]float64, len(m.spec.Aisles)), Doors: make([]float64, len(m.spec.Racks))}
+		Ceiling: temperature, Aisles: make([]float64, len(m.spec.Aisles)*m.layers), Doors: make([]float64, len(m.spec.Racks))}
 	for i := range s.Aisles {
 		s.Aisles[i] = temperature
 	}

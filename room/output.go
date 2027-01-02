@@ -23,7 +23,11 @@ func (m *Model) output(f *flows) Output {
 // outputRack says what a rack and its machines get, and steps its door.
 func (m *Model) outputRack(r int, air behind, in Input, f *flows, now []float64, next *State, out *Output) {
 	spec := m.spec.Racks[r]
-	cold, hot := now[zone(spec.Cold)], now[zone(spec.Hot)]
+	var colds, hots [MostLayers]float64
+	for l := range m.layers {
+		colds[l], hots[l] = now[m.zone(spec.Cold, l)], now[m.zone(spec.Hot, l)]
+	}
+	cold, hot := colds[:m.layers], hots[:m.layers]
 	rack := &out.Racks[r]
 	*rack = RackOutput{Flow: f.racks[r].total, Against: f.racks[r].against, HotShare: air.share,
 		Behind: air.air.of(cold, hot), Out: air.out.of(cold, hot)}
@@ -32,7 +36,11 @@ func (m *Model) outputRack(r int, air behind, in Input, f *flows, now []float64,
 		rack.Fans = spec.Door.watts(in.Doors[r])
 	}
 	for _, i := range m.inRack[r] {
-		got := MachineOutput{Inlet: float64((1-air.share)*cold) + float64(air.share*hot), Push: f.pushes[i]}
+		got := MachineOutput{Push: f.pushes[i]}
+		for l, part := range m.parts[i] {
+			breathes := float64((1-air.hot[l])*cold[l]) + float64(air.hot[l]*hot[m.layers-1])
+			got.Inlet += float64(part * breathes)
+		}
 		if in.Machines[i].In {
 			got.Air, got.Intake = m.spec.Machines[i].Face.Air(in.Machines[i].Speed, got.Push, got.Inlet, rack.Behind)
 		}
@@ -114,6 +122,9 @@ func (o *Output) bound() (had bool) {
 	}
 	for i := range o.Aisles {
 		keep(&o.Aisles[i].Temperature)
+		for l := range o.Aisles[i].Layers {
+			keep(&o.Aisles[i].Layers[l].Temperature)
+		}
 	}
 	for i := range o.Racks {
 		keep(&o.Racks[i].Behind, &o.Racks[i].Out)

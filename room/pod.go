@@ -118,7 +118,7 @@ func (m *Model) ports(b *balance, in Input, f *flows) []Port {
 		b.lines[open][open] += float64(k * p.Out)
 		b.heat[open] += float64(float64(k*p.Out)*p.Room) + p.Above
 		for n, its := range p.Shared {
-			at := zone(in.Shares[i][n])
+			at := m.zone(in.Shares[i][n], 0)
 			b.lines[at][at] += float64(k * its.In)
 			b.heat[at] += float64(float64(k*its.In)*its.Temperature) + its.Above
 			b.gains[at] += its.In - its.Takes
@@ -159,6 +159,9 @@ func NewPod(spec Spec, shared []int) (*Pod, error) {
 	if len(spec.Racks) == 0 && len(spec.Aisles) == 0 || len(spec.Units) > 0 || spec.Ceiling != nil ||
 		spec.Structure != (Structure{}) || spec.Supply != (Structure{}) {
 		return nil, errors.New("room: a pod has racks or a cold aisle, and neither units nor a structure")
+	}
+	if spec.Layers > 1 {
+		return nil, errors.New("room: a pod has one layer")
 	}
 	cold := false
 	for i, a := range spec.Aisles {
@@ -253,7 +256,7 @@ type given struct {
 func (m *Model) fix(b *balance, before []float64) []given {
 	zones := []int{open}
 	for _, a := range m.shared {
-		zones = append(zones, zone(a))
+		zones = append(zones, m.zone(a, 0))
 	}
 	all := make([]given, len(zones))
 	for n, z := range zones {
