@@ -80,14 +80,18 @@ physics of one thing, and `edge` what crosses between a device and the rest. The
 joins them: it knows names, takes a `plant.Plant`, and has the state, the step and the acts, and can cut a plant into a
 hall and pods (4.11). `device` takes a machine's physics as [roost](https://github.com/sineferro/roost) has resolved it
 from a hardware file: `inside` works it out, and its signals are told, or, for a machine that works itself out, they say
-what crosses its edge. `plant/fromroost` makes a `plant.Plant` of a plant that roost has resolved, whose names it keeps:
+what crosses its edge. A fan whose file sets it by no signal follows the curve of the file, by the inlet and
+by its parts, and a part with a `die` is seen at the die. `plant/fromroost`
+makes a `plant.Plant` of a plant that roost has resolved, whose names it keeps:
 a thing in a rack is `rack/slot`, and the open side of a row is the aisle `row/front` or `row/rear`. Of the pods of the
 roost it names those of rows at a cold aisle, each `hall/name`. It works out nothing that roost has and fills in
 nothing, and what only the equations can refuse it refuses at the place in the roost. A thing that faces the other way
 than most of its rack, or of which no file says what pressure stops its air, stands aside: in its rack, with the air of
 the open room. Of one without `stops` the check and the answer to a load say so. `scenario` reads what is to happen to a
 plant, and `internal/command` is the command line. `updraft serve` is the service: `internal/host` runs one plant in
-time, `internal/api` serves its API, `internal/graph` answers GraphQL, and `plantapi` has the bodies and the client. A
+time, `internal/api` serves its API, `internal/graph` answers GraphQL, and `plantapi` has the bodies and the client.
+`edgeapi` is what crosses the edge of a device in another program, with its client, its fake and the suite
+`edgeapi/edgetest` that holds a server of it. A
 plant is sent to the service as roost resolves it, in JSON, and built there as here, so a sender and the service need
 share no files. Imports go down only, and a test holds them to a closed table. All that is named here before `device`
 takes the standard library and itself alone, and only `device` and what is above it may import roost.
@@ -203,6 +207,11 @@ take as long as their arithmetic.
 `updraft report --roost DIR PLANT SCENARIO` writes a page of both for somebody who has neither, with what is invented and what
 the page is not to be used for.
 
+`updraft device --roost DIR DEVICE` works out one machine by itself and serves [its edge](reference/edge-api.json), for a
+plant that is elsewhere, a test, or somebody's own simulator. It has no time but the steps it is given. Each step passes
+its seconds, in parts of a second at most, and is answered with the mean of that time. It is the inside of a device as a
+plant works it out, without what only a plant does: caps, the trips of supplies and their ride through a loss of power.
+
 Not built: one that scores a plant by itself, by the worst loss of one feed, by how much warmer the supply may be, and by
 how long each loop lasts without its pumps. Today each of these is a scenario.
 
@@ -311,6 +320,13 @@ the end than at the start.
   last step, but never with more than comes up in it. So where it is lost as all fans stop, the heat that was still in its
   devices is missing in the hall until it is back.
 
+### 4.12 A device in another program
+`updraft serve --link` makes a unit of the plant outside and asks the program that has it, by the contract of `edgeapi`: what it
+is given from now on goes, and what it does comes back, in one exchange for each device and step. Each link has one request at
+a time, outside the host's lock, so a slow device delays no other. A free plant never waits; a stepped one waits for all that
+are not lost, and asks after each step for the next. A lost one goes on as heard last, dark where its cords are.
+[The guide](guides/links.md) has the rest.
+
 ## 5. Seams
 What a program that embeds updraft does for it:
 - It builds a `plant.Plant`, from a file or from what it knows, and steps it in its own time.
@@ -327,7 +343,9 @@ On purpose, until somebody needs it:
 - **Programs that cap in an order**, one group before another, or that know of each other. The lowest cap holds.
 - **Fans that follow heat, throttling, shutdown.** They are the machine's. In a plant that runs alone a scenario does them.
 - **An API of the library.** The model stays on the standard library. `updraft serve` serves [one plant over
-  HTTP](reference/operator-api.json), and parliament may embed the library or ask such a service.
+  HTTP](reference/operator-api.json), and parliament may embed the library or ask such a service. A device that lives in
+  another program and the plant that it stands in speak by the contract of `edgeapi`, whose package comment is for whoever
+  serves it.
 - Floor plans, a matrix of who breathes whose air, networks of pipes, run-down of pumps, chillers with a curve, towers, weather,
   humidity, two phases, fitting to telemetry, cost.
 
@@ -374,8 +392,8 @@ We ship none of their figures, as those are others'.
 5. **One temperature for each machine.** A chip leads its body by far. A platform may add a rise, which then follows with no lag.
 
 ## 9. What was decided
-1. **The controller of a power strip or a coolant unit is not here.** It is a machine like others, which is told its numbers.
-   Updraft stays a library and a command.
+1. **The controller of a power strip or a coolant unit is not here as a computer.** Updraft stays a library and a command.
+   Its service shows a strip to those who manage one: a face on the plant's status and its acts, with no state of its own.
 2. **Throttling and shutdown for heat are the machine's**, by its own data.
 3. **Marconi100 is a check of normal running only.** It checks neither story. Nothing was fitted to it and foretold with it so
    far.

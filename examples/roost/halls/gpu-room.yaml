@@ -1,0 +1,8 @@
+# One row with one rack of GPU servers. Every value is invented.
+apiVersion: roost/v1
+kind: Hall
+from: invented
+size: [3000, 3000, 3000]
+rows:
+  row: {at: [1200, 1200], faces: north, racks: {"1": gpu-rack}}
+physics: {from: invented, volume: 100, structure: {stores: 2000000, passes: 1000}}

@@ -59,10 +59,14 @@ func TestCommentsNameWhatIsFilledIn(t *testing.T) {
 		"Loop.Held":              {"Loop.Held", "The full speed if it is left out"},
 		"Supply.Efficiency":      {"Supply.Efficiency", "No loss if it is left out"},
 		"Structure.Stores":       {"Room.Structure", "Nothing if it is left out"},
+		"AirHandlerKind.Stores":  {"AirHandlerKind.Stores", "If it is left out, 60 s of"},
 	}
 	said := regexp.MustCompile(`(?:^|[ ,])([0-9.]+)(?: for air and ([0-9.]+) for coolant)? if it is left out`)
 	met := map[string]bool{}
-	for _, f := range model(t, bare()).Filled() {
+	chilled := chain()
+	chilled.Kinds.Loops["chilled"].Chillers.Ramp = nil
+	for _, f := range slices.Concat(model(t, bare()).Filled(), model(t, chilled).Filled(),
+		model(t, layered(bare(), 3)).Filled()) {
 		field := fieldAt(t, f.Place)
 		met[field] = true
 		if in, ok := inWords[field]; ok {
@@ -87,7 +91,7 @@ func TestCommentsNameWhatIsFilledIn(t *testing.T) {
 	// And none of them is said that is not filled in. What a count or a 0 is taken for
 	// is not told as filled in.
 	untold := []string{"DeviceKind.Cords", "DeviceKind.Units",
-		"DeviceKind.Misreads", "Supply.Cord", "Supply.HoldUp", "UPSKind.Transfer"}
+		"DeviceKind.Misreads", "RackKind.Units", "Supply.Cord", "Supply.HoldUp", "UPSKind.Transfer"}
 	for field, comment := range comments {
 		if said.MatchString(comment) && !met[field] && !slices.Contains(untold, field) {
 			t.Errorf("%s: its comment names a number, and nothing is filled in: %s", field, comment)

@@ -259,6 +259,17 @@
           {
             "properties": {
               "act": {
+                "const": "fan-curve"
+              },
+              "body": {
+                "$ref": "#/components/schemas/OfBody"
+              }
+            },
+            "type": "object"
+          },
+          {
+            "properties": {
+              "act": {
                 "const": "fan-off"
               },
               "body": {
@@ -547,6 +558,13 @@
             "description": "m3/s.",
             "type": "number"
           },
+          "layers": {
+            "description": "By height, from the bottom up, if it lies in more than one layer of air.",
+            "items": {
+              "$ref": "#/components/schemas/Layer"
+            },
+            "type": "array"
+          },
           "sensor": {
             "description": "C, what a sensor at its inlet sees.",
             "type": "number"
@@ -573,7 +591,16 @@
           "flow": {
             "type": "number"
           },
+          "metal": {
+            "type": "number"
+          },
           "return": {
+            "type": "number"
+          },
+          "set": {
+            "type": "number"
+          },
+          "speed": {
             "type": "number"
           },
           "supply": {
@@ -587,22 +614,54 @@
           "flow",
           "return",
           "supply",
-          "watts"
+          "watts",
+          "speed",
+          "set"
         ],
         "type": "object"
       },
       "AisleStatus": {
         "properties": {
-          "push": {
+          "fromRoom": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "layers": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "opened": {
+            "$ref": "#/components/schemas/Opening"
+          },
+          "pressure": {
+            "type": "number"
+          },
+          "supplied": {
             "type": "number"
           },
           "temperature": {
             "type": "number"
+          },
+          "toRacks": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "up": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
           }
         },
         "required": [
           "temperature",
-          "push"
+          "pressure"
         ],
         "type": "object"
       },
@@ -723,6 +782,10 @@
             "description": "What it happened to.",
             "type": "string"
           },
+          "pressure": {
+            "description": "Pa against the room under which a containment gave way.",
+            "type": "number"
+          },
           "reason": {
             "description": "Why an act that waited was refused.",
             "type": "string"
@@ -786,13 +849,17 @@
           "runs": {
             "type": "boolean"
           },
+          "up": {
+            "type": "number"
+          },
           "waits": {
             "type": "number"
           }
         },
         "required": [
           "runs",
-          "live"
+          "live",
+          "up"
         ],
         "type": "object"
       },
@@ -865,6 +932,9 @@
       },
       "DeviceStatus": {
         "properties": {
+          "backwards": {
+            "type": "boolean"
+          },
           "cap": {
             "type": "number"
           },
@@ -892,11 +962,17 @@
           "outOfRange": {
             "type": "boolean"
           },
+          "outlet": {
+            "type": "number"
+          },
           "parts": {
             "additionalProperties": {
               "type": "number"
             },
             "type": "object"
+          },
+          "speed": {
+            "type": "number"
           },
           "supplies": {
             "additionalProperties": {
@@ -977,6 +1053,9 @@
           },
           "of": {
             "type": "string"
+          },
+          "pressure": {
+            "type": "number"
           },
           "what": {
             "type": "string"
@@ -1120,6 +1199,23 @@
         ],
         "type": "object"
       },
+      "Layer": {
+        "properties": {
+          "share": {
+            "description": "Of the device, 0 to 1.",
+            "type": "number"
+          },
+          "temperature": {
+            "description": "C, of what its parts breathe there.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "temperature",
+          "share"
+        ],
+        "type": "object"
+      },
       "Line": {
         "additionalProperties": false,
         "properties": {
@@ -1172,6 +1268,39 @@
           "line",
           "watts",
           "load"
+        ],
+        "type": "object"
+      },
+      "Link": {
+        "properties": {
+          "at": {
+            "description": "The time of the plant of what it was last heard to do, which is old if lost.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "device": {
+            "type": "string"
+          },
+          "scale": {
+            "description": "How fast its time went then, 0 where it stood.",
+            "type": "number"
+          },
+          "state": {
+            "enum": [
+              "waits",
+              "linked",
+              "lost"
+            ],
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it is not linked: no-answer, bad-answer, other-driver, no-edge, ...",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "state"
         ],
         "type": "object"
       },
@@ -1316,6 +1445,13 @@
             },
             "type": "array"
           },
+          "unlinked": {
+            "description": "Links that are let go, as the plant has no such device.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "unmoving": {
             "description": "Fans that move no air.",
             "items": {
@@ -1384,6 +1520,9 @@
             },
             "type": "array"
           },
+          "cooled": {
+            "type": "number"
+          },
           "far": {
             "$ref": "#/components/schemas/FarStatus"
           },
@@ -1427,6 +1566,7 @@
         "required": [
           "supply",
           "return",
+          "cooled",
           "flow",
           "speed",
           "push",
@@ -1515,6 +1655,26 @@
           "pod",
           "at",
           "things"
+        ],
+        "type": "object"
+      },
+      "Opening": {
+        "properties": {
+          "by": {
+            "description": "An act opened it, or its containment gave way.",
+            "enum": [
+              "act",
+              "burst"
+            ],
+            "type": "string"
+          },
+          "pressure": {
+            "description": "Pa against the room at which it gave way.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "by"
         ],
         "type": "object"
       },
@@ -1657,6 +1817,13 @@
             "description": "Whether its last step came late.",
             "type": "boolean"
           },
+          "links": {
+            "description": "What is known of each device that another program has.",
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "type": "array"
+          },
           "next": {
             "additionalProperties": {
               "$ref": "#/components/schemas/In"
@@ -1731,6 +1898,9 @@
           "feed": {
             "type": "string"
           },
+          "flow": {
+            "type": "number"
+          },
           "offset": {
             "items": {
               "type": "number"
@@ -1738,6 +1908,9 @@
             "maxItems": 3,
             "minItems": 3,
             "type": "array"
+          },
+          "pressure": {
+            "type": "number"
           },
           "ru": {
             "type": "integer"
@@ -1799,6 +1972,37 @@
         ],
         "type": "object"
       },
+      "RackLayerStatus": {
+        "properties": {
+          "behind": {
+            "type": "number"
+          },
+          "gives": {
+            "type": "number"
+          },
+          "hotShare": {
+            "type": "number"
+          },
+          "inlet": {
+            "type": "number"
+          },
+          "out": {
+            "type": "number"
+          },
+          "takes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "inlet",
+          "takes",
+          "hotShare",
+          "behind",
+          "out",
+          "gives"
+        ],
+        "type": "object"
+      },
       "RackStatus": {
         "properties": {
           "behind": {
@@ -1807,13 +2011,27 @@
           "door": {
             "type": "number"
           },
+          "drop": {
+            "type": "number"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/RackLayerStatus"
+            },
+            "type": "array"
+          },
+          "leaks": {
+            "type": "number"
+          },
           "out": {
             "type": "number"
           }
         },
         "required": [
           "behind",
-          "out"
+          "out",
+          "drop",
+          "leaks"
         ],
         "type": "object"
       },
@@ -1872,11 +2090,32 @@
             },
             "type": "object"
           },
+          "ceilingPressure": {
+            "type": "number"
+          },
+          "floorPressure": {
+            "type": "number"
+          },
+          "layers": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
           "outOfRange": {
             "type": "boolean"
           },
           "temperature": {
             "type": "number"
+          },
+          "units": {
+            "type": "integer"
+          },
+          "up": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -5602,6 +5841,140 @@
         "x-read-only-token": false
       }
     },
+    "/v0/fan/curve": {
+      "post": {
+        "description": "Of: a device for all of its fans, or one of them, as `r1/n1/fan2`.",
+        "operationId": "fan-curve",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "of": "NAME"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/OfBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "bad-body",
+                        "invalid"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Bad Request, with one of these reasons:\n\n- `bad-body`: The call is not as it is to be: a member is missing, unknown or of another type, or a value is out of its range.\n- `invalid`: There is nothing of that name, or it cannot take the act or the value. `detail` says which."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "read-only"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Forbidden, with one of these reasons:\n\n- `read-only`: A token of the file of `--read-token-file`."
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-late"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Timeout, with one of these reasons:\n\n- `too-late`: The body did not come within 30 seconds."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "no-plant",
+                        "pod-lost"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-large"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Entity Too Large, with one of these reasons:\n\n- `too-large`: The body has more than 65536 bytes."
+          }
+        },
+        "summary": "Do fan/curve",
+        "tags": [
+          "Acts"
+        ],
+        "x-max-body-bytes": 65536,
+        "x-read-only-token": false
+      }
+    },
     "/v0/fan/off": {
       "post": {
         "description": "Of: a device for all of its fans, or one of them, as `r1/n1/fan2`.",
@@ -7360,6 +7733,7 @@
                   "properties": {
                     "reason": {
                       "enum": [
+                        "linked",
                         "no-plant",
                         "not-driven",
                         "out-of-step",
@@ -7370,7 +7744,7 @@
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `not-driven`: The plant goes by its own clock.\n- `out-of-step`: The step is not the last again with the same body, nor the next. `expected` has the number of the next.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
+            "description": "Conflict, with one of these reasons:\n\n- `linked`: A link tells what this device does. `detail` names it.\n- `no-plant`: There is no plant yet. Load one.\n- `not-driven`: The plant goes by its own clock.\n- `out-of-step`: The step is not the last again with the same body, nor the next. `expected` has the number of the next.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -7489,14 +7863,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "driven"
+                        "driven",
+                        "linked"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `driven`: A parent drives the plant."
+            "description": "Conflict, with one of these reasons:\n\n- `driven`: A parent drives the plant.\n- `linked`: A link tells what this device does. `detail` names it."
           },
           "413": {
             "content": {

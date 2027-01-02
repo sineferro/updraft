@@ -2,12 +2,15 @@
 
 <img src="docs/updraft.svg" alt="" width="150" align="right">
 
-[![ci][ci badge]][ci] [![integration][integration badge]][integration] [![release][release badge]][releases]
+[![ci][ci badge]][ci] [![integration][integration badge]][integration]
+[![Belfry Nightly][nightly badge]][nightly] [![release][release badge]][releases]
 
 [ci badge]: https://github.com/sineferro/updraft/actions/workflows/ci.yml/badge.svg?branch=main
 [ci]: https://github.com/sineferro/updraft/actions/workflows/ci.yml?query=branch%3Amain
 [integration badge]: https://github.com/sineferro/updraft/actions/workflows/integration.yml/badge.svg?branch=main
 [integration]: https://github.com/sineferro/updraft/actions/workflows/integration.yml?query=branch%3Amain
+[nightly badge]: https://github.com/sineferro/belfry/actions/workflows/nightly.yml/badge.svg?branch=main
+[nightly]: https://github.com/sineferro/belfry/actions/workflows/nightly.yml?query=branch%3Amain
 [release badge]: https://img.shields.io/github/v/release/sineferro/updraft
 [releases]: https://github.com/sineferro/updraft/releases
 
@@ -23,8 +26,8 @@ It reads a plant from a [roost](https://github.com/sineferro/roost), a directory
 $ updraft run --roost examples/roost hall examples/scenarios/lost-feed.yaml
 AT       WHAT            OF
 10s      > feed/off      a
-1m17.4s  breaker/opened  b
-1m17.4s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
+1m30.1s  breaker/opened  b
+1m30.1s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
 ...
 ```
 
@@ -73,20 +76,24 @@ invented numbers, its answers are invented too.
 | `plant/fromroost` | Makes a plant of one that [roost](https://github.com/sineferro/roost) has resolved, with the roost's names |
 | `scenario` | Reads what is to happen to a plant from a file |
 | `plantapi` | The bodies of the API of `updraft serve`, and a client of it |
+| `edgeapi` | What a plant and a device in another program tell each other, with its client and server, fake and test suite |
 | `plantapi/fake` | A plant with that API that works out nothing, for the tests of what asks one |
 | `plantapi/planttest` | Holds a server of that API to what a caller may rely on |
 
 Down to `device` they have no clock, file or network in them. The length of a step is an argument, state goes in and comes out,
 and the same inputs are to give the same bits on every processor.
 
-- [A plant of your own](docs/guides/plant.md), [the scenario file](docs/reference/scenario-file.md),
-  [the command line](docs/reference/cli.md), [its exit codes](docs/reference/exit-codes.md),
+- [A plant of your own](docs/guides/plant.md), [look at the air](docs/guides/air.md),
+  [the scenario file](docs/reference/scenario-file.md), [the command line](docs/reference/cli.md),
+  [its exit codes](docs/reference/exit-codes.md),
   [the operator API](docs/reference/operator-api.json) and [its limits](docs/reference/bounds.md)
 - The equations, with units, sources, how far off they are, and the function that has each: [power](docs/math/power.md),
   [caps, limits and batteries](docs/math/limits.md),
   [the heat inside a device](docs/math/inside.md), [rooms and cooled doors](docs/math/room.md), [loops](docs/math/loop.md). For
   the heat most numbers of a real device are not known, and are invented
 - [When an air handler is lost](docs/containment-and-doors.md): what containment and doors do, with numbers
+- [Machines in other programs](docs/guides/links.md): servers of
+  tyto or of `updraft device` in a plant.
 - [A plant in several processes](docs/guides/pods.md): a hall and its pods, and [what they ask of each
   other](docs/reference/pod-api.json)
 - [Stand-ins](docs/stand-ins.md): what the model assumes because nobody has shown it

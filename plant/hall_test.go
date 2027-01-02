@@ -483,7 +483,7 @@ func TestALostPod(t *testing.T) {
 		}
 	}
 	near(t, "the draw of the pod that is lost", out.Feeds[m.byFeed["a1"]].Drawn, drawn, 1e-6*drawn)
-	near(t, "the room", s.Rooms[0].Air.Room, was.Keeps.Hall.Room, 0.01)
+	near(t, "the room", s.Rooms[0].Air.Room, was.Keeps.Hall.Room[0], 0.01)
 	if last := a.hall.last[0]; last.Turns != -1 || last.Goes != -1 {
 		t.Errorf("what is lost turns in %v s and %v s, and would cut each step there", last.Turns, last.Goes)
 	}
@@ -904,5 +904,42 @@ func TestAThirdReplyWhereNextToNoPushIsLeft(t *testing.T) {
 		if f.replies != c.want {
 			t.Errorf("at %.3g Pa the hall asks again %d times, want %d", got.Rooms[0].FloorPush, f.replies, c.want)
 		}
+	}
+}
+
+// What passes the devices of a pod is told of the whole plant, as what passes those of a hall is.
+func TestWhatPassesTheDevicesOfAPodIsTold(t *testing.T) {
+	m := model(t, inPods(aHall(2, "cold", ""), 2))
+	s, out := rest(t, m)
+	whole := statusOf(t, m, s, out)
+	parts := split(t, m)
+	parts.become(t, s, out)
+	s, out = parts.step(t, s, nil, 1)
+	apart := statusOf(t, m, s, out)
+	for _, rack := range []string{"r1-1", "r2-10"} {
+		near(t, rack+": past the devices", apart.Racks[rack].Leaks, whole.Racks[rack].Leaks, 1e-3)
+	}
+}
+
+// A pod that is lost is shown as it was collected last, with what passes its devices as it was then.
+func TestWhatPassesTheDevicesOfALostPodStays(t *testing.T) {
+	m := model(t, inPods(aHall(2, "cold", ""), 2))
+	s, out := rest(t, m)
+	whole := statusOf(t, m, s, out)
+	parts := split(t, m)
+	parts.become(t, s, out)
+	parts.far.lost[0] = true
+	s, out, err := parts.hall.Step(s, nil, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := parts.parts(t)
+	all[0] = nil
+	if s, out, err = parts.hall.Collect(s, out, all); err != nil {
+		t.Fatal(err)
+	}
+	apart := statusOf(t, m, s, out)
+	for _, rack := range []string{"r1-1", "r2-10"} {
+		near(t, rack+": past the devices", apart.Racks[rack].Leaks, whole.Racks[rack].Leaks, 1e-3)
 	}
 }

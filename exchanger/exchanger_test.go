@@ -98,14 +98,56 @@ func TestHalves(t *testing.T) {
 // 1000 W/K in the stream, 400 to a far side at 10 C, held at 20 C: at 24 C it could go to 18.4, so the valve closes a bit; at 40
 // it goes to 28.
 func TestOut(t *testing.T) {
-	c := Cooled{Heat: 1000, Passes: 400, Set: 20, Far: 10}
+	c := Cooled{Heat: 1000, Set: 20, Full: Line{Part: 0.4, To: 10}}
 	for _, one := range []struct{ from, want float64 }{{15, 15}, {20, 20}, {24, 20}, {40, 28}} {
 		near(t, "what leaves", c.Out(one.from), one.want, 1e-12)
 	}
-	c.Far = 50
+	c.Full.To = 50
 	near(t, "beside a warm far side", c.Out(40), 40, 0)
-	c = Cooled{Heat: 1000, Passes: 400, Warmer: 2, Set: 20, Far: 10}
+	c = Cooled{Heat: 1000, Warmer: 2, Set: 20, Full: Line{Part: 0.4, To: 10}}
 	near(t, "after a fan", c.Out(38), 28, 1e-12)
+}
+
+// Metal at 8 C takes a quarter of the way to it from the stream with the valve shut, and with it open half of the way to 6 C.
+// Held at 20 C: at 22 C the metal alone gives 18.5; at 28 it gives 23, and the valve opens as far as needed; at 40 it is open
+// and gives 23.
+func TestOutOfMetalThatIsCold(t *testing.T) {
+	c := Cooled{Heat: 1000, Set: 20, Full: Line{Part: 0.5, To: 6}, Shut: Line{Part: 0.25, To: 8}}
+	for _, one := range []struct{ from, want float64 }{{8, 8}, {22, 18.5}, {28, 20}, {40, 23}} {
+		near(t, "what leaves", c.Out(one.from), one.want, 1e-12)
+	}
+}
+
+func TestSettleApartByHand(t *testing.T) {
+	// One draws 30 C and holds 20. The other draws 10 + m/2 and its coil stands still.
+	m := SettleApart([]Cooled{
+		{Heat: 1, Set: 20, Full: Line{Part: 1, To: 0}, Still: 30},
+		{Heat: 3, Set: 20, Still: 10, Follows: 0.5},
+	})
+	if math.Abs(m-20) > 1e-12 {
+		t.Errorf("the mean is %v, want 20", m)
+	}
+}
+
+// Streams of places of their own have one mean, on whichever lines they are.
+func TestSettleApart(t *testing.T) {
+	random := rand.New(rand.NewPCG(5, 2))
+	for range 3000 {
+		cooled := make([]Cooled, 1+random.IntN(5))
+		for i := range cooled {
+			cooled[i] = Cooled{Heat: 1 + random.Float64()*1000, Warmer: random.Float64() * 2, Set: 10 + random.Float64()*30,
+				Full: Line{Part: random.Float64(), To: random.Float64() * 20}, Shut: Line{Part: random.Float64() * 0.5, To: 20},
+				Still: random.Float64() * 30, Follows: random.Float64() * float64(random.IntN(2))}
+		}
+		m := SettleApart(cooled)
+		sum, heat := 0.0, 0.0
+		for _, c := range cooled {
+			sum, heat = sum+c.Heat*c.Out(c.Still+c.Follows*m), heat+c.Heat
+		}
+		if math.Abs(sum/heat-m) > 1e-9 {
+			t.Fatalf("%+v: the mean is %v, and %v comes of it", cooled, m, sum/heat)
+		}
+	}
 }
 
 func TestSettle(t *testing.T) {
@@ -115,8 +157,10 @@ func TestSettle(t *testing.T) {
 		cooled := make([]Cooled, random.IntN(5))
 		for i := range cooled {
 			cooled[i] = Cooled{Heat: 1 + random.Float64()*1000, Warmer: random.Float64() * 2, Set: 10 + random.Float64()*30,
-				Far: random.Float64() * 50}
-			cooled[i].Passes = cooled[i].Heat * min(random.Float64()*1.1, 1)
+				Full: Line{Part: min(random.Float64()*1.1, 1), To: random.Float64() * 50}}
+			if random.IntN(2) == 0 {
+				cooled[i].Shut = Line{Part: min(random.Float64()*1.1, 1), To: random.Float64() * 50}
+			}
 		}
 		follows := min(random.Float64()*1.05, 1-1e-7)
 		still := (random.Float64()*100 - 20) * (1 - follows)
@@ -128,7 +172,7 @@ func TestSettle(t *testing.T) {
 		near(t, "the balance", at, still+follows*Mean(cooled, at), 1e-9*(1+math.Abs(at)))
 		on := 0
 		for _, c := range cooled {
-			if c.Out(at) < at+c.Warmer {
+			if c.Out(at) < at+c.Warmer-1e-12 {
 				on++
 			}
 		}
@@ -207,8 +251,8 @@ func TestTheSameBitsEverywhere(t *testing.T) {
 			ColdPart: 0.2}
 		hot, cold := Of(random.Float64(), 1206), Of(float64(random.Float64()*2e-3), Water)
 		toMetal, toCold := e.Halves(hot, cold)
-		c := Cooled{Heat: hot.Heat, Passes: e.Passes(hot, cold), Set: 20, Far: 7, Warmer: 0.5}
-		bits.Add(toMetal, toCold, c.Passes, Settle(float64(random.Float64()*20), 0.8, []Cooled{c}))
+		c := Cooled{Heat: hot.Heat, Set: 20, Warmer: 0.5, Full: Line{Part: e.Passes(hot, cold) / hot.Heat, To: 7}}
+		bits.Add(toMetal, toCold, e.Passes(hot, cold), Settle(float64(random.Float64()*20), 0.8, []Cooled{c}))
 	}
 	if got := bits.String(); got != want {
 		t.Errorf("the results have the bits %s, want %s", got, want)

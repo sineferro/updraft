@@ -165,8 +165,9 @@ type borrowed struct {
 // roomPart has the numbers in a room of the plant of what is in that of a part.
 type roomPart struct {
 	room, aisles, units, racks []int
-	shell                      bool // its air is that of a pod
-	lent                       int  // so many of the aisles, the last ones, are of the hall
+	machines                   []int // in the order of those of the part
+	shell                      bool  // its air is that of a pod
+	lent                       int   // so many of the aisles, the last ones, are of the hall
 }
 
 func (r *roomPart) own() []int { return r.aisles[:len(r.aisles)-r.lent] }
@@ -322,6 +323,7 @@ func (sp *Split) part(at int, of, rackOf []int) (*share, error) {
 				h.loose = append(h.loose, len(p.devices))
 			} else {
 				h.spec.Machines = append(h.spec.Machines, m.rooms[m.devices[i].room].spec.Machines[d.machine])
+				p.rooms[d.room].machines = append(p.rooms[d.room].machines, m.devices[i].machine)
 				d.machine = len(h.machines)
 				h.machines = append(h.machines, len(p.devices))
 			}
@@ -343,7 +345,7 @@ func (sp *Split) part(at int, of, rackOf []int) (*share, error) {
 		return nil, fmt.Errorf("plant: %s: %w", name, err)
 	}
 	sp.programs(p, at, of)
-	if err := sp.probes(p, at, rackOf); err != nil {
+	if err := sp.probes(p, at, of, rackOf); err != nil {
 		return nil, fmt.Errorf("plant: %s: %w", name, err)
 	}
 	if at != none {
@@ -396,6 +398,7 @@ func (sp *Split) room(p *share, at, i int, rackOf []int, newRack map[int]int) er
 	for n, a := range from.aisles {
 		newAisle[a], h.byAisle[was.aisles[a].name] = n, n
 		h.aisles, h.spec.Aisles = append(h.aisles, was.aisles[a]), append(h.spec.Aisles, was.spec.Aisles[a])
+		h.holds = append(h.holds, was.holds[a])
 	}
 	if units == at {
 		for n, u := range was.units {
@@ -465,6 +468,7 @@ func (sp *Split) air(p *share, at int) error {
 	p.m.air = make([]room.Flows, len(p.m.rooms))
 	for i := range p.m.rooms {
 		h := &p.m.rooms[i]
+		p.m.above(i) // the numbers of the machines are those of the part
 		var err error
 		if at != none && !sp.whole.pods[at].all {
 			aisles, lent := len(h.aisles), make([]int, p.rooms[i].lent)
@@ -516,12 +520,15 @@ func (sp *Split) programs(p *share, at int, of []int) {
 	}
 }
 
-func (sp *Split) probes(p *share, at int, rackOf []int) error {
+func (sp *Split) probes(p *share, at int, of, rackOf []int) error {
 	m := sp.whole
 	for i, one := range m.probes {
 		owner, given := none, one.given
 		if given.Rack != "" {
 			owner = rackOf[m.byRack[given.Rack]]
+		}
+		if given.Device != "" {
+			owner = of[m.byDevice[given.Device]]
 		}
 		for n, pod := range m.pods {
 			if pod.room == none {
@@ -631,10 +638,13 @@ func (p *share) cut(s *State) State {
 	}
 	for _, r := range p.rooms {
 		was := &s.Rooms[r.room[0]]
-		air := was.Air
-		air.Aisles, air.Doors = pick(air.Aisles, r.aisles), pick(air.Doors, r.racks)
+		air, n := was.Air, len(was.Air.Layers())
+		air.Aisles, air.Doors = pick(air.Aisles, cells(r.aisles, n)), pick(air.Doors, r.racks)
+		if len(r.units) == 0 { // the metal and the fans of the units go with them
+			air.Metal, air.Speeds = nil, nil
+		}
 		to.Rooms = append(to.Rooms, RoomState{Air: air, AirHandlers: pick(was.AirHandlers, r.units),
-			Opened: pick(was.Opened, r.aisles), Doors: pick(was.Doors, r.racks),
+			Opened: pick(was.Opened, r.aisles), Gave: pick(was.Gave, r.aisles), Doors: pick(was.Doors, r.racks),
 			OutOfRange: was.OutOfRange && !r.shell && p.pod == nil}) // the other part tells of it
 	}
 	return to
@@ -647,13 +657,20 @@ func (p *share) put(s *State, from State, hall bool) {
 	lay(s.Probes, p.probe, from.Probes)
 	for i, r := range p.rooms {
 		to, was := &s.Rooms[r.room[0]], &from.Rooms[i]
-		lay(to.Air.Aisles, r.own(), was.Air.Aisles)
+		lay(to.Air.Aisles, cells(r.own(), len(to.Air.Layers())), was.Air.Aisles)
 		lay(to.Air.Doors, r.racks, was.Air.Doors)
 		lay(to.AirHandlers, r.units, was.AirHandlers)
+		if len(r.units) > 0 {
+			to.Air.Metal, to.Air.Speeds = was.Air.Metal, was.Air.Speeds
+		}
 		lay(to.Opened, r.own(), was.Opened)
+		lay(to.Gave, r.own(), was.Gave)
 		lay(to.Doors, r.racks, was.Doors)
 		if hall && !r.shell || !hall && p.pod == nil {
 			was.Air.Aisles, was.Air.Doors = to.Air.Aisles, to.Air.Doors
+			if len(r.units) == 0 {
+				was.Air.Metal, was.Air.Speeds = to.Air.Metal, to.Air.Speeds
+			}
 			to.Air, to.OutOfRange = was.Air, was.OutOfRange
 		}
 	}
@@ -673,6 +690,9 @@ func (p *share) show(out *Output, from Output, hall bool) {
 		lay(aisles, r.own(), was.Aisles)
 		lay(racks, r.racks, was.Racks)
 		lay(units, r.units, was.Units)
+		if len(was.Machines) == len(r.machines) { // a pod may not have worked yet
+			lay(machines, r.machines, was.Machines)
+		}
 		if hall && !r.shell || !hall && p.pod == nil {
 			*to = *was
 			to.Aisles, to.Racks, to.Units, to.Machines = aisles, racks, units, machines
@@ -681,6 +701,17 @@ func (p *share) show(out *Output, from Output, hall bool) {
 	if hall {
 		out.Feeds, out.Loops = from.Feeds, from.Loops
 	}
+}
+
+// cells are the places of the layers of some aisles in a list that has every aisle with its layers together.
+func cells(aisles []int, layers int) []int {
+	all := make([]int, 0, len(aisles)*layers)
+	for _, a := range aisles {
+		for l := range layers {
+			all = append(all, a*layers+l)
+		}
+	}
+	return all
 }
 
 func pick[V any](all []V, which []int) []V {

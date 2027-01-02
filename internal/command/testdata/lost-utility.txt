@@ -7,6 +7,7 @@ AT       WHAT              OF
 1m15s    transfer/other    board
 1m15.1s  ups/on-mains      critical
 4m15.1s  chiller/runs      facility/1, facility/2
+7m16s    chiller/full      facility/1, facility/2
 11m      > feed/on         utility
 21m      ups/on-battery    critical
 21m      transfer/back     board
@@ -14,6 +15,7 @@ AT       WHAT              OF
 21m      chiller/stopped   facility/1, facility/2
 21m0.1s  ups/on-mains      critical
 24m0.1s  chiller/runs      facility/1, facility/2
+27m1s    chiller/full      facility/1, facility/2
 
 Do not plan by the times in which air gets warm. They hang on leaks and stored heat that few halls know,
 and were off by many times against real rooms.
@@ -21,11 +23,11 @@ and were off by many times against real rooms.
 After 30m:
 
 FEED        kW  LOAD  OPENS EARLY  LATE
-board       57.3
-critical    46.8
+board       54.7
+critical    44.7
 generator   dark
-mechanical  10.5  17 %  never  never
-utility     57.3
+mechanical  10.0  17 %  never  never
+utility     54.7
 
 TRANSFER  ON
 board     utility
@@ -34,23 +36,23 @@ GENERATOR  kW
 generator  stands
 
 UPS       kW    ON    CHARGE  BRIDGES
-critical  46.8  feed  100 %   6m48s
+critical  44.7  feed  100 %   7m11.9s
 
-ROOM      C  PUSH Pa  FLOW m3/s  RETURN C  kW
-small     29.4
-  a/rear  25.8  0.0
-  b/rear  25.8  0.0
-  cold    20.0  5.8
-  crah1   20.0    1.80  29.4  20.9
-  crah2   20.0    1.80  29.4  20.9
+ROOM      C  PRESSURE Pa  FLOW m3/s  RETURN C  kW
+small     23.0
+  a/rear  28.3  0.0
+  b/rear  28.3  0.0
+  cold    20.0  56.1
+  crah1   20.0    1.80  29.0  19.9
+  crah2   20.0    1.80  29.0  19.9
 
 LOOP      SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
-facility  12.0      12.9      672.3       143.5     100 %  41.8
+facility  12.0      12.9      672.3       143.5     100 %  39.8
 
 CHILLERS OF  COOL  DRAW kW
-facility     2     10.5
+facility     2     10.0
 
-RACK      kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-r1 to r4  10.2  20.0     102 %  25.8               n1/cpu1       61.3
+RACK      kW   INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
+r1 to r4  9.7  22.7     180 %  27.9               n2/cpu1       66.1
 
-numbers in the roost: 83 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 38
+numbers in the roost: 88 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 43

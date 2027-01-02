@@ -9,6 +9,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/sineferro/updraft/plant"
 	"github.com/sineferro/updraft/plant/fromroost"
 )
 
@@ -71,5 +72,29 @@ func TestWithStep(t *testing.T) {
 	}
 	if err := b.WithStep(-1); err == nil || b.Model.Start(20).Step != 0.5 {
 		t.Errorf("a step of -1: %v", err)
+	}
+}
+
+// A coil's metal that a roost works out is what plant.New works out for the same kind without a roost.
+func TestStoresOfACoil(t *testing.T) {
+	for name, kind := range map[string]string{"chain": "crah", "hall": "unit"} {
+		b := built(t, resolved(t, name))
+		k := b.Plant.Kinds.AirHandlers[kind]
+		want := *k.Stores
+		k.Stores = nil
+		b.Plant.Kinds.AirHandlers[kind] = k
+		m, err := plant.New(b.Plant)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := -1.0
+		for _, f := range m.Filled() {
+			if f.Place == "/kinds/airHandlers/"+kind+"/stores" {
+				got = f.Is
+			}
+		}
+		if got != want || want == 0 {
+			t.Errorf("%s: %v, and the roost has %v", name, got, want)
+		}
 	}
 }

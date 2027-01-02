@@ -40,7 +40,7 @@ type deviceKind struct {
 	inlet    float64     // C, its limit
 	yes, no  []bool      // for what is all on or all off, as long as the longest list
 	noCap    []float64   // +Inf for each part
-	speeds   int         // how many fans
+	curved   []bool      // of each fan, whether it has a curve
 	coolants []coolantOf // of each circuit
 }
 
@@ -147,8 +147,11 @@ func (c *compiler) within(k *deviceKind, spec DeviceKind, at string) error {
 		if p.spec.Limit != nil {
 			limit = *p.spec.Limit
 		}
+		if p.spec.Die != 0 && !(p.spec.Die > 0 && p.spec.Within > 0) {
+			return fmt.Errorf("parts/%s/die: it is above 0, and stands within above 0 of the rest", p.name)
+		}
 		s.Parts = append(s.Parts, inside.Part{Idle: p.spec.Idle, Busy: p.spec.Busy, Leaks: p.spec.Leaks,
-			LeaksFrom: p.spec.LeaksFrom, Lowest: p.spec.Lowest, Body: body, ClockExponent: inside.ClockExponent})
+			LeaksFrom: p.spec.LeaksFrom, Lowest: p.spec.Lowest, Body: body, Die: p.spec.Die, ClockExponent: inside.ClockExponent})
 		if e := p.spec.ClockExponent; e != nil {
 			s.Parts[len(s.Parts)-1].ClockExponent = *e
 		}
@@ -162,7 +165,6 @@ func (c *compiler) within(k *deviceKind, spec DeviceKind, at string) error {
 		s.Movers = append(s.Movers, inside.Mover{Still: f.spec.Still, Turning: f.spec.Turning})
 		k.fans = append(k.fans, f.name)
 	}
-	k.speeds = len(fans)
 	for _, e := range supplies {
 		cord := max(e.spec.Cord, 1) - 1
 		if e.spec.Cord < 0 || cord >= most {
@@ -248,6 +250,9 @@ func (c *compiler) within(k *deviceKind, spec DeviceKind, at string) error {
 		made.Capacity = k.coolants[i].stores
 		s.Coolant = append(s.Coolant, made)
 	}
+	if err := c.curves(k, &s, spec, fans, by.parts, at); err != nil {
+		return err
+	}
 	if s.Feeds > mostParts {
 		return fmt.Errorf("supplies: a device has at most %d cords", mostParts)
 	}
@@ -258,6 +263,102 @@ func (c *compiler) within(k *deviceKind, spec DeviceKind, at string) error {
 		return spoken(err, map[string][]string{"part": k.parts, "mover": k.fans, "supply": namesOf(supplies)})
 	}
 	return nil
+}
+
+// The default curve of a fan in the air. Nobody measured its rates.
+var defaultInlet = [][2]float64{{23, 0.2}, {41, 0.7}}
+
+const fanRises, fanFalls = 0.02, 0.005 // of full speed in a second
+
+// curves gives each fan its curve, and the default one to a fan that states none, unless it moves coolant alone.
+func (c *compiler) curves(k *deviceKind, s *inside.Spec, spec DeviceKind, fans []entry[Fan], parts index, at string) error {
+	moves := func(streams []inside.Stream, fan int) bool {
+		return slices.ContainsFunc(streams, func(one inside.Stream) bool {
+			return slices.ContainsFunc(one.Stages, func(t inside.Stage) bool { return slices.Contains(t.Movers, fan) })
+		})
+	}
+	var warmed []int
+	for i, p := range s.Parts {
+		if p.Body.Stores > 0 {
+			warmed = append(warmed, i)
+		}
+	}
+	k.curved = make([]bool, len(fans))
+	for i, f := range fans {
+		curve := f.spec.Curve
+		if curve == nil {
+			if !moves(s.Air, i) && moves(s.Coolant, i) {
+				continue
+			}
+			curve = &Curve{Inlet: defaultInlet}
+		}
+		lines, err := linesOf(*curve, s.Parts, k.limits, parts, warmed, f.spec.Curve == nil && f.spec.Supply == "")
+		if err != nil {
+			return fmt.Errorf("fans/%s/curve%w", f.name, err)
+		}
+		m := &s.Movers[i]
+		m.Curves, m.Rises, m.Falls, k.curved[i] = lines, fanRises, fanFalls, true
+		if curve.Rises != nil {
+			m.Rises = *curve.Rises
+		}
+		if curve.Falls != nil {
+			m.Falls = *curve.Falls
+		}
+	}
+	for _, name := range sorted(spec.Fans) {
+		names, _, err := expand(name)
+		if err != nil || spec.Fans[name].Curve != nil || !k.curved[slices.Index(k.fans, names[0])] {
+			continue
+		}
+		c.or(at+"/fans/"+name+"/curve/rises", nil, fanRises)
+		c.or(at+"/fans/"+name+"/curve/falls", nil, fanFalls)
+	}
+	return nil
+}
+
+// linesOf returns the curves of inside for one of a fan. followsAll says that it goes by each part that warms.
+func linesOf(c Curve, all []inside.Part, limits []float64, by index, warmed []int, followsAll bool) (out []inside.Curve,
+	err error) {
+	points := func(pairs [][2]float64) (out []inside.Point) {
+		for _, p := range pairs {
+			out = append(out, inside.Point{At: p[0], Speed: p[1]})
+		}
+		return out
+	}
+	if c.Inlet != nil {
+		out = append(out, inside.Curve{Of: inside.Inlet, Points: points(c.Inlet)})
+	}
+	var followed []int
+	for _, pattern := range c.Of {
+		names, _, err := expand(pattern)
+		if err != nil {
+			return nil, fmt.Errorf("/of: %w", err)
+		}
+		for _, name := range names {
+			i, err := by.find("part", name)
+			if err != nil {
+				return nil, fmt.Errorf("/of: %w", err)
+			}
+			if all[i].Body.Stores == 0 {
+				return nil, fmt.Errorf("/of: %s has no body", name)
+			}
+			followed = append(followed, i)
+		}
+	}
+	if c.Of == nil && (c.Parts != nil || followsAll) {
+		followed = warmed
+	}
+	for _, i := range followed {
+		line := points(c.Parts)
+		if c.Parts == nil {
+			line = inside.ByLimit(limits[i])
+		}
+		out = append(out, inside.Curve{Of: i, Points: line})
+	}
+	if out == nil {
+		return nil, errors.New(": it follows neither the inlet nor a part")
+	}
+	return out, nil
 }
 
 // stream returns a stream but for its flow, whose unit differs.

@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,10 +22,13 @@ import (
 	libclock "github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/libhootl/files/secret"
 	"github.com/sineferro/libhootl/net/tlscert"
+	"github.com/sineferro/libhootl/process/watch"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/sineferro/updraft/internal/api"
 	"github.com/sineferro/updraft/internal/host"
+	"github.com/sineferro/updraft/internal/link"
 	"github.com/sineferro/updraft/internal/podapi"
 )
 
@@ -38,6 +43,13 @@ type serveConfig struct {
 	podToken      string            // file
 	podCA         string            // file
 	podTimeout    time.Duration
+	links         []string // NAMES=ADDRESSES
+	linkToken     string   // file
+	linkCA        string   // file
+	linksFile     string
+	linkTimeout   time.Duration
+	manage        string // file
+	inventory     string // file
 }
 
 func serveCommand() *cobra.Command {
@@ -54,21 +66,15 @@ until then. The call takes the JSON that "roost plant NAME --json" prints.
 A plant that names pods can be worked out by several processes. Start one with --as-pod and no file for each pod, and then the
 hall, with the plant and --pod NAME=ADDRESS for each. Without --pod the plant is worked out here, whole.
 
+A device of the plant may be worked out by another program, a machine of tyto or "updraft device", which --link or
+--links names. A stepped plant waits for its linked devices at each step, and a free one never waits. "GET plant" says of
+each whether it is linked.
+
 It prints one line of JSON on stdout once it serves: api is the URL of the API, and tokenFile the file of its token, or
 token the token that was made for this run.`}
 	e, fl := &c.endpoint, cmd.Flags()
 	c.from.flag(cmd)
-	fl.StringVar(&e.Address, "listen", "127.0.0.1:0", "the address of the API: IP:PORT, or unix:/path for a socket of "+
-		"mode 0600. "+
-		"Without a certificate IP is of loopback, as the API is in plain text then")
-	fl.StringVar(&e.TokenFile, "token-file", "", "the file of the token, mode 0600, which is made if it is not there. "+
-		"Without it a token is made for this run")
-	fl.StringVar(&e.ReadTokenFile, "read-token-file", "", "a file of tokens that may only read")
-	fl.StringVar(&e.Cert, "cert", "", "the file of the certificate of the API, PEM, with those that lead to its root")
-	fl.StringVar(&e.Key, "key", "", "the file of the certificate's key, PEM")
-	fl.StringVar(&e.ClientCA, "client-ca", "", "the file of the CA that signs the clients' certificates, PEM")
-	fl.BoolVar(&e.InsecureFiles, "insecure-files", false,
-		"take the files of tokens and keys even if their group or others can read or write them")
+	endpointFlags(fl, e)
 	fl.BoolVar(&c.driven, "driven", false, "move only by the steps and lines of a parent")
 	fl.DurationVar(&c.parentTimeout, "parent-timeout", 10*time.Second,
 		"how long a driven plant hears nothing before it says that it has no parent")
@@ -80,30 +86,73 @@ token the token that was made for this run.`}
 	fl.StringVar(&c.podCA, "pod-ca", "", "the file of the CA that signs the certificates of pods at https addresses, PEM. "+
 		"Without it those are trusted that the system trusts")
 	fl.DurationVar(&c.podTimeout, "pod-timeout", 5*time.Second, "how long a pod may take to answer before it counts as lost")
+	fl.StringArrayVar(&c.links, "link", nil, "a device of the plant that another program has, as `NAMES=ADDRESSES`, "+
+		"as 'r1/n{1..8}=http://127.0.0.1:{9443..9450}'. It may be given again")
+	fl.StringVar(&c.linkToken, "link-token-file", "", "the file of the token that the devices of --link take, mode 0600")
+	fl.StringVar(&c.linkCA, "link-ca", "", "the file of the CA that signs the certificates of the devices of --link at https "+
+		"addresses, PEM. Without it those are trusted that the system trusts")
+	fl.StringVar(&c.linksFile, "links", "", "a file of links, each with its address, tokenFile and ca")
+	fl.DurationVar(&c.linkTimeout, "link-timeout", link.DefaultTimeout,
+		"how long a linked device may give no good answer before it counts as lost")
+	fl.StringVar(&c.manage, "manage", "", "a file that says which PDUs of the plant answer by Redfish or SNMP, at which "+
+		"addresses and to whom")
+	fl.StringVar(&c.inventory, "manage-inventory", "", "a file of mode 0600 to write the addresses, certificates and logins "+
+		"of the PDUs of --manage to")
 	fl.BoolVar(&c.graphql, "graphql", true, "answer questions in GraphQL about what hangs on what")
 	cmd.MarkFlagsRequiredTogether("cert", "key")
 	cmd.MarkFlagsRequiredTogether("pod", "pod-token-file")
-	for _, other := range []string{"pod", "pod-ca", "driven"} {
+	for _, other := range []string{"pod", "pod-ca", "driven", "link", "links"} {
 		cmd.MarkFlagsMutuallyExclusive("as-pod", other)
 	}
 	cmd.MarkFlagsMutuallyExclusive("as-pod", "roost")
+	cmd.MarkFlagsMutuallyExclusive("as-pod", "manage")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		if c.asPod && len(args) == 1 || len(args) == 0 && c.from.roost != "" {
 			return exitcode.Usagef("it takes --roost and a plant, or neither, and --as-pod takes neither")
+		}
+		if c.inventory != "" && c.manage == "" {
+			return exitcode.Usagef("--manage-inventory is of the PDUs of --manage")
 		}
 		return serve(cmd.Context(), c, args, cmd.OutOrStdout(), cmd.ErrOrStderr())
 	}
 	return cmd
 }
 
+// endpointFlags are the flags of where and to whom an API answers.
+func endpointFlags(fl *pflag.FlagSet, e *endpoint.Config) {
+	fl.StringVar(&e.Address, "listen", "127.0.0.1:0", "the address of the API: IP:PORT, or unix:/path for a socket of "+
+		"mode 0600. "+
+		"Without a certificate IP is of loopback, as the API is in plain text then")
+	fl.StringVar(&e.TokenFile, "token-file", "", "the file of the token, mode 0600, which is made if it is not there. "+
+		"Without it a token is made for this run")
+	fl.StringVar(&e.ReadTokenFile, "read-token-file", "", "a file of tokens that may only read")
+	fl.StringVar(&e.Cert, "cert", "", "the file of the certificate of the API, PEM, with those that lead to its root")
+	fl.StringVar(&e.Key, "key", "", "the file of the certificate's key, PEM")
+	fl.StringVar(&e.ClientCA, "client-ca", "", "the file of the CA that signs the clients' certificates, PEM")
+	fl.BoolVar(&e.InsecureFiles, "insecure-files", false,
+		"take the files of tokens and keys even if their group or others can read or write them")
+}
+
+// open opens the endpoint of an API.
+func open(e endpoint.Config) (*endpoint.Server, error) {
+	e.Profiles = watch.Profiles()
+	server, err := endpoint.Open(e)
+	if errors.Is(err, secret.ErrOpen) {
+		return nil, fmt.Errorf("%w, or give --insecure-files", err)
+	}
+	return server, err
+}
+
 func serve(ctx context.Context, c serveConfig, names []string, stdout, stderr io.Writer) error {
 	program.OutliveReaders()
-	if c.parentTimeout <= 0 || c.podTimeout <= 0 {
-		return exitcode.Usagef("--parent-timeout and --pod-timeout are more than 0")
+	if c.parentTimeout <= 0 || c.podTimeout <= 0 || c.linkTimeout <= 0 {
+		return exitcode.Usagef("--parent-timeout, --pod-timeout and --link-timeout are more than 0")
 	}
 	log := slog.New(slog.NewTextHandler(stderr, nil))
-	of := host.Config{Base: libclock.Real(), Driven: c.driven, ParentTimeout: c.parentTimeout, PodTimeout: c.podTimeout, Log: log}
+	of := host.Config{Base: libclock.Real(), Driven: c.driven, ParentTimeout: c.parentTimeout, PodTimeout: c.podTimeout, Log: log,
+		Managed: c.manage != ""}
 	run, answer := (func(context.Context))(nil), (func(context.Context, *endpoint.Server) error)(nil)
+	var faces *host.Host // whose PDUs --manage serves
 	if c.asPod {
 		p := host.NewPod(of)
 		run, answer = p.Run, func(ctx context.Context, at *endpoint.Server) error { return api.ServePod(ctx, at, p, log) }
@@ -112,19 +161,25 @@ func serve(ctx context.Context, c serveConfig, names []string, stdout, stderr io
 		if err != nil {
 			return err
 		}
-		run, answer = h.Run, func(ctx context.Context, at *endpoint.Server) error {
+		faces, run, answer = h, h.Run, func(ctx context.Context, at *endpoint.Server) error {
 			return api.Serve(ctx, at, h, log, c.graphql)
 		}
 	}
 	c.endpoint.Log = log
-	server, err := endpoint.Open(c.endpoint)
-	if errors.Is(err, secret.ErrOpen) {
-		return fmt.Errorf("%w, or give --insecure-files", err)
-	} else if err != nil {
+	server, err := open(c.endpoint)
+	if err != nil {
 		return err
 	}
 	defer server.Close()
 	ctx, cancel := context.WithCancel(ctx)
+	if c.manage != "" {
+		served, err := managed(ctx, c, faces, log)
+		if err != nil {
+			cancel()
+			return err
+		}
+		defer func() { cancel(); served() }()
+	}
 	stepped := make(chan struct{})
 	defer func() { cancel(); <-stepped }()
 	go func() {
@@ -158,15 +213,20 @@ func podCA(c serveConfig) (*tls.Config, error) {
 
 // plantOf is a host of the plant that names has, or of none.
 func plantOf(ctx context.Context, c serveConfig, of host.Config, names []string) (*host.Host, error) {
+	links, err := dialLinks(c)
+	if err != nil {
+		return nil, exitcode.Usage.Of(err)
+	}
+	of.Links, of.LinkTimeout = links, c.linkTimeout
 	name := "no plant"
 	if len(names) == 1 {
 		name = names[0]
-		l, err := c.from.read(name, nil)
+		l, err := c.from.read(name, nil, slices.Sorted(maps.Keys(links))...)
 		if err != nil {
 			return nil, err
 		}
 		of.Plant = &l.built.Plant
-		of.Filled = l.filled
+		of.Filled, of.From = l.filled, l.resolved
 	}
 	if len(c.pods) > 0 {
 		of.Pods = map[string]host.PodServer{}

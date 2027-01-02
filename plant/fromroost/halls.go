@@ -21,16 +21,22 @@ func (b *builder) halls() error {
 			return refused(at, "the hall says nothing of its air")
 		}
 		air := h.Room.Physics
-		room := plant.Room{Origin: origin(air.From), Volume: air.Volume, Structure: plant.Structure(air.Structure),
-			Floor: plenum(air.Floor), Ceiling: plenum(air.Ceiling), Push: h.Push, DewPoint: new(h.DewPoint),
+		room := plant.Room{Origin: origin(air.From), Volume: air.Volume, Layers: air.Layers,
+			Stack:     air.Stack,
+			Structure: plant.Structure(air.Structure),
+			Floor:     plenum(air.Floor), Ceiling: plenum(air.Ceiling), Push: h.Push, DewPoint: new(h.DewPoint),
 			Aisles: map[string]plant.Aisle{}, AirHandlers: map[string]plant.AirHandler{}}
 		b.places["/rooms/"+name] = "/halls/" + name
 		b.places["/rooms/"+name+"/aisles"] = at + "/aisles"
 		for _, a := range air.Aisles {
 			kind := name + "/" + a.Name
-			aisles[kind] = plant.AisleKind{Origin: origin(air.From), Leak: airflow(a.Leak), Opening: airflow(a.Opening)}
+			made := plant.AisleKind{Origin: origin(air.From), Leak: airflow(a.Leak), Opening: airflow(a.Opening)}
+			if a.Holds > 0 {
+				made.Holds = new(a.Holds)
+			}
+			aisles[kind] = made
 			b.places["/kinds/aisles/"+kind] = at + "/aisles/" + a.Name
-			room.Aisles[a.Name] = plant.Aisle{Kind: kind, Side: a.Holds, Contained: a.Contained, Volume: a.Volume}
+			room.Aisles[a.Name] = plant.Aisle{Kind: kind, Side: a.Side, Contained: a.Contained, Volume: a.Volume}
 		}
 		for unit, u := range h.AirHandlers {
 			to := plant.AirHandler{Kind: u.Kind, Set: u.Set, Speed: new(u.Speed), Feed: u.Feed, Loop: u.Loop}
@@ -94,6 +100,31 @@ func (b *builder) pods() error {
 		}
 	}
 	return nil
+}
+
+// idleHeights takes out of the kinds of air handlers the heights that count in no hall, as a plenum is on that side of all
+// that have one of the kind, and returns their places. The roost fills them in whatever the hall.
+func (b *builder) idleHeights() map[string]bool {
+	draws, blows := map[string]bool{}, map[string]bool{}
+	for _, room := range b.out.Rooms {
+		for _, u := range room.AirHandlers {
+			if room.Layers > 1 {
+				draws[u.Kind] = draws[u.Kind] || room.Ceiling == nil
+				blows[u.Kind] = blows[u.Kind] || room.Floor == nil
+			}
+		}
+	}
+	idle := map[string]bool{}
+	for name, kind := range b.out.Kinds.AirHandlers {
+		if !draws[name] {
+			kind.Draws, idle["/kinds/airHandlers/"+name+"/draws"] = nil, true
+		}
+		if !blows[name] {
+			kind.Blows, idle["/kinds/airHandlers/"+name+"/blows"] = nil, true
+		}
+		b.out.Kinds.AirHandlers[name] = kind
+	}
+	return idle
 }
 
 func plenum(p *layoutfile.Plenum) *plant.Plenum {

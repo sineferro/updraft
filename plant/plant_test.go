@@ -58,11 +58,12 @@ func coil() Exchanger { return Exchanger{UA: 60e3, Flow: 4, Water: 500} }
 func aHall(rows int, contained, door string) Plant {
 	p := Plant{
 		Kinds: Kinds{
-			Breakers:    map[string]BreakerKind{"row": {Points: curve}},
-			Devices:     map[string]DeviceKind{"server": server(), "tray": tray()},
-			Racks:       map[string]RackKind{"rack": {Leak: new(0.016), Gap: 0.003, HotShare: new(0.1)}},
-			Aisles:      map[string]AisleKind{"doors": {Leak: 0.05, Opening: 3}},
-			AirHandlers: map[string]AirHandlerKind{"crah": {Flow: 9, Fan: 4000, Coil: coil(), Passes: 100}},
+			Breakers: map[string]BreakerKind{"row": {Points: curve}},
+			Devices:  map[string]DeviceKind{"server": server(), "tray": tray()},
+			Racks:    map[string]RackKind{"rack": {Leak: new(0.016), Gap: 0.003, HotShare: new(0.1)}},
+			Aisles:   map[string]AisleKind{"doors": {Leak: 0.05, Opening: 3}},
+			AirHandlers: map[string]AirHandlerKind{"crah": {Flow: 9, Fan: 4000, Coil: coil(), Passes: 100,
+				Stores: new(0.), Ramp: new(0.)}},
 			Doors: map[string]DoorKind{"passive": {Coil: Exchanger{UA: 1925, Flow: 1.11, Water: 40}, Stores: 50e3,
 				Drag: [2]float64{2.5, 6.8}, Passes: 6}},
 			Loops: map[string]LoopKind{"cdu": {Coolant: "water", Volume: 300, Pumps: 2, Pump: Pump{Head: 200, Falls: 100, At: 400,
@@ -85,7 +86,7 @@ func aHall(rows int, contained, door string) Plant {
 	for row := range rows {
 		n := digits(row + 1)
 		r := Rack{Kind: "rack", Room: "hall", Cold: "c" + n, Hot: "h" + n, Devices: map[string]Device{
-			"n{1..10}": {Kind: "server", Feeds: []string{"a" + n, "b" + n}, Load: new(0.6)}}}
+			"n{1..10}": {Kind: "server", Feeds: []string{"a" + n, "b" + n}, Load: new(0.6), Speed: new(1.0)}}}
 		if door != "" {
 			r.Door, r.DoorLoop = door, "cdu"
 		}
@@ -150,7 +151,7 @@ func TestAtRestTheHeatLeavesAsItCame(t *testing.T) {
 	for _, contained := range []string{"", "cold", "hot"} {
 		for _, door := range []string{"", "passive"} {
 			p := aHall(2, contained, door)
-			p.Devices = map[string]Device{"box": {Kind: "server", Room: "hall", Feeds: []string{"a1", "b1"}}}
+			p.Devices = map[string]Device{"box": {Kind: "server", Room: "hall", Feeds: []string{"a1", "b1"}, Speed: new(1.0)}}
 			m := model(t, p)
 			s, out := rest(t, m)
 			in, leaves := 0.0, 0.0
@@ -203,7 +204,7 @@ func TestABreakerOpensAtItsInstant(t *testing.T) {
 		t.Fatalf("it opens after %v s", opens)
 	}
 	s, out := step(t, m, act(t, m, s, Act{Do: FeedOff, Of: "a"}), 200)
-	want := []Event{{opens, BreakerOpened, "b"}, {opens, DeviceDark, "d"}, {opens, DeviceDark, "other"}}
+	want := []Event{{opens, BreakerOpened, "b", 0}, {opens, DeviceDark, "d", 0}, {opens, DeviceDark, "other", 0}}
 	if len(out.Events) != 3 || !slices.EqualFunc(out.Events, want, func(a, b Event) bool {
 		return a.What == b.What && a.Of == b.Of && math.Abs(a.At-b.At) < 1e-6
 	}) {
@@ -232,7 +233,7 @@ func TestClosedWhileHot(t *testing.T) {
 	s.Feeds.Breakers[1].Heat = [2]float64{10, 10} // as after a short circuit
 	s = act(t, m, s, Act{Do: BreakerClose, Of: "b"})
 	next, out := step(t, m, s, 5)
-	if len(out.Events) == 0 || out.Events[0] != (Event{100, BreakerOpened, "b"}) || m.Seconds(next) != 105 || !(hot > 0) {
+	if len(out.Events) == 0 || out.Events[0] != (Event{100, BreakerOpened, "b", 0}) || m.Seconds(next) != 105 || !(hot > 0) {
 		t.Errorf("events are %v at %v", out.Events, m.Seconds(next))
 	}
 }
@@ -429,6 +430,11 @@ func TestADeviceFromOutside(t *testing.T) {
 		r := p.Racks["r1-{1..10}"]
 		r.Devices = map[string]Device{"n{1..9}": r.Devices["n{1..10}"], "x": {Kind: "probe", Feeds: []string{"a1"},
 			Loops: []string{"cdu"}}}
+		if !kind.Outside {
+			x := r.Devices["x"]
+			x.Speed = new(1.0)
+			r.Devices["x"] = x
+		}
 		p.Racks["r1-{1..10}"] = r
 		return p
 	}
@@ -540,10 +546,12 @@ func TestFilledAndOrigins(t *testing.T) {
 	want := map[string]float64{"/step": 1, "/kinds/racks/rack/hotShare": 0.2, "/kinds/breakers/row/testedFrom/0": 0,
 		"/kinds/breakers/row/testedFrom/1": 1, "/kinds/devices/server/line": 0.6, "/kinds/devices/server/air/0/exponent": 0.33,
 		"/kinds/devices/server/air/0/walls": 0.7, "/kinds/devices/server/air/0/chassis": 0.4,
-		"/kinds/devices/server/air/0/hole": 0.5, "/kinds/devices/server/parts/cpu/clockExponent": 2,
+		"/kinds/devices/server/air/0/hole":                 0.5,
+		"/kinds/devices/server/fans/fan{1..2}/curve/rises": 0.02, "/kinds/devices/server/fans/fan{1..2}/curve/falls": 0.005,
+		"/kinds/devices/server/parts/cpu/clockExponent":       2,
 		"/kinds/devices/server/parts/gpu{1..2}/clockExponent": 2, "/kinds/airHandlers/crah/coil/exponent": 0.7,
 		"/kinds/airHandlers/crah/coil/waterExponent": 0.7, "/kinds/airHandlers/crah/coil/waterPart": 0.5,
-		"/rooms/hall/dewPoint": 10, "/rooms/hall/airHandlers/crah{1..1}/speed": 1, "/racks/r1-{1..10}/devices/n{1..10}/speed": 1}
+		"/rooms/hall/dewPoint": 10, "/rooms/hall/airHandlers/crah{1..1}/speed": 1}
 	if !reflect.DeepEqual(filled, want) {
 		t.Errorf("filled in are %v, want %v", filled, want)
 	}
@@ -622,6 +630,8 @@ func TestActs(t *testing.T) {
 		{Act{FanOff, "r1-1/n1/fan1", nil}, []Act{{FanOn, "r1-1/n1/fan1", nil}},
 			func(_ State, o Output) float64 { return o.Devices[n1].Out.Speed }, false},
 		{Act{FanSpeed, "r1-1/n1", new(0.5)}, []Act{{FanSpeed, "r1-1/n1", new(1.)}},
+			func(_ State, o Output) float64 { return o.Devices[n1].Out.Speed }, false},
+		{Act{FanCurve, "r1-1/n1", nil}, []Act{{FanSpeed, "r1-1/n1", new(1.)}},
 			func(_ State, o Output) float64 { return o.Devices[n1].Out.Speed }, false},
 		{Act{PumpsRun, "cdu", new(1.)}, []Act{{PumpsRun, "cdu", new(2.)}}, func(_ State,
 			o Output) float64 {
@@ -952,7 +962,7 @@ func TestFeedsOnWhichNothingHangs(t *testing.T) {
 	l := p.Loops["cdu"]
 	l.Feeds = []string{"a1", "pump"}
 	p.Loops["cdu"] = l
-	p.Devices = map[string]Device{"alone": {Kind: "server", Room: "hall", Feeds: []string{"cord", "a1"}}}
+	p.Devices = map[string]Device{"alone": {Kind: "server", Room: "hall", Feeds: []string{"cord", "a1"}, Speed: new(1.0)}}
 	if got, want := model(t, p).Unused(), []string{"before-x", "x1", "x2"}; !slices.Equal(got, want) {
 		t.Errorf("nothing hangs on %q, want %q", got, want)
 	}
@@ -1017,6 +1027,8 @@ func TestStates(t *testing.T) {
 		"bodies":       func(s *State) { s.Devices[3].Inside.Parts = nil },
 		"aisles":       func(s *State) { s.Rooms[0].Air.Aisles = nil },
 		"opened":       func(s *State) { s.Rooms[0].Opened = nil },
+		"gave":         func(s *State) { s.Rooms[0].Gave = nil },
+		"gave, shut":   func(s *State) { s.Rooms[0].Gave[0] = 5 },
 		"air handlers": func(s *State) { s.Rooms[0].AirHandlers = nil },
 		"doors":        func(s *State) { s.Rooms[0].Doors = nil },
 		"metal":        func(s *State) { s.Rooms[0].Air.Doors = nil },
@@ -1080,7 +1092,7 @@ func TestWithoutAisles(t *testing.T) {
 	r := p.Racks["r1-{1..10}"]
 	r.Cold, r.Hot = "", ""
 	p.Racks["r1-{1..10}"] = r
-	p.Devices = map[string]Device{"alone": {Kind: "server", Feeds: []string{"a1", "b1"}, Air: new(30.)}}
+	p.Devices = map[string]Device{"alone": {Kind: "server", Feeds: []string{"a1", "b1"}, Air: new(30.), Speed: new(1.0)}}
 	m := model(t, p)
 	if m.racks[0].kind.Cold != room.Open {
 		t.Error("it is in an aisle")

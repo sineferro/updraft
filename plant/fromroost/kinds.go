@@ -31,8 +31,11 @@ func exchanger(e layoutfile.Exchanger, flow float64) plant.Exchanger {
 }
 
 func airHandlerKind(v plantfile.AirHandlerKind) plant.AirHandlerKind {
-	return plant.AirHandlerKind{Origin: origin(v.From), Flow: airflow(v.Flow), Standing: airflow(v.Standing), Fan: v.Fan,
-		Coil: exchanger(v.Coil, airflow(v.Coil.Flow)), Passes: v.Passes}
+	to := plant.AirHandlerKind{Origin: origin(v.From), Flow: airflow(v.Flow), Standing: airflow(v.Standing), Fan: v.Fan,
+		Coil: exchanger(v.Coil, airflow(v.Coil.Flow)), Passes: v.Passes, Ramp: new(v.Ramp),
+		Draws: new(v.Draws), Blows: new(v.Blows)}
+	to.Stores = new(v.Stores)
+	return to
 }
 
 func drop(d *layoutfile.Drop) *plant.Drop {
@@ -50,7 +53,7 @@ func loopKind(v plantfile.LoopKind) plant.LoopKind {
 		to.Exchanger = exchanger(*v.Exchanger, v.Exchanger.Flow)
 	}
 	if c := v.Chillers; c != nil {
-		to.Chillers = &plant.Chillers{Number: c.Number, Watts: c.Watts, COP: c.COP, Restart: new(c.Restart)}
+		to.Chillers = &plant.Chillers{Number: c.Number, Watts: c.Watts, COP: c.COP, Restart: new(c.Restart), Ramp: new(c.Ramp)}
 	}
 	return to
 }

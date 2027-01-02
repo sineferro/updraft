@@ -260,9 +260,11 @@ func (c *carrying) rooms(had, now []RoomNames) {
 		from := c.from.Rooms[j]
 		c.add(of, func(to *State) {
 			air := &to.Rooms[i].Air
-			aisles, doors := air.Aisles, air.Doors
+			own, n := *air, len(air.Layers())
 			*air, to.Rooms[i].OutOfRange = from.Air, from.OutOfRange
-			air.Aisles, air.Doors = aisles, doors
+			air.Aisles, air.Doors, air.Metal, air.Speeds = own.Aisles, own.Doors, own.Metal, own.Speeds
+			air.Above, air.StructureAbove = byHeight(from.Air.Above, from.Air.Room, n),
+				byHeight(from.Air.StructureAbove, from.Air.Structure, n)
 		})
 		c.aisles(i, now[i], had[j], from)
 		c.pair("air handler", within(now[i].Name, now[i].AirHandlers), within(now[i].Name, had[j].AirHandlers),
@@ -276,6 +278,8 @@ func (c *carrying) rooms(had, now []RoomNames) {
 						is.Water = to.Rooms[i].AirHandlers[a].Water
 					}
 					to.Rooms[i].AirHandlers[a] = is
+					lend(to.Rooms[i].Air.Metal, from.Air.Metal, a, b)
+					lend(to.Rooms[i].Air.Speeds, from.Air.Speeds, a, b)
 				})
 			})
 		c.pair("rack", now[i].Racks, had[j].Racks, func(of string, a, b int, same bool) {
@@ -297,12 +301,30 @@ func (c *carrying) aisles(i int, now, had RoomNames, from RoomState) {
 			c.other(of)
 		}
 		c.add(of, func(to *State) {
-			lend(to.Rooms[i].Air.Aisles, from.Air.Aisles, a, b)
+			n, had := len(to.Rooms[i].Air.Layers()), len(from.Air.Layers())
+			for l := range n {
+				lend(to.Rooms[i].Air.Aisles, from.Air.Aisles, a*n+l, b*had+l*had/n)
+			}
 			if same {
 				lend(to.Rooms[i].Opened, from.Opened, a, b)
+				lend(to.Rooms[i].Gave, from.Gave, a, b)
 			}
 		})
 	})
+}
+
+// byHeight gives a room of n layers what is above its bottom one, from a room whose bottom is first and that may have
+// another count: each layer takes that at its height.
+func byHeight(above []float64, first float64, n int) (to []float64) {
+	had := len(above) + 1
+	for l := 1; l < n; l++ {
+		if at := l * had / n; at == 0 {
+			to = append(to, first)
+		} else {
+			to = append(to, above[at-1])
+		}
+	}
+	return to
 }
 
 // within is the names of what is in a room, as the acts have them.
@@ -324,6 +346,7 @@ func (c *carrying) settle(s State, parts []piece) State {
 	for i := range next.Rooms {
 		air := &next.Rooms[i].Air
 		air.Aisles, air.Doors = slices.Clone(air.Aisles), slices.Clone(air.Doors)
+		air.Metal, air.Speeds = slices.Clone(air.Metal), slices.Clone(air.Speeds)
 	}
 	for _, one := range parts {
 		one.put(&next)

@@ -9,7 +9,8 @@ stand-ins](../stand-ins.md), and [a guide](../containment-and-doors.md) shows wh
 Temperatures are in C, differences in K, flows V in m3/s, pressures in Pa, heat in W. K = 1206 V is what a flow of air carries,
 W/K. That holds at 20 C, and falls by 1 % for each 3 K. Moisture and the rise of warm air are left out.
 
-A hall is a few **zones** of mixed air: the open room, each aisle, a floor that supplies and a ceiling that takes back. Between
+A hall is a few **zones** of mixed air: the open room, each layer of each aisle, a floor that supplies and a ceiling that takes
+back. Between
 them air passes machines, gaps, tiles and doors. First all flows are settled, then all temperatures.
 
 ## Flows
@@ -17,6 +18,14 @@ them air passes machines, gaps, tiles and doors. First all flows are settled, th
 Package `room`, file `room/flows.go`. A **push** is a pressure that helps the machines: that of a cold aisle or of the floor above
 the room, that of a hot aisle or of the ceiling below it. So a hot aisle contained under a ceiling is the same equation as a cold
 one over a floor, and a **chimney** is a contained hot aisle of one rack.
+
+A push is what the equations use. What a plant tells is the **pressure against the open room**, above 0 where it is higher: of a
+cold aisle and of the floor that is the push, and of a hot aisle and of the ceiling the push with the sign turned. So a closed hot
+aisle whose units take less than the machines give is above 0, and a closed cold one that gets too little is below 0. The status
+has `floorPressure` and `ceilingPressure` of a room with that plenum, `pressure` of each aisle, of a rack `drop`, the pressure of
+its front less that of its back, and `leaks`, what passes it but not through its machines, from front to back. A device is told as
+`backwards` where more than 1 % of its full air goes through it the other way. All are of whole aisles and plenums, and not by
+layer.
 
 ### R1. A machine
 
@@ -53,6 +62,9 @@ units move a flow that no pressure changes, as far as they hold it (`UnitsPush`)
   push would do, and it is that of its plenum.
 - **It holds** for a push that is the same all along an aisle. [2] and [16] saw that it is not.
 - **No aisle on either side of a rack may be contained together with the other**, so that each search has one unknown.
+
+A containment that gives way is not part of these. Where a file says what an aisle holds, `plant` compares the size of
+p - p_a with it at the end of a step, and from the next one on the aisle is open, which is p_a = 0. Ours.
 
 ### R4. A rack with a door
 
@@ -115,7 +127,8 @@ zone, whatever fails.
   The error is of the first order: 1 s against 0.1 s differs by less than 0.25 K 20 s after half of the units stopped, and by less
   than 0.1 K after 200 s.
 - **Air handlers** give what comes to them, cooled to their set point or as far as their coil can (X1 and X2 in
-  [loops](loop.md)). They never warm it. Air that is drawn forward through a unit that stands still crosses its coil.
+  [loops](loop.md)). Warm metal of a coil never warms it further than it came in. Air that is drawn forward through a unit that
+  stands still crosses its coil. The metal of the coil and the ramp of the fan are in R7.
 - **The four numbers of what stores heat are known for no room but one**, and there they are a fit: 15.2 MJ/K and 15.4 kW/K in the
   room and 5.6 MJ/K and 77 kW/K where the supply passes, for 215 m2 [9]. For any other hall they are invented. See
   [below](#what-the-supply-stores-which-data-fit-it-and-which-test-it).
@@ -129,13 +142,13 @@ zone, whatever fails.
   `State` goes on, so that heat is kept. The half is ours. All 12 missed times of [10] are marked, and no other row of the
   two laboratories is while a unit or the floor feeds the aisle.
 
-### R7. The coil of a door
+### R7. The coil of a door and of an air handler
 
     C_d dT_d/dt = g_a (T_x - T_d) - g_w (T_d - T_w)
     T_o = T_x - (1 - beta) g_a (T_x - T_d) / K,    heat to the water = g_w (T_d - T_w)
     g_a = K (1 - exp(-UA_a / K)),    1 / g_w = 1 / (e K_min) - 1 / g_a
 
-`Door.pass` in `room/door.go`, and `Exchanger.Halves`. T_d is its metal with the water in it, C_d (`Stores`) what they store,
+`passage` in `room/coil.go`, and `Exchanger.Halves`. T_d is its metal with the water in it, C_d (`Stores`) what they store,
 T_w the water that comes. Below 0.1 % of the coil's rated air g_w goes over to what it is with no air, UA's water side alone,
 without a jump. K is of the air that passes the coil, 1 - beta of all (`Bypass`). K_min is the lesser of that and of the
 water's, and e is X1's, so at rest a door is just its exchanger. UA_a is the conductance of its air side alone.
@@ -144,6 +157,26 @@ water's, and e is X1's, so at rest a door is just its exchanger. UA_a is the con
 - **Water stopped:** g_w = 0, and the metal goes to T_x. **Open:** beta = 1 and no drag. **Fans stopped:** the drag stays.
 - **It holds** for a dry coil: keep the water above the dew point. Water in the door that stands is mixed with the metal.
 - **Compared with** one door whose water stopped [13]: C_d = 50 kJ/K was fitted to all seven points.
+
+An air handler (`Unit`) with `Stores` has the same metal, all of its air through it, and a valve that holds a set point:
+
+    full(T_in) = T_o with the water,   shut(T_in) = T_o with g_w = 0
+    leaves = min(shut(T_in), max(T_set, full(T_in))),   at T_set:  T_d' = T_in - K (T_in - T_set) / g_a
+    heat to the water = K (T_in - leaves) - C_d (T_d' - T_d) / h
+
+T_in is what it draws, warmed by its fan, T_d' the metal at the end of the step. On `full` and `shut` T_d' is that of the
+equation above. With the valve part open T_d' is the metal that gives the set point. So heat is kept on all three lines, and at
+rest C_d cancels. `handling` in `room/coil.go`.
+
+- **From:** ours. The valve is ideal: it has no time of its own.
+- **No air forward:** the metal stays as it is, and no water takes from it. Air that goes back through a unit that stands does
+  not meet it.
+- **Without `Stores`** the coil is there at once, as X2 has it.
+- **Nobody measured `Stores` or `Ramp` of an air handler** that we know of: they are invented.
+
+A fan with a `Ramp` of r seconds goes to what it is set at by at most h / r in a step, and to 0 when it is off or has no power.
+Flow and watts go by the speed at the end of the step, and it draws nothing while it runs out. Without `Ramp` it is there at
+once. **From:** ours, a straight line. `Model.speeds`.
 
 ### R8. Two measures
 
@@ -174,18 +207,135 @@ nothing.
 A straight line in place of the curve is not enough: where all fans of a hall stop at once it took six steps to come to rest
 and left inlets 3 K off.
 
-**Open aisles and racks on the open floor** need no curve, as no pressure hangs on them. For the room, and for each aisle that
-is the hall's, a pod tells what comes into it, `Q_in` at a mean temperature, and what it takes out, `Q_out`. The hall adds to
-the balance of that zone
+**Open aisles and racks on the open floor** need no curve, as no pressure hangs on them. For each layer of the room, and of
+each aisle that is the hall's, a pod tells what comes into it, `Q_in` at a mean temperature, and what it takes out, `Q_out`. The
+hall adds to the balance of that zone
 
     rho c_p Q_in (T_in - T),    and Q_in - Q_out to its air,
 
-and answers with its temperature `T` at the end of the step. Where the share of hot air goes by the mix (R4), it also answers
-with what the floor supplies there as a part of what all machines at the aisle take in.
+and answers with its temperature `T` at the end of the step. The hall alone moves air up in the room and in the shared aisles
+(R11), mixes still air there, and has the structure and the units. Of `Q_in` a pod also says what is still air that the top of
+its own open aisle changes with the room, as that passes no layer. Over all these layers `Q_in - Q_out` adds up to what comes
+through the tiles, `Q`. Where the hall finds another `Q` than the pod reckoned with, the difference goes into the room: over
+the top of an open aisle, and into all layers alike through the gaps of a closed one. `Model.fix`, `Port.supplying`,
+`Model.beside`. Where the share of hot air goes by the mix (R4), it also answers with what the floor supplies there as a part
+of what all machines at the aisle take in.
 
 What is left apart at the end of a step is not lost. The pod keeps the difference between the heat that it gave and the heat
 that the hall reckoned with, and tells it in J beside the heat of the next step, W. The hall takes it over that step, once. The
 same holds for the heat that it gives to a loop.
+
+## Layers
+
+The air of each aisle and of the open room may have `Layers`, up to 8, one above the other and all with as much air; 0 and 1 are
+the one temperature of the equations above. The space behind the machines of a rack has the same layers. `w(i, l)` is the
+part of machine i that is in layer l (`Machine.Layers`), 1 / L in each for one of no known place. The flows in all are those of
+R1 to R4. All of this is **ours**.
+
+**Heights in a plant.** All layers of a hall are as high: the hall is as high as its highest rack in rack units of 44.45 mm, or
+42 units with none, and layer l has the units above (l - 1) U / L up to l U / L. A rack has 42 units unless its kind says
+otherwise, or its highest device stands higher. A device has `w` by the units that it takes, and one of no known unit 1 / L. An
+air handler draws from and blows into the layer of its `draws` and `blows`, mm above the floor that the racks stand on, 2000
+and 300 if left out, both invented: `min(L - 1, floor(z L / (44.45 U)))` counted from 0. A device with parts in several layers
+is told the air of each with its share (`edge.Air.Layers`). `Model.heights`.
+
+### R10. Machines by layer
+
+A machine takes f w(i, l) from layer l of its cold side and gives its exhaust heat in the same parts. Its inlet is
+`sum of w(i, l) T_in(l)`. A side without an aisle is the open room, by its layers. `Model.racks`.
+
+### R11. Up an aisle
+
+| Flow | Layer of the aisle | Layer of the room |
+|---|---|---|
+| supplied from the floor into a cold aisle | bottom | bottom, in a hall without a floor |
+| drawn from a hot aisle, into the ceiling or the room | top | top |
+| leaks past the machines of a rack | each 1 / L | the same, where that side is the room |
+| to and from the room: open cold aisle with tiles, and any open hot one | top: it goes over the top | top |
+| to and from the room: open cold aisle without tiles | each what it lacks: air comes along the floor | the same layer |
+| to and from the room: closed aisle | each 1 / L: its gaps | the same layer |
+
+What a layer then has too much goes up: `up(l) = up(l-1) + gains(l)`, downwards below 0. Two layers of one place, one above the
+other, also change `max(0, V / L / 600 - min(I(l), I(l+1)))` of air with each other, I the air that comes into a layer, and the
+top of an open aisle `max(0, V / L / 600 - I(L))` with the top of the room. So still air evens out: a closed aisle by a factor of
+e in 600 s, and three layers of an open one, of which only the top meets the room, in some 3000 s. `Model.aisle`, `Model.room`.
+
+### R12. Behind the machines of a rack
+
+Each layer behind a rack is mixed air that stores nothing. Into it come the machines that blow forward, each by w(i, l), with
+the mean of their inlet and their exhaust heat in the same parts; leaks, 1 / L each; and, where the back sucks, air of its layer
+of the hot side. With `n(l)` what comes in less what goes back through machines and leaks there, and Q what passes the back:
+
+    gives(l) = Q max(s n(l), 0) / sum of max(s n, 0),   s the sign of Q
+    up(l)    = up(l-1) + n(l) - gives(l),   downwards below 0
+
+Where all alike, nothing goes up or down and each layer blows out what it took. Each pair of layers has air one way only, so
+the layers are solved one after the other. A layer to which nothing comes has the temperature of its layer of the hot side, and
+the heat of machines that stand there goes there. A door takes one coil's heat from the mean, and each layer leaves it at
+`keeps T(l) + adds`, so its heat is that of a rack without layers. The push of a rack is one, as before. `Behind` and `Out` of a
+rack are the means by what each layer gives. The inlet sensor of a machine reads toward the air behind its layers.
+`Model.racks`, `Model.heights`.
+
+### R13. Round the row
+
+The part R of what a rack breathes (R5) comes from the **top** layer of its hot side. It falls on the highest layers first: with
+Q = R V of what the machines take in all, from the top down a layer takes `q(l) = min(Q left, f(l))` of the f(l) that its machines
+take, and its share is q(l) / f(l). So the mean is R, as published for a rack, and with R = 0.1 and even machines in three layers
+the top breathes 0.3 of hot air and the others none. **Simulated** inlets have that form, cold up to a height and then a sharp
+step. It counts where no aisle beside the rack is closed, also where both sides are the room. `Model.fromTheTop`.
+
+### R14. The open room
+
+| | Layer of the room |
+|---|---|
+| units that draw from the room (no ceiling) | `Unit.Draws` |
+| units that blow into the room (no floor) | `Unit.Blows` |
+| a unit that stands, through which air goes backwards | the same two, the other way; the heat of its fan where it draws |
+| what the floor leaks | bottom |
+| what the ceiling sucks in through its gaps, or gives | top |
+| heat that is given to the room (`Input.Heat`) | top |
+| `Shed` of a machine in a rack, less what R16 passes up | top |
+| `Structure` | each layer touches a body of its own, with 1 / L of what it stores and passes |
+| `Supply` without a floor | bottom |
+
+Then `up` and still air as in R11, after all other zones have met the room. All flows of a hall add to 0, so nothing is left at
+its top. `Model.room`.
+
+### R16. From a device to the one above it
+
+Of what a machine sheds past its stream in a step, `Shed`, the part k goes into the air of the machine right above it, and the
+rest into the room as R14 has it. k is the `stack` of the hall, and is invented. A machine takes the heat along with its air, so
+below 10 % of its full air, which is invented too, it takes less of it, in proportion to its flow V:
+
+    k' = k min(1, V(above) / (0.1 full(above)))
+    T_in = T_in by R10 and R13 + k' Shed(below) / (c V(above))
+
+and leaves behind the rack as much warmer. So the rise is never more than k Shed / (c 0.1 full), and fans that start or stop
+make no jump. Right above is the next one in the same rack with no free rack unit between. All goes to the room where there is no
+such machine, and where it stands or is blown through backwards. A `Shed` below 0 passes nothing up. No heat is made or lost.
+What came from below goes on with the stream and not with `Shed`, so a stack does not add it up. The temperatures that are told
+of a rack are those of its layers, without it. `Model.risen`.
+
+### R15. Units that draw at different heights
+
+All that units give is one mean m, which comes into the floor, or into the layers of the room by the flow that is blown there.
+So each zone is `still(z) + follows(z) m`, and wanted is the m with
+
+    m = sum of c_i out_i(still(z(i)) + follows(z(i)) m) / sum of c_i
+
+z(i) is the zone that unit i draws from. The right side is made of straight lines, never falls and rises by less than 1, so there
+is one m, found piece by piece as in R6. The return of a unit is the temperature of its zone. Where all draw from one zone, this
+is R6. `exchanger.SettleApart`.
+
+- **No force of buoyancy.** That warm air rises is only in where air comes and goes.
+- **The ten minutes** of still air are invented.
+- **Cold air over the top** of an aisle with too much supply goes into the top of the room, and does not sink there. The balance
+  is right, and the room is then somewhat too cold above and too warm below.
+- **Still layers of the room.** Where a floor leaks little into a large room, the ten minutes of still air alone say how cold it
+  is near the ground.
+- **Heat that no stream carries** goes into the top layer of the room, wherever it is given off. There is no force of buoyancy
+  here, and in a layer that little air passes it would else gather to temperatures that no hall has.
+- **The layer of a unit** is all that is known of where it draws and blows.
 
 ## Compared with what others published
 
@@ -278,7 +428,8 @@ T_w + dT (1/e - 1) with the e of [14] gives ours.
 ## What speaks against it
 
 - **No loss of all supply to a closed aisle**, see R6. What it says there is not told as an answer.
-- One temperature for an aisle. End of row and top of rack do not come out of it, and sources differ even on which is hotter.
+- One temperature for each height of an aisle or of the room. End of row does not come out of it, and sources differ even on
+  which is hotter, the end of a row or the top of a rack.
   Where one of two units was lost, places in front of one row came to differ by 12 K (measured) [11]. In a large cloud racks of a
   row differed by up to 2 K, and rows by up to 1 K [12] (measured, preprint).
 - What was measured of a loss is from two laboratories with one aisle each: 16 racks of some 5 kW [9], [10], and 8 cabinets of 6

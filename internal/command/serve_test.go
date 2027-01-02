@@ -61,7 +61,7 @@ func TestServe(t *testing.T) {
 	}
 }
 
-func readToken(t *testing.T, path string) string {
+func readToken(t testing.TB, path string) string {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Error(err)
@@ -101,7 +101,7 @@ func serving(t *testing.T, args ...string) string {
 }
 
 // running is serving with all arguments given.
-func running(t *testing.T, args []string) string {
+func running(t testing.TB, args []string) string {
 	t.Helper()
 	out, in := io.Pipe()
 	ctx, cancel := context.WithCancel(context.Background())

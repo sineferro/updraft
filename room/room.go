@@ -22,8 +22,16 @@ import (
 // Open is the side of a rack that stands in no aisle, but in the open room.
 const Open = -1
 
+// MostLayers is how many layers the air of an aisle and of the open room may have.
+const MostLayers = 8
+
 // Spec says what a hall is made of. Input, state and output go by the same numbers.
 type Spec struct {
+	// Layers is how many the air of each aisle and of the open room has, one above the other, all as large. 0 is 1.
+	Layers int
+	// Stack is the part of what a machine sheds past its stream that goes into the air of the one right above it. The rest,
+	// and all of it where that one takes next to none, goes to the room.
+	Stack     float64
 	Volume    float64   // of the open room, m3
 	Structure Structure // that the air of the room touches: walls, racks, what stands about
 	Supply    Structure // that air passes on its way from the units: coils, floor, tiles. Without a Floor it touches the room
@@ -54,6 +62,11 @@ type Unit struct {
 	Standing float64 // what passes it while it stands, m3/s at 1 Pa. 0 if it has a damper
 	Fan      float64 // what its fan adds to the air at full speed, W
 	Coil     exchanger.Exchanger
+	Stores   float64 // of its metal and the water in it, J/K. 0 for a coil that is there at once
+	Ramp     float64 // s that its fan takes from standing to full speed, and back. 0 for at once
+	// Draws and Blows are the layers of the open room that it takes air from and gives it to, from 0 at the bottom. Draws
+	// counts in a hall without a Ceiling, and Blows in one without a Floor.
+	Draws, Blows int
 }
 
 // Aisle is the space between rows that machines breathe from (cold) or blow into (hot).
@@ -84,6 +97,10 @@ type Machine struct {
 	Rack int
 	Face edge.Face
 	Gap  float64 // that it leaves in the rack while it is out, m3/s at 1 Pa
+	// Layers is the part of it that is in each layer, from the bottom up. Nil for all alike, as for one of no known place.
+	Layers []float64
+	// Above is the machine right above it in its rack, as 1 more than its number. 0 for none.
+	Above int
 }
 
 // Input is what a hall is told for a step. Nothing of it is kept.
@@ -119,13 +136,22 @@ type MachineInput struct {
 
 // State is the temperatures that a hall remembers.
 type State struct {
-	Room      float64   `json:"room"`
-	Structure float64   `json:"structure"`
-	Supply    float64   `json:"supply"`
-	Floor     float64   `json:"floor"`
-	Ceiling   float64   `json:"ceiling"`
-	Aisles    []float64 `json:"aisles"`
-	Doors     []float64 `json:"doors"` // by rack, of the metal and the water in it
+	Room      float64 `json:"room"` // of the bottom layer of the open room
+	Structure float64 `json:"structure"`
+	Supply    float64 `json:"supply"`
+	Floor     float64 `json:"floor"`
+	Ceiling   float64 `json:"ceiling"`
+	// Aisles is by aisle, and of each by layer from the bottom up.
+	Aisles []float64 `json:"aisles"`
+	Doors  []float64 `json:"doors"` // by rack, of the metal and the water in it
+	// Metal is by unit, of the metal and the water in its coil, and Speeds that of its fan now. Each is nil where no unit of
+	// the hall has Stores, or a Ramp.
+	Metal  []float64 `json:"metal,omitempty"`
+	Speeds []float64 `json:"speeds,omitempty"`
+	// Above has the layers of the open room over the bottom one, and StructureAbove the structure that each of them touches.
+	// Both are nil in a hall of one layer.
+	Above          []float64 `json:"above,omitempty"`
+	StructureAbove []float64 `json:"structureAbove,omitempty"`
 }
 
 // Output is what went on during a step.
@@ -140,14 +166,16 @@ type Output struct {
 	// the rise of the air that it has before it comes to the machines (SHI). Outlets count before the door. Both are 0 without a
 	// running unit or machine.
 	ReturnIndex, SupplyHeat float64
-	Room                    float64   // temperature of the open room
+	Room                    float64   // temperature of the open room, the mean of its layers
 	Took                    []float64 `json:",omitempty"` // by port, the net heat that came from the pod, W
+	// Layers is those of the open room, from the bottom up, and nil in a hall of one. Their FromRoom is 0.
+	Layers []LayerOutput `json:",omitempty"`
 	// OutOfRange says that there is no answer here. Either air is outside of -40 to 100 C, and then the temperatures here stop at
 	// those, while State goes on. Or a closed aisle has machines that run, and less than half of what they move comes from
 	// or goes to anything but their own racks: how warm they get then hangs on leaks that hardly anybody knows.
 	OutOfRange bool
 
-	gives []given // of a pod: to the room, and to the aisles that it shares
+	gives []Beside // of a pod: to the room, and to the aisles that it shares
 }
 
 // UnitOutput is what an air handler does.
@@ -160,10 +188,20 @@ type UnitOutput struct {
 
 // AisleOutput is the state of an aisle.
 type AisleOutput struct {
-	Temperature float64
+	Temperature float64 // the mean of its layers
 	Push        float64 // by how much its pressure helps the machines: of a cold aisle over the room, of a hot one below it
 	Supplied    float64 // from the floor, or taken by the ceiling
 	FromRoom    float64 // what comes from the room to make up. Below 0 for what goes there
+	// Layers is from the bottom up, and nil in a hall of one.
+	Layers []LayerOutput `json:",omitempty"`
+}
+
+// LayerOutput is one layer of an aisle or of the open room. Flows are in m3/s.
+type LayerOutput struct {
+	Temperature float64
+	FromRoom    float64 // below 0 for what goes there
+	ToRacks     float64 // out of the layer into its racks. Below 0 from them
+	Up          float64 // into the layer above. Below 0 from it
 }
 
 // RackOutput is what passes a rack.
@@ -176,6 +214,18 @@ type RackOutput struct {
 	Against  float64 // what the door sets against the machines, below 0 if its fans help
 	Heat     float64 // to the water of the door, W
 	Fans     float64 // draw of the door's fans, W
+	// Layers is from the bottom up, and nil in a hall of one. Behind and Out above are their means by flow.
+	Layers []RackLayerOutput `json:",omitempty"`
+}
+
+// RackLayerOutput is one layer of a rack. Flows are in m3/s.
+type RackLayerOutput struct {
+	Inlet    float64 // of what its machines breathe
+	Takes    float64 // that they take from the cold side
+	HotShare float64 // of it that is from the hot side
+	Behind   float64 // temperature behind the machines and before the door
+	Out      float64 // temperature of what leaves to the hot side
+	Gives    float64 // to the hot side, below 0 from it
 }
 
 // MachineOutput is what a machine gets.
@@ -189,11 +239,15 @@ type MachineOutput struct {
 // Model is a hall. It does not change, and may be used by many at once.
 type Model struct {
 	spec    Spec
-	inRack  [][]int // machines
-	atAisle [][]int // racks
-	order   []int   // of the zones, those with the fewest neighbours first
-	pod     bool    // room and floor are as they are told
-	shared  []int   // and these aisles too
+	layers  int
+	parts   [][]float64 // of each machine, that is in each layer
+	inRack  [][]int     // machines
+	atAisle [][]int     // racks
+	floor   int         // the zone of it, after those of the room. The ceiling and the aisles follow
+	ceiling int
+	order   []int // of the zones, those with the fewest neighbours first
+	pod     bool  // room and floor are as they are told
+	shared  []int // and these aisles too
 }
 
 func finite(least float64, numbers ...float64) bool {
@@ -218,13 +272,24 @@ func New(spec Spec) (*Model, error) {
 			return nil, errors.New("room: a plenum has a volume, and units a pressure that they hold, above 0")
 		}
 	}
-	m := &Model{spec: spec, inRack: make([][]int, len(spec.Racks)), atAisle: make([][]int, len(spec.Aisles))}
+	if spec.Layers < 0 || spec.Layers > MostLayers {
+		return nil, fmt.Errorf("room: air has 1 to %d layers", MostLayers)
+	}
+	if !part(spec.Stack) {
+		return nil, errors.New("room: a stack passes up a part of the heat, from 0 to 1")
+	}
+	m := &Model{spec: spec, layers: max(spec.Layers, 1), inRack: make([][]int, len(spec.Racks)),
+		atAisle: make([][]int, len(spec.Aisles))}
+	m.floor, m.ceiling = m.layers, m.layers+1
 	for i, u := range spec.Units {
-		if !(u.Flow > 0) || !finite(0, u.Flow, u.Standing, u.Fan) {
-			return nil, fmt.Errorf("room: unit %d has to move air, and a leak and a fan of 0 or more", i)
+		if !(u.Flow > 0) || !finite(0, u.Flow, u.Standing, u.Fan, u.Stores, u.Ramp) {
+			return nil, fmt.Errorf("room: unit %d has to move air, and a leak, a fan, a heat store and a ramp of 0 or more", i)
 		}
 		if err := u.Coil.Check(); err != nil {
 			return nil, fmt.Errorf("room: unit %d: %w", i, err)
+		}
+		if u.Draws < 0 || u.Draws >= m.layers || u.Blows < 0 || u.Blows >= m.layers {
+			return nil, fmt.Errorf("room: unit %d draws from and blows into a layer that there is", i)
 		}
 	}
 	for i, a := range spec.Aisles {
@@ -249,6 +314,15 @@ func New(spec Spec) (*Model, error) {
 		if !part(machine.Face.Misreads) || !finite(0, machine.Gap) {
 			return nil, fmt.Errorf("room: machine %d has a sensor that misreads by 0 to 1, and a gap of 0 or more", i)
 		}
+		part, err := m.parted(machine.Layers)
+		if err != nil {
+			return nil, fmt.Errorf("room: machine %d: %w", i, err)
+		}
+		m.parts = append(m.parts, part)
+		if over := machine.Above - 1; over != -1 &&
+			(over < 0 || over >= len(spec.Machines) || over == i || spec.Machines[over].Rack != machine.Rack) {
+			return nil, fmt.Errorf("room: machine %d has another of its rack right above it, or none", i)
+		}
 		m.inRack[machine.Rack] = append(m.inRack[machine.Rack], i)
 	}
 	m.spec.Units = append([]Unit(nil), spec.Units...)
@@ -257,6 +331,27 @@ func New(spec Spec) (*Model, error) {
 	m.spec.Machines = append([]Machine(nil), spec.Machines...)
 	m.order = m.eliminationOrder()
 	return m, nil
+}
+
+// parted returns the part of a machine in each layer.
+func (m *Model) parted(told []float64) ([]float64, error) {
+	if told == nil {
+		return slices.Repeat([]float64{1 / float64(m.layers)}, m.layers), nil
+	}
+	sum := 0.0
+	for _, x := range told {
+		if !part(x) {
+			return nil, errors.New("a part of it in a layer is from 0 to 1")
+		}
+		sum += x
+	}
+	if len(told) != m.layers || !(math.Abs(sum-1) <= 1e-9) {
+		return nil, errors.New("it has a part in each layer, and they make all of it")
+	}
+	if m.layers == 1 {
+		return []float64{1}, nil
+	}
+	return slices.Clone(told), nil
 }
 
 // place notes where a rack stands.
@@ -295,17 +390,65 @@ func (m *Model) place(i int, r Rack) error {
 	return nil
 }
 
+// Layers returns the temperatures of the layers of the open room, from the bottom up.
+func (s State) Layers() []float64 { return append([]float64{s.Room}, s.Above...) }
+
 // Start returns the state with everything at one temperature.
 func (m *Model) Start(temperature float64) State {
 	s := State{Room: temperature, Structure: temperature, Supply: temperature, Floor: temperature,
-		Ceiling: temperature, Aisles: make([]float64, len(m.spec.Aisles)), Doors: make([]float64, len(m.spec.Racks))}
+		Ceiling: temperature, Aisles: make([]float64, len(m.spec.Aisles)*m.layers), Doors: make([]float64, len(m.spec.Racks))}
 	for i := range s.Aisles {
 		s.Aisles[i] = temperature
 	}
 	for i := range s.Doors {
 		s.Doors[i] = temperature
 	}
+	if m.layers > 1 {
+		s.Above = slices.Repeat([]float64{temperature}, m.layers-1)
+		s.StructureAbove = slices.Clone(s.Above)
+	}
+	// The fans of units with a ramp stand, and start with the first step.
+	if slices.ContainsFunc(m.spec.Units, func(u Unit) bool { return u.Stores > 0 }) {
+		s.Metal = slices.Repeat([]float64{temperature}, len(m.spec.Units))
+	}
+	if slices.ContainsFunc(m.spec.Units, ramps) {
+		s.Speeds = make([]float64, len(m.spec.Units))
+	}
 	return s
+}
+
+func ramps(u Unit) bool { return u.Ramp > 0 }
+
+// speeds returns how fast the fans of the units turn at the end of a step, and nil if all do at once as they are told.
+func (m *Model) speeds(s State, in Input, seconds float64) []float64 {
+	if !slices.ContainsFunc(m.spec.Units, ramps) {
+		return nil
+	}
+	speeds := make([]float64, len(m.spec.Units))
+	for i, u := range m.spec.Units {
+		to := 0.0
+		if in.Units[i].On {
+			to = in.Units[i].Speed
+		}
+		speeds[i] = to
+		if u.Ramp > 0 {
+			by := seconds / u.Ramp
+			speeds[i] = min(max(to, s.Speeds[i]-by), s.Speeds[i]+by)
+		}
+	}
+	return speeds
+}
+
+// turning returns the input with units as the flows have them: what turns moves air, with power or without.
+func turning(in Input, speeds []float64) Input {
+	if speeds == nil {
+		return in
+	}
+	in.Units = slices.Clone(in.Units)
+	for i, speed := range speeds {
+		in.Units[i].On, in.Units[i].Speed = speed > 0, speed
+	}
+	return in
 }
 
 // Step returns the state after some seconds in which the input stays as it is, and what went on in them. The flows are settled
@@ -336,10 +479,12 @@ func (f *Flows) Solved() int64 { return f.solved.Load() }
 // flows are a function of the model and of these parts of the input, and all of them are compared, so what is taken is what
 // would be worked out.
 func (m *Model) StepOn(s State, in Input, last *Flows, seconds float64) (State, Output) {
+	blows := turning(in, m.speeds(s, in, seconds))
 	was := last.last.Load()
-	if was == nil || !in.blowsAs(was.in) {
-		was = &solved{Input{Units: slices.Clone(in.Units), Opened: slices.Clone(in.Opened), Machines: slices.Clone(in.Machines),
-			Doors: slices.Clone(in.Doors), Ports: slices.Clone(in.Ports), floorPush: in.floorPush}, m.flows(in)}
+	if was == nil || !blows.blowsAs(was.in) {
+		was = &solved{Input{Units: slices.Clone(blows.Units), Opened: slices.Clone(in.Opened),
+			Machines: slices.Clone(in.Machines), Doors: slices.Clone(in.Doors), Ports: slices.Clone(in.Ports),
+			floorPush: in.floorPush}, m.flows(blows)}
 		last.solved.Add(1)
 		last.last.Store(was)
 	}
@@ -361,7 +506,7 @@ func (in Input) blowsAs(other Input) bool {
 // It begins at a state, as what no air passes keeps its temperature.
 func (m *Model) Rest(s State, in Input) (State, Output, bool) {
 	const long, still = 1e9, 1e-6 // s, K
-	flows := m.flows(in)
+	flows := m.flows(turning(in, m.speeds(s, in, long)))
 	var out Output
 	for range 4 {
 		before := s
@@ -380,6 +525,12 @@ func apart(a, b State) float64 {
 	}
 	for i := range a.Doors {
 		most = max(most, math.Abs(a.Doors[i]-b.Doors[i]))
+	}
+	for i := range a.Metal {
+		most = max(most, math.Abs(a.Metal[i]-b.Metal[i]))
+	}
+	for i := range a.Above {
+		most = max(most, math.Abs(a.Above[i]-b.Above[i]), math.Abs(a.StructureAbove[i]-b.StructureAbove[i]))
 	}
 	return most
 }

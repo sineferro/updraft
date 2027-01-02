@@ -64,6 +64,9 @@ type Built struct {
 	Uncooled []Counted
 	// Aside says of which devices the air does not pass their rack, as no file says what pressure stops it, each once.
 	Aside []string
+	// Defaults says, once for each file of a device or a platform, which fans follow the default curve and which parts have no
+	// die.
+	Defaults []string
 }
 
 func refused(at string, format string, args ...any) error {
@@ -71,8 +74,9 @@ func refused(at string, format string, args ...any) error {
 }
 
 type builder struct {
-	from *plantfile.Plant
-	out  plant.Plant
+	from   *plantfile.Plant
+	linked map[string]bool // units that another program has
+	out    plant.Plant
 	// places has, by a place in out that an error may name, the place in the roost.
 	places   map[string]string
 	kinds    map[string]string // by what makes a kind of device its name
@@ -82,29 +86,40 @@ type builder struct {
 	aside    map[string]bool
 }
 
-// Build makes the plant. It refuses what the equations cannot work out, with ErrRefused.
-func Build(from *plantfile.Plant) (*Built, error) {
+// Build makes the plant. The units that linked names are outside, as another program has them. It refuses what the equations
+// cannot work out, with ErrRefused.
+func Build(from *plantfile.Plant, linked ...string) (*Built, error) {
 	if from == nil {
 		return nil, refused("/", "there is no plant")
 	}
 	b := &builder{from: from, places: map[string]string{}, kinds: map[string]string{}, racks: map[string]*rack{},
-		paired: map[string]int{}, uncooled: map[string]int{}, aside: map[string]bool{}}
+		paired: map[string]int{}, uncooled: map[string]int{}, aside: map[string]bool{}, linked: map[string]bool{}}
+	for _, name := range linked {
+		if _, is := from.Units[name]; !is {
+			return nil, refused("/stands", "%s is linked, and the plant has no such unit", name)
+		}
+		b.linked[name] = true
+	}
 	for _, step := range []func() error{b.plant, b.halls, b.stands, b.units, b.pods, b.serving, b.mains} {
 		if err := step(); err != nil {
 			return nil, err
 		}
 	}
+	idle := b.idleHeights()
 	model, err := plant.New(b.out)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %s", ErrRefused, b.there(err.Error()))
 	}
 	filled := make([]plant.Filled, 0, len(from.Filled))
 	for _, f := range from.Filled {
-		filled = append(filled, plant.Filled{Place: "/" + strings.TrimPrefix(f.Place, "/"), Is: f.Is})
+		if at := "/" + strings.TrimPrefix(f.Place, "/"); !idle[at] {
+			filled = append(filled, plant.Filled{Place: at, Is: f.Is})
+		}
 	}
 	filled = slices.Concat(filled, b.physicsFilled(), b.devicesFilled(), model.Filled())
 	return &Built{Plant: b.out, Model: model, Filled: filled,
-		Paired: counted(b.paired), Uncooled: counted(b.uncooled), Aside: sorted(b.aside)}, nil
+		Paired: counted(b.paired), Uncooled: counted(b.uncooled), Aside: sorted(b.aside),
+		Defaults: b.defaults()}, nil
 }
 
 // physicsFilled are the numbers that the files of halls and racks leave out.

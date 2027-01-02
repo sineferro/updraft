@@ -25,7 +25,7 @@ has shown what it does, updraft assumes something. This page lists that for what
 | How the draw follows the clock | By a power of 2, unless a part has its own exponent. 1.5 to 2.5 follow from two sources, by the work |
 | Leakage | None, unless a part has a number for it. Then a straight line |
 | What a load does within a step | It is steady, or a swing whose amplitude and variance are given. Two swings know nothing of each other. No measurement of a feed that is fast enough to check this was found |
-| How many temperatures a part has | One, and a sensor above it by its watts. No short time of its own for a chip |
+| How many temperatures a part has | One, and a sensor above it by its watts. With `die` two, the die and its sink, and what a die stores is invented: no test of a real chip gives it |
 | What a plate or a heat sink gives to the air with no flow | One number, `ToAir`, to the air around the device and not to the air inside it. Known for one processor, and invented for all else |
 | How the exchange with the air follows the flow | By a power of 0.33. The tables of makers do not tell 0.33 from 0.8 |
 | How the exchange with a coolant follows the flow | Not at all, unless a stream has an exponent. Below 1 l/min that is off by up to 18 % |
@@ -40,6 +40,8 @@ has shown what it does, updraft assumes something. This page lists that for what
 | When a fan inside a supply turns | While that is plugged in and works. An overload that takes the supply off leaves it on. So a specification asks for: Open Rack V3 HPR V2 12kW PSU, revision 1.0.0, source 5 of [limits](math/limits.md), page 33. That it stands without the feed is our reading: another may live off the other supplies |
 | What a valve in a loose circuit does | Without a `Chassis` for that stream it has nothing to work against, and lets all through at 1 % open |
 | How streams of one device share the air that a room gives it | By one pressure on all. None flows against the others |
+| How fast a fan turns that nothing sets | By its curve: by the file's, else 0.2 of full speed at an inlet of 23 C to 0.7 at 41, and for each part with a body 0.2 at 35 K below its limit, or 85 C, to full at it. It goes up by 0.02 of full speed a second and down by 0.005. The default line, 0.2 of full speed at 23 C to 0.7 at 41, and the default `rises` and `falls` are invented, and so are the part lines. `updraft check` names each default curve |
+| What a device may draw at most and at least, for a program that caps | With its fans at full speed, also where their curves would have them slower |
 | When a flow stops | At once with its fans or pumps, though pumps were seen to take 10 to 20 s. Below 1 cm3/s or so of air there is none |
 | What a part does in a flow that runs backwards | The same as in one that runs forwards |
 | How dense the air is | 1206 J/(m3 K) always. No height above the sea, no humidity |
@@ -54,11 +56,11 @@ has shown what it does, updraft assumes something. This page lists that for what
 | Which outlet a cord gets that names none | A free one of the bank that has the most, in the order of the devices |
 | What a machine that is off does with a fan inside a supply | It stands, though the supply is plugged in |
 | The valve on the far side of an exchanger | It passes what holds the set point, at once. The return that is told is of all the water that comes, mixed |
-| What a chiller does | All that it can or what is asked for, at one COP. It stops and starts from one instant to the next |
+| What a chiller does | All that it can or what is asked for, at one COP. It stops from one instant to the next, and comes up in a straight line by its `ramp`, 180 s where a file says none. Invented |
 | What it rejects its heat to | Nothing that is told. Neither weather nor a tower changes what it does |
 | How long a chiller takes to start again | What the file says, each time the same, also after a gap of milliseconds |
-| How warm it is by height in front of a rack | The same everywhere. A probe can have an `error` for it |
-| What a probe behind a rack reads | The mean of what the device at its height blows out, or that of the rack if nothing does |
+| How warm it is by height in front of a rack | One temperature for each layer of air of the hall. A probe can have an `error` for it |
+| What a probe behind a rack reads | What the device at its height blows out, or the layer there, or the mean of the rack without a unit |
 | What a loop that caps devices knows | Exact means, at every instant. No reading is lost, late by itself, or wrong |
 | How long a cap takes | One time, the same for all devices and each time |
 | Whom a loop caps | All by their weights at once, and no group before another. Two loops know nothing of each other |
@@ -74,11 +76,24 @@ has shown what it does, updraft assumes something. This page lists that for what
 | What a UPS does to a swing | It passes it on while its feed has power, and smooths nothing |
 | How the draw of a device that is outside goes with a job | All of it goes up and down, in proportion to `high` and `low`. What is told is its mean |
 | Whom a program in a plant caps, and how far | All of its group, by the same part of what lies between the least and the most that each may draw |
-| Where in an aisle it is hot | One temperature for each aisle, and one behind each rack |
+| Where in an aisle, the open room or the back of a rack it is hot | One temperature for each layer of each, or for the whole in a hall of one layer |
+| How high a rack is that says nothing of it | 42 units |
+| Where an air handler draws and blows | Where its kind says. Else at 2000 mm and at 300 mm, both invented. One layer each |
+| How much of what a device sheds past its stream the one right above takes in | The `stack` of the hall, 0.5 where its file leaves it out, which is invented. A plant without a roost has 0. Below 10 % of its full air, invented too, the upper one takes less of it, with its flow |
+| What a device that has several layers blows out | All of it alike: it mixes what it takes in |
+| How air moves up and down behind the machines of a rack | Only what one height gets too much goes to the next. One push for the whole back. A height that nothing comes to has the air of the hot side there |
+| What moves air up and down an aisle or the room | What comes in and goes out at each height, and no buoyancy. Still air evens out by a constant of 10 minutes, invented |
+| Cold air that goes over the top of an aisle with too much supply | It goes into the top layer of the room, and does not sink there |
+| Where heat goes that no stream carries, as what a device sheds | Into the top layer of the open room, whatever the height of the device, but for what goes into the device right above. Else it would stay where no air passes, as nothing here is buoyant |
+| Heat that a pod of a hall still owes, or gave too much | It goes into all layers of the room alike, whichever layer it was of |
 | How the share of hot air in an open row goes with the supply | It stays, or the share of the mix does, by a switch. Nobody measured it |
 | What a door's fans push | What the drop of the door at its rated flow is, unless somebody has their curve |
 | What air handlers do against a pressure | They move a fixed flow up to a pressure, and share a plenum evenly |
+| The coil of an air handler that stores heat | One temperature for its metal and water. Its valve acts at once, and is shut while no air goes forward |
+| How the fan of an air handler runs up and down | In a straight line, by the `ramp` that it has, 30 s where a file says none. Invented. Switched off or without its feed it draws nothing while it runs out. It draws by the speed that it had at the end of the step before |
+| How much the coil of an air handler stores | What its file says, else 60 s of the UA of its coil. Invented: metal goes by the size of a coil, and where both sides of it resist alike this is 15 s of what each passes. Say `stores` for a coil that you know |
 | A closed aisle without supply | No answer. It is marked as out of range when less than half of what the machines move comes from anything but their own racks, and no temperature above 100 C or below -40 C is told. The half is ours |
+| When a containment gives way | At the pressure that its file says, all of it at once, as if it were opened. Nobody measured what a panel bears. Without one no breach is worked out |
 | What stores heat in a hall | Two bodies of one temperature each: one touches the open room, the other the air that units blow. Fitted in one laboratory, invented for any other hall |
 | Warm air that rises, moisture | None. A coil is dry |
 | Coolers that stand in a row of racks | None |
@@ -90,6 +105,10 @@ has shown what it does, updraft assumes something. This page lists that for what
 | What the far side of a door and of an air handler is | Water, also if it hangs on a loop of water with glycol |
 | What cools a loop | Water of a given flow and temperature, another loop, or chillers with a fixed COP |
 | What fans, pumps and air handlers do about heat | Nothing. They keep the speed that they were given |
+| How a fan inside a device follows a curve | By its rate up and down, and it stays once it is within 0.02 of what the curve wants. Invented |
 | What a machine does when it is too hot | Nothing. A limit that is passed is told |
 | Where the losses of a feed go | Into no room |
+| How long the controller of a PDU takes to start | No time: it answers as soon as it has power |
+| The table by which a PDU answers SNMP, and its boots and engine ID | Invented, no maker's MIB. The ID is made of the PDU's name under 32473, and the boots of the computer's time |
+| What a PDU tells by Redfish | Only what the plant and its kind say. A bank or PDU is `Critical` while its breaker is open, by our rule |
 | What updraft fills in where a plant says nothing | One number for each key, by our choice, and `updraft check` lists it |

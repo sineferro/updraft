@@ -4,7 +4,7 @@ kind: Device
 from: invented
 parts:
   "cpu{1..2}": {idle: 80, busy: 350, stores: 600, within: 0.04, passes: 14, toAir: 0.5, limit: 90}
-  rest: {idle: 200, busy: 420}
+  rest: {idle: 200, busy: 450}
 movers: {"fan{1..4}": {still: 2, turning: 18}}
 supplies:
   psu1: {cord: 1, rated: 1600, efficiency: [[0.2, 0.94], [0.5, 0.96], [1, 0.91]]}

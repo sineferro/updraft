@@ -13,9 +13,18 @@ STAMP     = $(shell scripts/version.sh 2>/dev/null)
 CONTAINERS ?= $(shell command -v docker || command -v nerdctl)
 TESTFLAGS = $(if $(COUNT),-count=$(COUNT))
 # Every package but the root, which has the program and tests of the repository, and the service, which has no sums of its own.
-MODEL     = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/plantapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/podapi$$' -e '/internal/graph$$')
+MODEL     = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/plantapi' -e '/edgeapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/manage$$' -e '/internal/podapi$$' -e '/internal/graph$$')
 # Those that a page in a browser can hold: all but the program, which reads files and takes signals.
-BROWSER   = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/internal/command$$' -e '/plantapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/podapi$$' -e '/internal/graph$$')
+BROWSER   = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/internal/command$$' -e '/plantapi' -e '/edgeapi' -e '/internal/api$$' -e '/internal/host$$' -e '/internal/manage$$' -e '/internal/podapi$$' -e '/internal/graph$$')
+# JSONDIR=<dir> also keeps each run's events as go test -json in that directory, for their times. Call keep ends the
+# command of go test: $(call keep,NAME) writes <dir>/NAME.json and shows the text.
+JSONDIR  ?=
+asjson   = $(if $(JSONDIR),-json)
+keep     = $(if $(JSONDIR),| $(GO) run github.com/sineferro/libhootl/cmd/timings record $(JSONDIR)/$(1).json)
+# What make profile runs, and where it puts the CPU profiles. PROFILE_BENCH=<packages> also profiles the benchmarks of those.
+PROFILE       ?= ./...
+PROFILE_BENCH ?=
+PROFILEDIR    ?= local/profile
 
 .PHONY: build test bits race race-rooms race-rest fuzz reference fmt lint cross check dist test-image test-image-names verdict help
 
@@ -23,26 +32,45 @@ BROWSER   = $$($(GO) list ./... | grep '/updraft/' | grep -v -e '/internal/comma
 build:
 	$(GO) build -ldflags '-X main.stamped=$(STAMP)' -o updraft .
 
+# go test takes the profile of one package at a time. Each is named after its package, with __ for each slash.
+## profile: a CPU profile of the tests of each package, and of the benchmarks of PROFILE_BENCH, into local/profile
+.PHONY: profile
+profile:
+	@mkdir -p $(PROFILEDIR)/tests $(PROFILEDIR)/benchmarks; \
+	module=$$($(GO) list -m) || exit 1; failed=""; \
+	take() { kind=$$1; pkg=$$2; shift 2; name=$${pkg#"$$module"}; name=$${name#/}; name=$${name:-$${module##*/}}; \
+		$(GO) test -count=1 "$$@" -cpuprofile $(PROFILEDIR)/$$kind/$${name//\//__}.pb.gz -o $(PROFILEDIR)/test.bin $$pkg || \
+			failed="$$failed $$pkg"; }; \
+	tested=$$($(GO) list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' $(PROFILE)) || exit 1; \
+	for pkg in $$tested; do take tests $$pkg; done; \
+	if [ -n "$(PROFILE_BENCH)" ]; then \
+		measured=$$($(GO) list $(PROFILE_BENCH)) || exit 1; \
+		for pkg in $$measured; do take benchmarks $$pkg -run '^$$' -bench .; done; \
+	fi; \
+	if [ -n "$$failed" ]; then echo "profile: failed:$$failed"; exit 1; fi
+
 ## test: every test, those of the repository itself too
 test:
-	$(GO) test $(TESTFLAGS) ./...
+	set -o pipefail; $(GO) test $(asjson) $(TESTFLAGS) ./... $(call keep,test)
 
 ## bits: the tests where Go computes in other ways: without and with fused products, and in WebAssembly. It needs node
 bits:
-	GOARCH=amd64 GOAMD64=v1 $(GO) test $(TESTFLAGS) $(MODEL)
-	GOARCH=amd64 GOAMD64=v3 $(GO) test $(TESTFLAGS) $(MODEL)
-	GOOS=js GOARCH=wasm $(GO) test $(TESTFLAGS) -exec "$$($(GO) env GOROOT)/lib/wasm/go_js_wasm_exec" $(BROWSER)
+	set -o pipefail; GOARCH=amd64 GOAMD64=v1 $(GO) test $(asjson) $(TESTFLAGS) $(MODEL) $(call keep,bits-v1)
+	set -o pipefail; GOARCH=amd64 GOAMD64=v3 $(GO) test $(asjson) $(TESTFLAGS) $(MODEL) $(call keep,bits-v3)
+	set -o pipefail; GOOS=js GOARCH=wasm $(GO) test $(asjson) $(TESTFLAGS) \
+		-exec "$$($(GO) env GOROOT)/lib/wasm/go_js_wasm_exec" $(BROWSER) $(call keep,bits-wasm)
 
 ## race: the same as test, under the race detector
 race: race-rooms race-rest
 
 ## race-rooms: the part of race that keeps four processors busy for minutes, so CI has it in a job of its own
 race-rooms:
-	$(GO) test -race -timeout 20m $(TESTFLAGS) ./plant ./room
+	set -o pipefail; $(GO) test -race -timeout 20m $(asjson) $(TESTFLAGS) ./plant ./room $(call keep,race-rooms)
 
 ## race-rest: all the rest of race
 race-rest:
-	$(GO) test -race $(TESTFLAGS) $$($(GO) list ./... | grep -v -e '/updraft/plant$$' -e '/updraft/room$$')
+	set -o pipefail; $(GO) test -race $(asjson) $(TESTFLAGS) \
+		$$($(GO) list ./... | grep -v -e '/updraft/plant$$' -e '/updraft/room$$') $(call keep,race)
 
 ## fuzz: run each fuzz target for FUZZTIME (default 30s); test runs only their seeds
 fuzz:
@@ -60,6 +88,7 @@ reference:
 	$(GO) test -count=1 ./scenario -run '^TestReference$$' -update
 	$(GO) test -count=1 ./internal/command -run '^(TestReference|TestStories)$$' -update
 	$(GO) test -count=1 ./internal/api -run '^TestReference$$' -update
+	$(GO) test -count=1 ./edgeapi/edgeserver -run '^TestReference$$' -update
 
 ## fmt: rewrite files with the configured formatters (gofmt)
 fmt:
@@ -85,6 +114,7 @@ check: lint cross test-image-names test bits race dist
 	@echo 'check: passed. CI also runs, and this did not:'
 	@echo '  make test             on arm64'
 	@echo '  make test-image       needs docker or nerdctl'
+	@echo '  make profile          measures where the CPU time of the tests goes, and judges nothing'
 	@echo '  integration.yml       needs checkouts of tyto and parliament: scripts/check-tyto.sh, scripts/check-parliament.sh'
 
 ## dist: the program for each system that a release has, and the licences, into local/dist

@@ -272,6 +272,8 @@ type Part struct {
 	Passes float64 `yaml:"passes"`
 	// W/K to the air around the device, at any flow.
 	ToAir float64 `yaml:"toAir"`
+	// J/K of the die alone. The die is `within` of the rest of the part, and the sensor reads it. One body if it is left out.
+	Die float64 `yaml:"die,omitempty" json:",omitempty"`
 	// C of its sensor above which a run says so. Nothing else follows from it. None if it is left out.
 	Limit *float64 `yaml:"limit"`
 }
@@ -285,6 +287,28 @@ type Fan struct {
 	// The supply that it is in. It stands while that has failed or has no feed, and turns on if a limit took that off. None if
 	// it is left out.
 	Supply string `yaml:"supply"`
+	// How fast it turns, by temperatures. Left out, a fan in the air gets the default curve: by the inlet, 0.2 of full speed at
+	// 23 C up to 0.7 at 41, and by each part with a body of its device, unless it is in a supply. A pump that moves coolant alone
+	// has none and turns fully.
+	Curve *Curve `yaml:"curve,omitempty" json:",omitempty"`
+}
+
+// Curve is the speed of a fan by temperatures: the most that any of its lines wants. A line is pairs of a temperature in C and a
+// speed from 0 to 1, is straight from pair to pair, and flat outside of them.
+type Curve struct {
+	// By what the sensor at the inlet shows.
+	Inlet [][2]float64 `yaml:"inlet,omitempty" json:",omitempty"`
+	// By the sensor of each part of `of`. Left out with an `of`, each by a line of its own: 0.2 at 35 K below its limit, and full
+	// at the limit, which is 85 C for a part without one.
+	Parts [][2]float64 `yaml:"parts,omitempty" json:",omitempty"`
+	// The parts that `parts` is for. All with a body if it is left out.
+	Of []string `yaml:"of,omitempty" json:",omitempty"`
+	// How much of full speed the speed may go up in a second. 0.02 if it is left out.
+	Rises *float64 `yaml:"rises,omitempty" json:",omitempty"`
+	// And down. 0.005 if it is left out.
+	Falls *float64 `yaml:"falls,omitempty" json:",omitempty"`
+	// Nobody states its numbers, which are not counted among those of the plant.
+	Default bool `yaml:"default,omitempty" json:",omitempty"`
 }
 
 // Supply turns the power of a feed into that of the parts.
@@ -362,6 +386,8 @@ type RackKind struct {
 	ByMix bool `yaml:"byMix"`
 	// What its pipes cost the coolant of its devices. Nothing if it is left out.
 	Manifold *Drop `yaml:"manifold"`
+	// Rack units that it has, which say how high the layers of air of its hall lie. 42 if it is left out.
+	Units int `yaml:"units,omitempty"`
 }
 
 // Drop is what coolant loses on a way, by one point of it.
@@ -418,6 +444,9 @@ type AisleKind struct {
 	Leak float64 `yaml:"leak"`
 	// m3/s through its tiles from the floor, or its grilles to the ceiling, at 1 Pa.
 	Opening float64 `yaml:"opening"`
+	// Pa against the room, either way, above which its weakest panel goes and the aisle is open. Left out, no breach is
+	// worked out: in a sound containment the fans of the servers are in trouble from back pressure long before a panel goes.
+	Holds *float64 `yaml:"holds"`
 }
 
 // AirHandlerKind is a fan with a coil.
@@ -433,6 +462,16 @@ type AirHandlerKind struct {
 	Coil Exchanger `yaml:"coil"`
 	// l/min of water that it lets pass at 1 kPa, if it hangs on a loop.
 	Passes float64 `yaml:"passes"`
+	// J/K of the metal of its coil and the water in it. 0 for a coil that is there at once. If it is left out, 60 s of the
+	// UA of `coil`, to a whole number.
+	Stores *float64 `yaml:"stores"`
+	// s that its fan takes from standing to full speed, and back. 0 for at once. 30 if it is left out.
+	Ramp *float64 `yaml:"ramp"`
+	// mm above the floor that the racks stand on at which it draws air in, which counts in a hall without a ceiling. 2000 if
+	// it is left out.
+	Draws *float64 `yaml:"draws"`
+	// The same for where it blows air out, in a hall without a floor. 300 if it is left out.
+	Blows *float64 `yaml:"blows"`
 }
 
 // LoopKind is what drives and cools a loop.
@@ -473,6 +512,8 @@ type Chillers struct {
 	COP float64 `yaml:"cop"`
 	// s from the return of its power, however short it was away, until it cools again. It has to be said, as all hangs on it.
 	Restart *float64 `yaml:"restart"`
+	// s that one takes from nothing to all that it can, once its restart is over. 0 for at once. 180 if it is left out.
+	Ramp *float64 `yaml:"ramp"`
 }
 
 // Pump is a pump by two points of its curve.
@@ -492,13 +533,18 @@ type Room struct {
 	Origin `yaml:",inline"`
 	// m3 of the open room.
 	Volume float64 `yaml:"volume"`
+	// Layers is into how many the air of the open room and of each aisle is taken apart by height, as package room has it.
+	// It is taken as a whole if this is left out.
+	Layers int `yaml:"layers,omitempty"`
+	// Stack is the part of what a device sheds past its stream that goes into the air of the one right above it, 0 to 1.
+	Stack float64 `yaml:"stack,omitempty"`
 	// What warms and cools with its air: racks, floor, coils. Nothing if it is left out.
 	Structure Structure `yaml:"structure"`
 	// The space that its air handlers blow into. The room if it is left out.
 	Floor *Plenum `yaml:"floor"`
 	// The space that they draw from. The room if it is left out.
 	Ceiling *Plenum `yaml:"ceiling"`
-	// The most Pa that they hold between such a space and the room.
+	// The most Pa that they hold between such a space and the room: of a floor above it, of a ceiling below it.
 	Push float64 `yaml:"push"`
 	// C below which water forms on what is cold. Loops keep 2 K above that of the rooms that they serve. 10 if it is left out.
 	DewPoint *float64 `yaml:"dewPoint"`
@@ -598,7 +644,7 @@ type Device struct {
 	Load *float64 `yaml:"load"`
 	// By name of a part, where that differs. W for a part with an `idle` of 0 and a `busy` of 1.
 	Loads map[string]float64 `yaml:"loads,omitempty"`
-	// Of its fans, 0 to 1. 1 if it is left out. No fan here follows a temperature.
+	// Of its fans, 0 to 1. Left out, those with a curve follow it, and the others turn fully.
 	Speed *float64 `yaml:"speed"`
 	// The lowest rack unit that it takes, from 1 at the bottom. Each next one of a range stands on the one before. Only a probe
 	// behind the rack asks for it.
@@ -607,12 +653,13 @@ type Device struct {
 	Aside bool `yaml:"aside,omitempty" json:",omitempty"`
 }
 
-// Probe reads a temperature: at a rack, or else in a room, in an aisle, at an air handler or in a loop. It names one of them.
+// Probe reads a temperature, a pressure or a flow: at a rack, or else in a room, in an aisle, at an air handler, in a loop or
+// at a device. It names one of them.
 type Probe struct {
 	// The rack that it hangs at.
 	Rack string `yaml:"rack"`
-	// The rack unit at whose middle it hangs, from 1 at the bottom. Behind a rack it reads what the device there blows out. If
-	// it is left out it reads the mean of the rack.
+	// The rack unit at whose middle it hangs, from 1 at the bottom, at a rack, or else in a room or an aisle. It reads the layer
+	// of air there, and behind a rack what the device there blows out. If it is left out it reads the mean of the place.
 	RU int `yaml:"ru"`
 	// m from there: to the right as one looks at the front of the rack, away from the rack, and up. Up is what may bring it to
 	// another device. The others change nothing, as there is one temperature in front of a rack and one for an aisle.
@@ -625,15 +672,21 @@ type Probe struct {
 	AirHandler string `yaml:"airHandler"`
 	// The loop.
 	Loop string `yaml:"loop"`
+	// A device, by its name.
+	Device string `yaml:"device"`
 	// Of a rack: `front`, `rear`, or `door` for behind its cooled door. Of a room: `floor` or `ceiling` for a plenum, or
-	// nothing. Of an air handler or a loop: `supply` or `return`.
+	// nothing. Of a device: `inlet` or `outlet`. Of an air handler or a loop: `supply` or `return`, and of a loop `cooled` for
+	// what leaves its chillers or its exchanger. Only a temperature and the plenum of a pressure have a side.
 	Side string `yaml:"side"`
+	// `temperature` in C, `pressure` in Pa against the open room, as the status has `pressure` and `drop`, or `flow` in m3/s.
+	// Temperature if it is left out.
+	Reads string `yaml:"reads"`
 	// The feed without which it reads nothing, as that of the PDU that it is plugged into. It draws nothing itself. The mains
 	// if it is left out.
 	Feed string `yaml:"feed"`
 	// s by which it trails what is around it: after that time it has gone 63 % of the way. None if it is left out.
 	Lag float64 `yaml:"lag"`
-	// K that it reads too much, or too little below 0.
+	// How much it reads too much, or too little below 0, in the unit of what it reads.
 	Error float64 `yaml:"error"`
 }
 

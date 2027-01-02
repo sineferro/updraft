@@ -23,7 +23,7 @@ func FuzzWhatAHallSays(f *testing.F) {
 		f.Fatal(err)
 	}
 	begin := []byte(`{"seconds":1,"steps":1,"into":0,"live":[true],"coolant":[]}`)
-	reply := []byte(`{"floorPush":20,"floor":22,"room":30,"took":100}`)
+	reply := []byte(`{"floorPush":20,"floor":22,"room":[30],"took":100}`)
 	f.Add(begin, reply, reply, part.Part)
 	f.Add(begin, []byte(`{"floorPush":1e300,"shared":[{}]}`), []byte(`null`), part.Part)
 	f.Add([]byte(`{"seconds":1e9,"steps":1,"live":[false],"coolant":[]}`), reply, []byte(`{"took":-1e308}`), part.Part)
@@ -79,7 +79,7 @@ func FuzzWhatAPodAnswers(f *testing.F) {
 	add := func(do, said string) { f.Add(do, []byte(said)) }
 	add(podapi.Begin, `{"drawn":[500],"turns":-1,"air":{"port":{"supplied":1,"opening":1,"push":3},"branches":[]}}`)
 	add(podapi.Begin, `{"drawn":[1e308],"swings":[[1]],"turns":1e-300,"air":{"port":{"inner":1e300},"branches":[]}}`)
-	add(podapi.Reply, `{"port":{"supplied":1e200,"opening":1e200,"push":-1e200,"out":-4,"above":1e308},"branches":[]}`)
+	add(podapi.Reply, `{"port":{"supplied":1e200,"opening":1e200,"push":-1e200,"room":{"in":[-4],"above":[1e308]}}}`)
 	add(podapi.End, `{"air":{"port":{},"branches":[]},"events":[{"at":1,"what":"x","of":"y"}]}`)
 	add(podapi.End, `{"outside":[{}],"capping":[{}]}`)
 	f.Fuzz(func(t *testing.T, do string, said []byte) {

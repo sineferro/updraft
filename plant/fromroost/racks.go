@@ -155,7 +155,7 @@ func (b *builder) pipes() error {
 				on[loop], r.pipes, first = m, m, false
 			}
 		}
-		kind, id := plant.RackKind{}, file
+		kind, id := plant.RackKind{Units: r.file.Units}, file
 		if r.pipes != nil {
 			kind.Manifold, id = drop(r.pipes.Drop), file+"/"+r.pipes.Name
 		}

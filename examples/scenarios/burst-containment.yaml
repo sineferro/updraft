@@ -1,0 +1,7 @@
+# The air handlers stop. The closed hot aisle still lets air out, and not enough for a panel that was put up badly.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 10m
+every: 10s
+acts:
+  - {at: 10s, do: airHandler/off, of: "hall/unit-{1..3}"}

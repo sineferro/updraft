@@ -7,6 +7,7 @@ import (
 	"math"
 
 	"github.com/sineferro/updraft/backup"
+	"github.com/sineferro/updraft/edge"
 	"github.com/sineferro/updraft/room"
 )
 
@@ -106,17 +107,52 @@ type BreakerStatus struct {
 
 // RoomStatus is the air of a room.
 type RoomStatus struct {
-	Temperature float64                      `json:"temperature"` // of the open room
+	Temperature float64 `json:"temperature"` // of the open room
+	// Pa of the floor and of the ceiling against the open room, above 0 where they are higher. Each is left out in a room
+	// without it.
+	FloorPressure   *float64 `json:"floorPressure,omitempty"`
+	CeilingPressure *float64 `json:"ceilingPressure,omitempty"`
+	// What follows up to Up is there in a hall with layers of air: its height in rack units, the temperatures of the open
+	// room from the bottom up, and the m3/s that go from each layer into the one above.
+	Units       int                          `json:"units,omitempty"`
+	Layers      []float64                    `json:"layers,omitempty"`
+	Up          []float64                    `json:"up,omitempty"`
 	Aisles      map[string]*AisleStatus      `json:"aisles,omitempty"`
 	AirHandlers map[string]*AirHandlerStatus `json:"airHandlers,omitempty"`
 	// There is no answer for it now, see the event RoomOutOfRange. Temperatures stop at -40 and 100 C.
 	OutOfRange bool `json:"outOfRange,omitempty"`
 }
 
+// Opening is why a contained aisle stands open.
+type Opening struct {
+	By       string  `json:"by" enum:"act,burst" doc:"An act opened it, or its containment gave way."`
+	Pressure float64 `json:"pressure,omitempty" doc:"Pa against the room at which it gave way."`
+}
+
 // AisleStatus is the air of an aisle.
 type AisleStatus struct {
 	Temperature float64 `json:"temperature"`
-	Push        float64 `json:"push"` // Pa by which it helps the devices
+	Pressure    float64 `json:"pressure"` // Pa against the open room, above 0 where it is higher
+	// What follows is there in a hall with layers of air, from the bottom up, flows in m3/s. In each layer what comes from the
+	// room and from below, less what goes up, is what goes to the racks, with what is supplied at the bottom, or at the top of
+	// a hot aisle.
+	Layers   []float64 `json:"layers,omitempty"`   // C
+	Up       []float64 `json:"up,omitempty"`       // into the layer above
+	Supplied *float64  `json:"supplied,omitempty"` // from the floor, and of a hot aisle below 0, as it leaves
+	FromRoom []float64 `json:"fromRoom,omitempty"`
+	ToRacks  []float64 `json:"toRacks,omitempty"` // below 0 from them
+	// Left out if it is shut, and of an aisle that is not contained.
+	Opened *Opening `json:"opened,omitempty"`
+}
+
+// RackLayerStatus is one layer of a rack. Flows are in m3/s.
+type RackLayerStatus struct {
+	Inlet    float64 `json:"inlet"`    // C
+	Takes    float64 `json:"takes"`    // from the cold side
+	HotShare float64 `json:"hotShare"` // of it that is from the hot side
+	Behind   float64 `json:"behind"`   // C
+	Out      float64 `json:"out"`      // C
+	Gives    float64 `json:"gives"`    // to the hot side, below 0 from it
 }
 
 // AirHandlerStatus is what an air handler does.
@@ -125,6 +161,11 @@ type AirHandlerStatus struct {
 	Return float64 `json:"return"` // C
 	Supply float64 `json:"supply"` // C
 	Watts  float64 `json:"watts"`  // to its water
+	// How fast its fan turns now, and what it is set to, 0 to 1.
+	Speed float64 `json:"speed"`
+	Set   float64 `json:"set"`
+	// C of the metal of its coil and the water in it. Left out for a coil that stores nothing.
+	Metal *float64 `json:"metal,omitempty"`
 }
 
 // RackStatus is what happens behind the devices of a rack.
@@ -132,6 +173,12 @@ type RackStatus struct {
 	Behind float64  `json:"behind"`         // C, before a door
 	Out    float64  `json:"out"`            // C, after it
 	Door   *float64 `json:"door,omitempty"` // W to the water of the door
+	// Pa of its front less that of its back, which helps the fans of its devices, or below 0 works against them.
+	Drop float64 `json:"drop"`
+	// m3/s past its devices to the hot side. Below 0 hot air comes back.
+	Leaks float64 `json:"leaks"`
+	// Layers is from the bottom up, in a hall with layers of air.
+	Layers []RackLayerStatus `json:"layers,omitempty"`
 }
 
 // DeviceStatus is what a device does and gets.
@@ -144,6 +191,12 @@ type DeviceStatus struct {
 	// m3/s of air that pass it, and what the same speed of its fans moves with nothing in the way. Left out if it has no air.
 	Flow *float64 `json:"flow,omitempty"`
 	Free *float64 `json:"free,omitempty"`
+	// The speed of its fans as the free flow has it, 0 to 1. Left out if it has no air.
+	Speed *float64 `json:"speed,omitempty"`
+	// Air is blown through it from its hot side to its cold one.
+	Backwards bool `json:"backwards,omitempty"`
+	// C of what it blows out. Left out where it moves next to nothing, stands in no room or is worked out elsewhere.
+	Outlet *float64 `json:"outlet,omitempty"`
 	// l/min by circuit.
 	Coolant []float64 `json:"coolant,omitempty"`
 	// By part, what its sensor shows, C. Left out for a device that is worked out elsewhere.
@@ -160,6 +213,7 @@ type DeviceStatus struct {
 type LoopStatus struct {
 	Supply float64 `json:"supply"` // C
 	Return float64 `json:"return"` // C
+	Cooled float64 `json:"cooled"` // C of what leaves its chillers or its exchanger, and of the supply if none flows
 	Flow   float64 `json:"flow"`   // l/min
 	Speed  float64 `json:"speed"`  // of the pumps that run
 	Push   float64 `json:"push"`   // kPa
@@ -230,6 +284,8 @@ type ChillerStatus struct {
 	Runs bool `json:"runs"`
 	Live bool `json:"live"`          // it has power
 	Off  bool `json:"off,omitempty"` // as chiller/off has it
+	// How far it has come up, 0 to 1: the part of all that it can that it takes.
+	Up float64 `json:"up"`
 	// Seconds with power until it cools again.
 	Waits float64 `json:"waits,omitempty"`
 }
@@ -243,7 +299,8 @@ type FarStatus struct {
 
 func (m *Model) loopStatus(i int, s *State, out *Output, live []bool) *LoopStatus {
 	l, state, result := &m.loops[i], &s.Loops[i], &out.Loops[i]
-	status := &LoopStatus{Supply: state.Coolant.Supply, Return: state.Coolant.Return, Flow: result.Flow / litre,
+	status := &LoopStatus{Supply: state.Coolant.Supply, Return: state.Coolant.Return, Cooled: result.Cooled,
+		Flow:  result.Flow / litre,
 		Speed: result.Speed, Push: result.Push / kilopascal, Watts: result.Heat, Wet: state.Wet, Set: state.Set,
 		Pumps: make([]PumpStatus, l.spec.Pumps)}
 	for n := range status.Pumps {
@@ -257,7 +314,7 @@ func (m *Model) loopStatus(i int, s *State, out *Output, live []bool) *LoopStatu
 		for n, c := range state.Chillers {
 			on := m.powered(s, i, n, live)
 			status.Chillers = append(status.Chillers, ChillerStatus{Runs: on && c.Wait == 0, Off: c.Off, Waits: c.Wait,
-				Live: len(l.chillOn) == 0 || live[l.chillOn[n]]})
+				Up: m.up(s, i, n, live), Live: len(l.chillOn) == 0 || live[l.chillOn[n]]})
 		}
 	} else {
 		status.Far = &FarStatus{Supply: result.Far.Temperature, Flow: result.Far.Flow / litre}
@@ -320,14 +377,41 @@ func (m *Model) Status(s State, out Output) (Status, error) {
 		status := &RoomStatus{Temperature: result.Room, OutOfRange: result.OutOfRange, Aisles: map[string]*AisleStatus{},
 			AirHandlers: map[string]*AirHandlerStatus{}}
 		for n, a := range h.aisles {
-			status.Aisles[a.name] = &AisleStatus{result.Aisles[n].Temperature, result.Aisles[n].Push}
+			aisle := aisleStatus(result.Aisles[n], h.spec.Aisles[n].Hot)
+			aisle.Opened = opening(&s.Rooms[i], n)
+			status.Aisles[a.name] = aisle
+		}
+		if result.Layers != nil {
+			status.Units, status.Layers, status.Up = m.units(i), temperatures(result.Layers), rising(result.Layers)
+		}
+		if h.spec.Floor != nil {
+			status.FloorPressure = new(againstRoom(result.FloorPush, false))
+		}
+		if h.spec.Ceiling != nil {
+			status.CeilingPressure = new(againstRoom(result.CeilingPush, true))
 		}
 		for n, u := range h.units {
 			d := result.Units[n]
-			status.AirHandlers[u.name] = &AirHandlerStatus{d.Flow, d.Return, d.Supply, d.Heat}
+			one := &AirHandlerStatus{Flow: d.Flow, Return: d.Return, Supply: d.Supply, Watts: d.Heat,
+				Speed: m.fanSpeed(&s, i, n, live), Set: s.Rooms[i].AirHandlers[n].Speed}
+			if h.spec.Units[n].Stores > 0 {
+				one.Metal = new(s.Rooms[i].Air.Metal[n])
+			}
+			status.AirHandlers[u.name] = one
 		}
 		for n, r := range h.racks {
-			st.Racks[m.racks[r].name] = rackStatus(result.Racks[n], m.racks[r].door != nil)
+			rack := rackStatus(result.Racks[n], m.racks[r].door != nil)
+			rack.Drop = m.drop(r, result)
+			st.Racks[m.racks[r].name] = rack
+		}
+		// What passes a rack and not its devices goes past them.
+		for n, d := range h.machines {
+			st.Racks[m.racks[m.devices[d].rack].name].Leaks -= result.Machines[n].Intake
+		}
+		for _, r := range h.racks {
+			if rack := st.Racks[m.racks[r].name]; math.Abs(rack.Leaks) <= rounding {
+				rack.Leaks = 0
+			}
 		}
 		st.Rooms[h.name] = status
 	}
@@ -344,11 +428,64 @@ func (m *Model) Status(s State, out Output) (Status, error) {
 }
 
 func rackStatus(result room.RackOutput, door bool) *RackStatus {
-	status := &RackStatus{Behind: result.Behind, Out: result.Out}
+	status := &RackStatus{Behind: result.Behind, Out: result.Out, Leaks: result.Flow}
 	if door {
 		status.Door = &result.Heat
 	}
+	for _, l := range result.Layers {
+		status.Layers = append(status.Layers, RackLayerStatus(l))
+	}
 	return status
+}
+
+func aisleStatus(result room.AisleOutput, hot bool) *AisleStatus {
+	status := &AisleStatus{Temperature: result.Temperature, Pressure: againstRoom(result.Push, hot)}
+	if result.Layers == nil {
+		return status
+	}
+	supplied := result.Supplied
+	if hot { // it leaves
+		supplied = -supplied
+	}
+	status.Layers, status.Up, status.Supplied = temperatures(result.Layers), rising(result.Layers), &supplied
+	for _, l := range result.Layers {
+		status.FromRoom, status.ToRacks = append(status.FromRoom, l.FromRoom), append(status.ToRacks, l.ToRacks)
+	}
+	return status
+}
+
+func opening(s *RoomState, a int) *Opening {
+	switch {
+	case !s.Opened[a]:
+		return nil
+	case s.Gave[a] != 0:
+		return &Opening{By: "burst", Pressure: s.Gave[a]}
+	}
+	return &Opening{By: "act"}
+}
+
+// againstRoom returns the pressure against the open room of a place whose air helps the fans by a push: of a cold aisle and the
+// floor that is the push itself, and of a hot aisle and the ceiling, which are behind the fans, the push turned.
+func againstRoom(push float64, hot bool) float64 {
+	if hot {
+		return 0 - push // and not -push, as there is no -0 to tell
+	}
+	return push
+}
+
+func temperatures(layers []room.LayerOutput) (all []float64) {
+	for _, l := range layers {
+		all = append(all, l.Temperature)
+	}
+	return all
+}
+
+// rising is what goes up between the layers. Nothing goes on from the top one.
+func rising(layers []room.LayerOutput) (all []float64) {
+	for _, l := range layers[:len(layers)-1] {
+		all = append(all, l.Up)
+	}
+	return all
 }
 
 func upsStatus(ups *backup.UPS, state *backup.State, gives float64) *UPSStatus {
@@ -371,7 +508,13 @@ func (m *Model) deviceStatus(i int, s *State, out *Output, caps [][]float64) *De
 		if d.machine != none {
 			flow = s.Devices[i].Air.Flow
 		}
-		status.Flow, status.Free = &flow, &free
+		status.Flow, status.Free, status.Speed = &flow, &free, new(result.Out.Speed)
+		if d.machine != none {
+			if blown, ok := m.outlet(i, s, out); ok && d.kind.inside != nil {
+				status.Outlet = &blown
+			}
+			status.Backwards = out.Rooms[d.room].Machines[d.machine].Intake < -float64(edge.Still*d.kind.face.Intake.Full)
+		}
 	}
 	for _, b := range d.branches {
 		status.Coolant = append(status.Coolant, s.Loops[b.loop].Flows[b.at]/litre)

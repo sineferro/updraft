@@ -24,6 +24,7 @@ import (
 
 	"github.com/sineferro/roost/format/plantfile"
 
+	"github.com/sineferro/updraft/edgeapi"
 	"github.com/sineferro/updraft/plant"
 	"github.com/sineferro/updraft/plantapi"
 )
@@ -72,11 +73,11 @@ type layout struct {
 
 // state is what a snapshot keeps.
 type state struct {
-	Of      string                  `json:"of"` // layout.of
-	Off     map[string]bool         `json:"off"`
-	Told    map[string]plantapi.Out `json:"told"`
-	Seconds float64                 `json:"seconds"`
-	Waiting []waiting               `json:"waiting"`
+	Of      string                 `json:"of"` // layout.of
+	Off     map[string]bool        `json:"off"`
+	Told    map[string]edgeapi.Out `json:"told"`
+	Seconds float64                `json:"seconds"`
+	Waiting []waiting              `json:"waiting"`
 }
 
 // outcome is an act or what was told, which has not come to anything yet.
@@ -84,7 +85,7 @@ type outcome struct {
 	due  time.Time
 	act  plantapi.Act
 	id   int
-	told map[string]plantapi.Out
+	told map[string]edgeapi.Out
 }
 
 type waiting struct {
@@ -163,10 +164,10 @@ func read(resolved *plantfile.Plant) (l layout, err error) {
 }
 
 func begin(l layout) state {
-	s := state{Of: l.of, Off: map[string]bool{}, Told: map[string]plantapi.Out{}}
+	s := state{Of: l.of, Off: map[string]bool{}, Told: map[string]edgeapi.Out{}}
 	for name, outside := range l.outside {
 		if outside {
-			s.Told[name] = plantapi.Out{Feeds: make([]float64, len(l.cords[name])), Coolant: []plantapi.Branch{}}
+			s.Told[name] = edgeapi.Out{Feeds: make([]float64, len(l.cords[name])), Coolant: []edgeapi.Branch{}}
 		}
 	}
 	return s
@@ -305,10 +306,10 @@ func (p *Plant) Plant(context.Context) (plantapi.Plant, error) {
 
 // beside requires p.mu.
 func (p *Plant) beside() plantapi.Outside {
-	a := plantapi.Outside{Next: map[string]plantapi.In{}, Caps: map[string]float64{}, Told: maps.Clone(p.Told)}
-	air := plantapi.Air{Temperature: temperature, Sensor: temperature}
+	a := plantapi.Outside{Next: map[string]edgeapi.In{}, Caps: map[string]float64{}, Told: maps.Clone(p.Told)}
+	air := edgeapi.Air{Temperature: temperature, Sensor: temperature}
 	for name := range p.Told {
-		a.Next[name] = plantapi.In{Air: air, Coolant: []plantapi.Coolant{}}
+		a.Next[name] = edgeapi.In{Air: air, Coolant: []edgeapi.Coolant{}}
 	}
 	return a
 }
@@ -545,7 +546,7 @@ func (p *Plant) carry(l layout) {
 }
 
 // tell says whether devices outside can do as told. It requires p.mu.
-func (p *Plant) tell(told map[string]plantapi.Out) error {
+func (p *Plant) tell(told map[string]edgeapi.Out) error {
 	for name, out := range told {
 		if !p.outside[name] || len(out.Feeds) != len(p.cords[name]) {
 			return refused("invalid")
@@ -555,7 +556,7 @@ func (p *Plant) tell(told map[string]plantapi.Out) error {
 }
 
 // Tell says what devices outside do, of one that goes by itself.
-func (p *Plant) Tell(_ context.Context, told map[string]plantapi.Out) error {
+func (p *Plant) Tell(_ context.Context, told map[string]edgeapi.Out) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.driven != nil && !p.lined {

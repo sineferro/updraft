@@ -114,28 +114,34 @@ func tiny(t *testing.T, part, plant string) string {
 // What the examples print is held in full. After a change that is meant, make reference writes it anew: read the difference.
 func TestStories(t *testing.T) {
 	for name, args := range map[string][]string{
-		"check":                on("check", hall),
-		"rest":                 on("rest", hall),
-		"lost-feed":            on("run", hall, story("lost-feed")),
-		"lost-feed-shed":       on("run", hall, story("lost-feed-shed")),
-		"lost-air-handler":     on("run", hall, story("lost-air-handler")),
-		"lost-pump":            on("run", hall, story("lost-pump")),
-		"power-capped":         on("run", power, story("power-capped")),
-		"power-small-supplies": on("run", power, story("power-small-supplies")),
-		"power-battery":        on("run", power, story("power-battery")),
-		"power-swing":          on("run", power, story("power-swing")),
-		"power-steady":         on("run", power, story("power-steady")),
-		"chain-rest":           on("rest", "chain"),
-		"lost-chillers":        on("run", "chain", story("lost-chillers")),
-		"lost-chillers-series": on("run", "chain", story("lost-chillers"), "--series", "csv"),
-		"lost-utility":         on("run", "generator", story("lost-utility")),
-		"lost-utility-series":  on("run", "generator", story("lost-utility"), "--series", "csv"),
-		"lost-pdu":             on("run", "pdus", story("lost-pdu")),
-		"lost-pdu-series":      on("run", "pdus", story("lost-pdu"), "--series", "csv"),
-		"check-pdus":           on("check", "pdus"),
-		"report":               on("report", power, story("power-small-supplies")),
-		"power-rest":           on("rest", power),
-		"lost-pump-series":     on("run", hall, story("lost-pump"), "--series", "csv", "--of", "liquid/t1"),
+		"check":                  on("check", hall),
+		"rest":                   on("rest", hall),
+		"lost-feed":              on("run", hall, story("lost-feed")),
+		"lost-feed-shed":         on("run", hall, story("lost-feed-shed")),
+		"lost-air-handler":       on("run", hall, story("lost-air-handler")),
+		"lost-pump":              on("run", hall, story("lost-pump")),
+		"hot-aisle-short":        on("run", hall, story("hot-aisle-short")),
+		"hot-aisle-opened":       on("run", hall, story("hot-aisle-opened")),
+		"cold-aisle-short":       on("run", hall, story("cold-aisle-short")),
+		"cold-aisle-over":        on("run", hall, story("cold-aisle-over")),
+		"burst-containment":      on("run", hall, story("burst-containment")),
+		"fans-burst-containment": on("run", hall, story("fans-burst-containment")),
+		"power-capped":           on("run", power, story("power-capped")),
+		"power-small-supplies":   on("run", power, story("power-small-supplies")),
+		"power-battery":          on("run", power, story("power-battery")),
+		"power-swing":            on("run", power, story("power-swing")),
+		"power-steady":           on("run", power, story("power-steady")),
+		"chain-rest":             on("rest", "chain"),
+		"lost-chillers":          on("run", "chain", story("lost-chillers")),
+		"lost-chillers-series":   on("run", "chain", story("lost-chillers"), "--series", "csv"),
+		"lost-utility":           on("run", "generator", story("lost-utility")),
+		"lost-utility-series":    on("run", "generator", story("lost-utility"), "--series", "csv"),
+		"lost-pdu":               on("run", "pdus", story("lost-pdu")),
+		"lost-pdu-series":        on("run", "pdus", story("lost-pdu"), "--series", "csv"),
+		"check-pdus":             on("check", "pdus"),
+		"report":                 on("report", power, story("power-small-supplies")),
+		"power-rest":             on("rest", power),
+		"lost-pump-series":       on("run", hall, story("lost-pump"), "--series", "csv", "--of", "liquid/t1"),
 	} {
 		got, _ := run(t, exitcode.Done, args...)
 		path := filepath.Join("internal/command/testdata", name+".txt")
@@ -159,7 +165,7 @@ func TestStories(t *testing.T) {
 // below my-site is a file, which the commands after it on that page go by.
 func TestThePagesShowWhatIsPrinted(t *testing.T) {
 	shown := 0
-	for _, page := range []string{"README.md", "docs/guide.md", "docs/guides/plant.md"} {
+	for _, page := range []string{"README.md", "docs/guide.md", "docs/guides/plant.md", "docs/guides/aisles.md"} {
 		text, err := os.ReadFile(page)
 		if err != nil {
 			t.Fatal(err)
@@ -235,14 +241,17 @@ func TestARoomWithoutAnAnswerIsNamed(t *testing.T) {
 	}
 }
 
+// happened is an event as --json has it.
+type happened struct {
+	At       float64
+	What, Of string
+	Act      bool
+}
+
 func TestJSON(t *testing.T) {
 	var ended struct {
-		Happened []struct {
-			At       float64
-			What, Of string
-			Act      bool
-		}
-		Status struct {
+		Happened []happened
+		Status   struct {
 			Seconds float64
 			Feeds   map[string]struct{ Breaker *struct{ Open bool } }
 			Devices map[string]struct{ Live bool }
@@ -254,10 +263,14 @@ func TestJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(text), &ended); err != nil {
 		t.Fatal(err)
 	}
-	opened := ended.Happened[1]
-	if first := ended.Happened[0]; first.At != 10 || !first.Act || opened.Act || opened.What != "breaker/opened" ||
-		opened.Of != "b" || !(opened.At > 60 && opened.At < 90) {
-		t.Errorf("%+v", ended.Happened[:2])
+	of := ended.Happened
+	if of[0].What == "inlet/over-limit" && of[0].At == 0 { // the top of a row is warm from the start
+		of = slices.DeleteFunc(of, func(e happened) bool { return strings.HasPrefix(e.What, "inlet/") })
+	}
+	opened := of[1]
+	if first := of[0]; first.At != 10 || !first.Act || opened.Act || opened.What != "breaker/opened" ||
+		opened.Of != "b" || !(opened.At > 60 && opened.At < 120) {
+		t.Errorf("%+v", of[:2])
 	}
 	if st := ended.Status; st.Seconds != 300 || !st.Feeds["b"].Breaker.Open || len(st.Devices) != 200 ||
 		st.Devices["row1-1/n1"].Live || ended.Numbers["invented"] == 0 || len(ended.Filled) == 0 {
@@ -366,7 +379,7 @@ func TestARackIsAsBadAsItsWorstDevice(t *testing.T) {
 	acts := write(t, "apiVersion: updraft/v1\nkind: Scenario\nlasts: 30s\n"+
 		"acts: [{at: 1s, do: fan/off, of: \"row2-1/n1/fan{1..3}\"}]\n")
 	text, _ := run(t, exitcode.Done, on("run", hall, acts)...)
-	for _, line := range []string{"\nrow2-1            11.5  22.3     63 % ", "\nrow2-2 to row2-4  11.5  22.3     98 % "} {
+	for _, line := range []string{"\nrow2-1            11.1  22.8     75 % ", "\nrow2-2 to row2-4  11.1  22.7     97 % "} {
 		if !strings.Contains(text, line) {
 			t.Errorf("%q is not in\n%s", line, text)
 		}
@@ -501,7 +514,7 @@ func TestReport(t *testing.T) {
 
 // The verdicts count the breakers of banks too, and a page counts no outlet as a feed.
 func TestBanksCountInAVerdict(t *testing.T) {
-	heavy := changed(t, "devices/pdu-server.yaml", "busy: 420", "busy: 3000")
+	heavy := changed(t, "devices/pdu-server.yaml", "busy: 450", "busy: 3000")
 	if _, says := run(t, exitcode.Findings, "rest", "--roost", heavy, "pdus"); !strings.Contains(says, "r1-a/bank1") {
 		t.Errorf("it says %q", says)
 	}
@@ -585,5 +598,22 @@ func TestARunThatIsStopped(t *testing.T) {
 	r := runner{m: l.m, state: l.m.Start(20)}
 	if err := r.forward(ctx, 7200, true); !errors.Is(err, context.Canceled) {
 		t.Errorf("it ends with %v", err)
+	}
+}
+
+// A containment that does not hold what its aisle is under at rest is open in that rest, which only check would not show.
+func TestCheckSaysWhichContainmentGivesWayAtRest(t *testing.T) {
+	loose := changed(t, "halls/hall.yaml", "holds: 4", "holds: 0.5")
+	got, _ := run(t, exitcode.Done, "check", "--roost", loose, hall)
+	if !strings.Contains(got, "at rest the containment of hall/hot-5 gives way, at 1.05") {
+		t.Errorf("it prints:\n%s", got)
+	}
+	text, _ := run(t, exitcode.Done, "check", "--roost", loose, hall, "--json")
+	var is struct{ Burst []plant.Event }
+	if err := json.Unmarshal([]byte(text), &is); err != nil || len(is.Burst) != 1 || is.Burst[0].Of != "hall/hot-5" {
+		t.Errorf("as JSON it is %+v: %v", is.Burst, err)
+	}
+	if got, _ := run(t, exitcode.Done, on("check", hall)...); strings.Contains(got, "gives way") {
+		t.Errorf("one that holds at rest is told of:\n%s", got)
 	}
 }

@@ -1,0 +1,73 @@
+# A server of 4 GPUs on two cords, for tyto to serve and updraft to work out. Every value is invented.
+apiVersion: roost/v1
+kind: Hardware
+sku: invented
+computers:
+  host: {}
+components:
+  gpu1: {kind: gpu}
+  gpu2: {kind: gpu}
+  gpu3: {kind: gpu}
+  gpu4: {kind: gpu}
+  cpu1: {kind: cpu}
+  cpu2: {kind: cpu}
+  psu1: {kind: psu}
+  psu2: {kind: psu}
+  fan1: {kind: fan}
+  fan2: {kind: fan}
+  fan3: {kind: fan}
+  fan4: {kind: fan}
+  bmc: {kind: bmc}
+  chassis: {kind: chassis}
+power:
+  sources: {feed-a: {external: true}, feed-b: {external: true}}
+  graph: {feed-a: [psu1], feed-b: [psu2]}
+signals:
+  # What a plant gives, and what the machine tells it.
+  chassis.inlet: {from: 22, kind: temperature, input: true}
+  chassis.airflow: {from: 0, input: true}
+  chassis.draw: {from: 640, kind: power}
+  chassis.exhaust: {from: 0.0, kind: power}
+  chassis.shed: {from: 0.0, kind: power}
+  chassis.speed: {from: 0.000}
+  # The fans follow the hottest GPU, and slow down only once it is 2 K cooler.
+  chassis.hottest: {from: "max(gpu1.temp0, gpu2.temp0, gpu3.temp0, gpu4.temp0)", kind: temperature}
+  chassis.warmth: {from: "hysteresis(chassis.hottest, 2)", kind: temperature}
+  chassis.fans: {from: "on(host.power, table(chassis.warmth, 35: 0.30, 65: 0.55, 85: 1.00), 0.30)"}
+  fan1.speed: {from: 0, kind: rotation}
+  gpu1.load: {from: 0, input: true}
+  gpu1.temp0: {from: 30.0, kind: temperature}
+  gpu2.load: {from: 0, input: true}
+  gpu2.temp0: {from: 30.0, kind: temperature}
+  gpu3.load: {from: 0, input: true}
+  gpu3.temp0: {from: 30.0, kind: temperature}
+  gpu4.load: {from: 0, input: true}
+  gpu4.temp0: {from: 30.0, kind: temperature}
+physics:
+  from: invented
+  tells: {draw: chassis.draw, exhaust: chassis.exhaust, shed: chassis.shed, speed: chassis.speed}
+  air:
+    inlet: chassis.inlet
+    flow: chassis.airflow
+    stops: 175
+    streams:
+      main: {full: 16, walls: 0.7, chassis: 0.4, hole: 0.5}
+  movers:
+    fan1: {turning: 80, speed: chassis.fans, rotation: 12000, tells: {rotation: speed}}
+    "fan{2..4}": {turning: 80, speed: chassis.fans}
+  parts:
+    "gpu{1..4}": {idle: 60, busy: 500, load: load, while: host.power, stores: 900, within: 0.02, passes: 30,
+      toAir: 0.5, tells: {temperature: temp0}}
+    "cpu{1..2}": {idle: 120, while: host.power, stores: 600, within: 0.03, passes: 25, toAir: 0.5}
+    bmc: {idle: 10, stores: 200, passes: 7, toAir: 0.2}
+  supplies:
+    "psu{1..2}": {rated: 3000, stores: 2000, passes: 50, toAir: 0.5, efficiency: [[0.1, 0.90], [0.5, 0.95], [1, 0.93]]}
+wiring:
+  bmc: {power: host}
+statechart:
+  # Its policy for returning power: the host starts again once a cord is live after both were dark.
+  host: {regions: [power, boot-progress], parentEvents: {ac-loss: propagate, ac-restore: power-on}}
+  gpu1: {parent: host}
+  gpu2: {parent: host}
+  gpu3: {parent: host}
+  gpu4: {parent: host}

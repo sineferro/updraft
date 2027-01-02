@@ -29,8 +29,11 @@ func TestAllOfADevice(t *testing.T) {
 	d := p.Devices["redundant"]
 	part := &d.Parts[0]
 	part.ClockExponent, part.Leaks, part.LeaksFrom, part.Lowest, part.Limit = 2.5, 0.5, 40, 90, new(88.)
+	part.Die = 25
 	part.Body = physics.Body{Stores: 700, Within: 0.03, Passes: 13, ToAir: 0.4}
 	d.Movers[0].In = "psu1"
+	d.Movers[0].Curve = &physics.Curve{Inlet: []physics.CurvePoint{{Temperature: 20, Speed: 0.4}}, Rises: 0.1, Falls: 0.2}
+	d.Movers[0].Filled = nil
 	d.Supplies[0].Limits = []physics.Trip{{Load: 1.1, Seconds: 10}, {Load: 1.2, Seconds: 1}}
 	d.Supplies[0].Retries, d.Supplies[0].RetryAfter, d.Supplies[0].Forgets, d.Supplies[0].HoldUp = 2, 3, 4, 0.5
 	d.Supplies[0].Body = physics.Body{Stores: 500, Within: 0.01, Passes: 5, ToAir: 0.3}
@@ -44,8 +47,9 @@ func TestAllOfADevice(t *testing.T) {
 	last.Supplies = []physics.Place{{Index: 0, Share: 0.3}, {Index: 1, Share: 0.2}}
 	kind := built(t, p).Plant.Kinds.Devices["redundant"]
 	is(t, "the part", kind.Parts["cpu1"], plant.Part{Idle: 80, Busy: 350, ClockExponent: new(2.5), Leaks: 0.5, LeaksFrom: 40,
-		Lowest: 90, Stores: 700, Within: 0.03, Passes: 13, ToAir: 0.4, Limit: new(88.)})
-	is(t, "the fan", kind.Fans["fan1"], plant.Fan{Still: 2, Turning: 18, Supply: "psu1"})
+		Lowest: 90, Die: 25, Stores: 700, Within: 0.03, Passes: 13, ToAir: 0.4, Limit: new(88.)})
+	is(t, "the fan", kind.Fans["fan1"], plant.Fan{Still: 2, Turning: 18, Supply: "psu1",
+		Curve: &plant.Curve{Inlet: [][2]float64{{20, 0.4}}, Rises: new(0.1), Falls: new(0.2)}})
 	is(t, "the supply", kind.Supplies["psu1"], plant.Supply{Cord: 1, Rated: 1600,
 		Efficiency: [][2]float64{{0.2, 0.94}, {0.5, 0.96}, {1, 0.91}}, Limits: [][2]float64{{1.1, 10}, {1.2, 1}}, Retries: 2,
 		RetryAfter: 3, Forgets: 4, HoldUp: 0.5, Stores: 500, Within: 0.01, Passes: 5, ToAir: 0.3})
@@ -75,7 +79,7 @@ func TestAllOfAPlant(t *testing.T) {
 	h.Room.Physics.Ceiling = &layoutfile.Plenum{Volume: 30, Leak: 12}
 	p.Halls["room"] = h
 	kind := p.Kinds.AirHandlers["crah"]
-	kind.Standing = 30
+	kind.Standing, kind.Stores, kind.Ramp = 30, 5000, 12
 	p.Kinds.AirHandlers["crah"] = kind
 	probe := p.Probes["r1-front"]
 	probe.Offset, probe.Error = [3]float64{100, 200, 300}, 0.5
@@ -89,6 +93,8 @@ func TestAllOfAPlant(t *testing.T) {
 	is(t, "the floor", room.Floor, &plant.Plenum{Volume: 20, Leak: 0.1})
 	is(t, "the ceiling", room.Ceiling, &plant.Plenum{Volume: 30, Leak: 0.2})
 	is(t, "what passes a fan that stands", b.Kinds.AirHandlers["crah"].Standing, 0.5)
+	unit := b.Kinds.AirHandlers["crah"]
+	is(t, "the metal and the ramp of a handler", []any{unit.Stores, unit.Ramp}, []any{new(5000.), new(12.)})
 	is(t, "the probe", []any{b.Probes["r1-front"].Offset, b.Probes["r1-front"].Error}, []any{[3]float64{0.1, 0.2, 0.3}, 0.5})
 }
 

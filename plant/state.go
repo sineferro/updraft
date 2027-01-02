@@ -49,7 +49,7 @@ type DeviceState struct {
 	Off      bool          `json:"off,omitempty"`
 	Loads    []float64     `json:"loads,omitempty"`    // by part
 	Caps     []float64     `json:"caps,omitempty"`     // by part, W, -1 for none. Empty if no part has one
-	Speeds   []float64     `json:"speeds,omitempty"`   // by fan
+	Speeds   []float64     `json:"speeds,omitempty"`   // by fan, -1 for one that its curve sets
 	FansOut  []bool        `json:"fansOut,omitempty"`  // empty if none is
 	Failed   []bool        `json:"failed,omitempty"`   // by supply, empty if none has
 	Supplies []SupplyState `json:"supplies,omitempty"` // empty if they remember nothing
@@ -74,8 +74,10 @@ type RoomState struct {
 	Air         room.State        `json:"air"`
 	AirHandlers []AirHandlerState `json:"airHandlers"`
 	Opened      []bool            `json:"opened"` // by aisle
-	Doors       []DoorState       `json:"doors"`  // by rack
-	OutOfRange  bool              `json:"outOfRange,omitempty"`
+	// By aisle, the Pa at which its containment gave way, and 0 for one that has not.
+	Gave       []float64   `json:"gave,omitempty"`
+	Doors      []DoorState `json:"doors"` // by rack
+	OutOfRange bool        `json:"outOfRange,omitempty"`
 }
 
 // AirHandlerState is what an air handler is set to.
@@ -114,6 +116,7 @@ type ChillerState struct {
 	Off     bool    `json:"off,omitempty"`
 	Wait    float64 `json:"wait,omitempty"`    // s with power until it cools
 	Stopped bool    `json:"stopped,omitempty"` // it did not cool in the last step
+	Up      float64 `json:"up,omitempty"`      // how far it has come up, 0 to 1. Only of one with a ramp
 }
 
 // Seconds returns how much time has passed.
@@ -154,10 +157,16 @@ func (m *Model) Start(temperature float64) State {
 			}
 		}
 		to.Speeds = slices.Repeat([]float64{d.speed}, len(d.kind.fans))
+		for fan, curved := range d.kind.curved {
+			if d.speed == inside.ByCurve && !curved {
+				to.Speeds[fan] = 1
+			}
+		}
 	}
 	for i := range m.rooms {
 		h, to := &m.rooms[i], &s.Rooms[i]
 		to.Air, to.Opened = h.model.Start(temperature), make([]bool, len(h.aisles))
+		to.Gave = make([]float64, len(h.aisles))
 		to.AirHandlers, to.Doors = make([]AirHandlerState, len(h.units)), make([]DoorState, len(h.racks))
 		for n, u := range h.units {
 			to.AirHandlers[n] = AirHandlerState{Speed: u.speed, Set: u.set, Water: u.water.fixed}
@@ -178,8 +187,12 @@ func (m *Model) Start(temperature float64) State {
 	for i := range m.jobs {
 		s.Jobs = append(s.Jobs, m.jobs[i].begin())
 	}
-	for range m.probes {
-		s.Probes = append(s.Probes, ProbeState{Temperature: temperature})
+	for i := range m.probes {
+		has := 0.0 // nothing pushes or flows before the first step
+		if m.probes[i].given.Reads == readsTemperature {
+			has = temperature
+		}
+		s.Probes = append(s.Probes, ProbeState{Temperature: has})
 	}
 	if len(m.cappers) > 0 {
 		s.Capping = make([]CappingState, len(m.cappers))
@@ -269,6 +282,9 @@ func (m *Model) check(s *State) error {
 			k.guarded && len(d.Supplies) != len(k.supplies) {
 			return errOther
 		}
+		for fan, speed := range d.Speeds {
+			good = good && (part(speed) || speed == inside.ByCurve && k.curved[fan])
+		}
 		for n, supply := range d.Supplies {
 			if !k.guarded || (supply.Limit == nil) != (k.supplies[n].limit == nil) {
 				return errOther
@@ -276,15 +292,24 @@ func (m *Model) check(s *State) error {
 			good = good && part(supply.Used) && (supply.Limit == nil || goodLimit(supply.Limit))
 		}
 		good = good && finite(d.Caps...) // package inside judges the rest
+		good = good && len(d.Air.Layers) <= room.MostLayers &&
+			!slices.ContainsFunc(d.Air.Layers, func(l edge.Layer) bool { return !finite(l.Temperature) || !part(l.Share) })
 	}
 	for i := range s.Rooms {
 		r, h := &s.Rooms[i], &m.rooms[i]
-		if len(r.Air.Aisles) != len(h.aisles) || len(r.Opened) != len(h.aisles) || len(r.AirHandlers) != len(h.units) ||
-			len(r.Doors) != len(h.racks) || len(r.Air.Doors) != len(h.racks) {
+		n := max(h.spec.Layers, 1)
+		if len(r.Air.Above) != n-1 || len(r.Air.StructureAbove) != n-1 || len(r.Air.Aisles) != n*len(h.aisles) ||
+			len(r.Opened) != len(h.aisles) || len(r.Gave) != len(h.aisles) || len(r.AirHandlers) != len(h.units) ||
+			len(r.Doors) != len(h.racks) || len(r.Air.Doors) != len(h.racks) ||
+			len(r.Air.Metal) != h.byUnitIf(storing) || len(r.Air.Speeds) != h.byUnitIf(ramping) {
 			return errOther
 		}
 		good = good && finite(r.Air.Room, r.Air.Structure, r.Air.Supply, r.Air.Floor, r.Air.Ceiling) && finite(r.Air.Aisles...) &&
-			finite(r.Air.Doors...)
+			finite(r.Air.Above...) && finite(r.Air.StructureAbove...) &&
+			finite(r.Air.Doors...) && finite(r.Air.Metal...) && !slices.ContainsFunc(r.Air.Speeds, notPart)
+		for a, pressure := range r.Gave {
+			good = good && finite(pressure) && (pressure == 0 || r.Opened[a])
+		}
 		for _, u := range r.AirHandlers {
 			good = good && part(u.Speed) && finite(u.Set) && u.Water.check() == nil
 		}
@@ -303,7 +328,7 @@ func (m *Model) check(s *State) error {
 				return errOther
 			}
 			for _, c := range l.Chillers {
-				good = good && c.Wait >= 0 && c.Wait <= m.loops[i].restart
+				good = good && c.Wait >= 0 && c.Wait <= m.loops[i].restart && part(c.Up)
 			}
 			good = good && finite(l.Chilled) && l.Chilled >= 0
 		}
@@ -315,7 +340,7 @@ func (m *Model) check(s *State) error {
 		good = good && finite(p.Temperature)
 	}
 	for _, p := range s.Pods {
-		good = good && finite(p.Hall.FloorPush, p.Hall.Floor, p.Hall.Room, p.Owed) && finite(p.Late...)
+		good = good && finite(p.Hall.FloorPush, p.Hall.Floor, p.Owed) && finite(p.Hall.Room...) && finite(p.Late...)
 	}
 	if !good {
 		return errors.New("plant: the state has a number that makes no sense")
@@ -369,6 +394,20 @@ func goodWindow(w window.Window, values int) bool {
 func either(n, whole int) bool { return n == 0 || n == whole }
 
 func part(x float64) bool { return x >= 0 && x <= 1 }
+
+func notPart(x float64) bool { return !part(x) }
+
+func storing(u room.Unit) bool { return u.Stores > 0 }
+
+func ramping(u room.Unit) bool { return u.Ramp > 0 }
+
+// byUnitIf is how long a list of a room's state is that has one for each air handler, if any of them is of the kind.
+func (h *hall) byUnitIf(kind func(room.Unit) bool) int {
+	if slices.ContainsFunc(h.spec.Units, kind) {
+		return len(h.spec.Units)
+	}
+	return 0
+}
 
 func finite(numbers ...float64) bool {
 	for _, x := range numbers {
@@ -450,6 +489,17 @@ func (m *Model) Feeds() []string { return namesBy(m.feeds, func(f feed) string {
 // PDUs returns the names of the PDUs. Each has a feed of its name, and more for its banks and outlets.
 func (m *Model) PDUs() []string {
 	return namesBy(m.pdus, func(p pdu) string { return m.feeds[p.inlet].name })
+}
+
+// Behind says whether the feed of a name is that of, or has its power through it.
+func (m *Model) Behind(feed, of string) bool {
+	i, is := m.byFeed[feed]
+	for ; is && i != none; i = m.feeds[i].on {
+		if m.feeds[i].name == of {
+			return true
+		}
+	}
+	return false
 }
 
 // Unused returns the names of the feeds on which nothing hangs that could draw: no device, pump, air handler or door, nor

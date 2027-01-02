@@ -203,3 +203,14 @@ func (m *Model) pduStatus(p *pdu, s *State, out *Output, live []bool) *PDUStatus
 	}
 	return status
 }
+
+// Controllers says of each PDU, in the order of PDUs, whether its controller has power. That hangs before the PDU's own
+// breaker: on the feed that the PDU is on, and not where the PDU itself is switched off.
+func (m *Model) Controllers(s State) []bool {
+	live, all := m.Live(s), make([]bool, len(m.pdus))
+	for i, p := range m.pdus {
+		on := m.feeds[p.inlet].on
+		all[i] = s.On[p.inlet] && (on == none || live[on])
+	}
+	return all
+}

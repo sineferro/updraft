@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/sineferro/libhootl/api/client"
+
+	"github.com/sineferro/updraft/edgeapi"
 )
 
 const (
@@ -109,7 +111,7 @@ func (c *Client) Step(ctx context.Context, s Step) (of Stepped, err error) {
 }
 
 // Tell says what devices outside do, of a free plant or of a driven one with a line.
-func (c *Client) Tell(ctx context.Context, told map[string]Out) error {
+func (c *Client) Tell(ctx context.Context, told map[string]edgeapi.Out) error {
 	return c.do(ctx, "plant/told", Told{told})
 }
 

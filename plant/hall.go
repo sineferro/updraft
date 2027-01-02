@@ -252,6 +252,12 @@ func (h *Hall) Step(s State, told Told, seconds float64) (State, Output, error) 
 		return State{}, Output{}, err
 	}
 	sp.hall.put(&next, part, true)
+	// What a pod has opened the hall keeps too: a pod may be lost and begin anew before it is collected.
+	for _, e := range some.Events {
+		if e.What == AisleBurst {
+			sp.whole.gaveWay(&next, e)
+		}
+	}
 	if err := sp.whole.check(&next); err != nil { // as Model.Step does
 		undo()
 		return State{}, Output{}, err
@@ -355,8 +361,7 @@ func (r *Report) calm() {
 	}
 	less := more / sum
 	if air.Port != nil {
-		port := *air.Port
-		port.Above -= float64(less * max(gives, 0))
+		port := air.Port.Warmed(-float64(less * max(gives, 0)))
 		air.Port = &port
 	}
 	air.Branches = slices.Clone(air.Branches)
@@ -396,19 +401,26 @@ func (r *Report) fits(p *share) bool {
 
 func (a *Air) fits(p *share) bool {
 	good := len(a.Branches) == len(p.taps) && (a.Port != nil) == (p.pod != nil) &&
-		(a.Port == nil || len(a.Port.Shared) == len(p.shared)) &&
+		(a.Port == nil || p.pod.Makes(*a.Port)) &&
 		(len(a.Late) == 0 || len(a.Late) == len(p.taps)) && bounded(a.Owed) && bounded(a.Late...)
 	for _, b := range a.Branches {
 		good = good && bounded(b.Heat, b.Passes)
 	}
 	if o := a.Port; o != nil {
-		good = good && bounded(o.Supplied, o.Opening, o.Push, o.Inner, o.Square, o.Out, o.Above, o.Room, o.Floor, o.Aisle) &&
-			o.Inner >= 0 && o.Square >= 0 && o.Opening >= 0 && o.Out >= -rounding
+		good = good && bounded(o.Supplied, o.Opening, o.Push, o.Inner, o.Square, o.Floor, o.Aisle) &&
+			o.Inner >= 0 && o.Square >= 0 && o.Opening >= 0 && works(o.Room)
 		for _, b := range o.Shared {
-			good = good && bounded(b.In, b.Above, b.Temperature, b.Takes, b.Breathes) && b.In >= -rounding
+			good = good && bounded(b.Breathes) && works(b)
 		}
 	}
 	return good
+}
+
+// works tells whether the lists of what a pod does to a place can be worked with.
+func works(b room.Beside) bool {
+	return bounded(b.In...) && bounded(b.Above...) && bounded(b.Temperature...) && bounded(b.Takes...) && bounded(b.Still...) &&
+		!slices.ContainsFunc(b.In, func(in float64) bool { return in < -rounding }) &&
+		!slices.ContainsFunc(b.Still, func(still float64) bool { return still < 0 })
 }
 
 func (x *exchange) draws(in *feeds.Input, live []bool) {
@@ -527,8 +539,7 @@ func (x *exchange) join(rooms []room.Input, h float64) {
 	}
 	for n, p := range x.sp.whole.pods {
 		if air := &x.last[n].Air; air.Port != nil {
-			port := *air.Port
-			port.Above += air.Owed / h
+			port := air.Port.Warmed(air.Owed / h)
 			x.ports[n] = len(rooms[p.room].Ports)
 			rooms[p.room].Ports = append(rooms[p.room].Ports, port)
 			rooms[p.room].Shares = append(rooms[p.room].Shares, x.sp.pods[n].shared)
@@ -548,7 +559,7 @@ func (x *exchange) replies(states []room.State, outs []room.Output) []*room.Repl
 			continue
 		}
 		air, out := states[p.room], outs[p.room]
-		*all[n] = room.Reply{FloorPush: out.FloorPush, Floor: air.Floor, Room: air.Room, Took: out.Took[x.ports[n]]}
+		*all[n] = room.Reply{FloorPush: out.FloorPush, Floor: air.Floor, Room: air.Layers(), Took: out.Took[x.ports[n]]}
 		if x.sp.whole.rooms[p.room].spec.Floor == nil {
 			all[n].Floor = air.Room
 		}
@@ -661,7 +672,7 @@ func (sp *Split) Cut(s State, out Output) ([]PodPart, error) {
 		}
 		at := sp.whole.pods[n].room
 		h, air, was := &sp.whole.rooms[at], s.Rooms[at].Air, out.Rooms[at]
-		hall := room.Reply{FloorPush: was.FloorPush, Floor: air.Floor, Room: air.Room}
+		hall := room.Reply{FloorPush: was.FloorPush, Floor: air.Floor, Room: air.Layers()}
 		if h.spec.Floor == nil {
 			hall.Floor = air.Room
 		}
@@ -816,7 +827,8 @@ func (p *share) hide(out Output) Output {
 	for _, r := range p.rooms {
 		was := out.Rooms[r.room[0]]
 		was.Aisles, was.Racks, was.Units, was.Machines = pick(was.Aisles, r.aisles), pick(was.Racks, r.racks),
-			pick(was.Units, r.units), nil
+			pick(was.Units, r.units),
+			pick(was.Machines, r.machines)
 		some.Rooms = append(some.Rooms, was)
 	}
 	return some
@@ -875,11 +887,11 @@ func (r *PodRun) Become(part PodPart) error {
 
 // knows tells whether a reply is for this pod.
 func (r *PodRun) knows(hall room.Reply) bool {
-	good := bounded(hall.FloorPush, hall.Floor, hall.Room, hall.Took)
+	good := bounded(hall.FloorPush, hall.Floor, hall.Took) && bounded(hall.Room...)
 	for _, a := range hall.Shared {
-		good = good && bounded(a.Temperature, a.Enough)
+		good = good && bounded(a.Enough) && bounded(a.Temperature...)
 	}
-	return good && (r.p.pod == nil || len(hall.Shared) == len(r.p.shared))
+	return good && (r.p.pod == nil || r.p.pod.Knows(hall))
 }
 
 // Begin works out the devices of a step, and their air with what the hall said last.
@@ -979,7 +991,7 @@ func (r *PodRun) breathe(hall room.Reply) {
 		t.s.Rooms[i].Air, t.out.Rooms[i], port = r.p.pod.Step(was, in, hall, &r.flows, t.h)
 		t.air.Port, t.air.OutOfRange = &port, t.out.Rooms[i].OutOfRange
 	}
-	inputs := m.loopInputs(&t.s, t.live, &t.out)
+	inputs := m.loopInputs(&t.s, t.live, t.h, &t.out)
 	t.air.Branches = []edge.Branch{}
 	for _, tap := range r.p.taps {
 		t.air.Branches = append(t.air.Branches,
@@ -1006,8 +1018,8 @@ func (m *Model) makes(t *try) (watts float64) {
 	for i := range m.rooms {
 		h, in := &m.rooms[i], m.roomInput(&t.s, i, t.live, &t.out)
 		for n, u := range h.units {
-			if in.Units[n].On {
-				watts += float64(u.fan * cube(in.Units[n].Speed))
+			if has(u.feed, t.live) {
+				watts += m.fanWatts(&t.s, i, n, t.live)
 			}
 		}
 		for n, r := range h.racks {

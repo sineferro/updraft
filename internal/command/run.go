@@ -235,7 +235,11 @@ func (r *runner) table() table {
 		h := r.happened[i]
 		var of []string
 		for ; i < len(r.happened) && r.happened[i].At == h.At && r.happened[i].What == h.What && r.happened[i].Act == h.Act; i++ {
-			of = append(of, r.happened[i].Of)
+			one := r.happened[i].Of
+			if r.happened[i].What == plant.AisleBurst {
+				one += " at " + fixed(r.happened[i].Pressure, 2) + " Pa"
+			}
+			of = append(of, one)
 			if h.Act {
 				i++
 				break
@@ -334,7 +338,8 @@ func (s *sampler) line(st plant.Status) error {
 			values["rooms/"+name+"/outOfRange"] = 1
 		}
 		for aisle, a := range r.Aisles {
-			values["rooms/"+name+"/"+aisle+"/temperature"], values["rooms/"+name+"/"+aisle+"/push"] = a.Temperature, a.Push
+			at := "rooms/" + name + "/" + aisle
+			values[at+"/temperature"], values[at+"/pressure"] = a.Temperature, a.Pressure
 		}
 		for unit, u := range r.AirHandlers {
 			values["rooms/"+name+"/"+unit+"/supply"], values["rooms/"+name+"/"+unit+"/watts"] = u.Supply, u.Watts
@@ -352,8 +357,10 @@ func (s *sampler) line(st plant.Status) error {
 	}
 	for name, p := range st.Probes {
 		values["probes/"+name] = math.NaN()
-		if p.Temperature != nil {
-			values["probes/"+name] = *p.Temperature
+		for _, value := range []*float64{p.Temperature, p.Pressure, p.Flow} {
+			if value != nil {
+				values["probes/"+name] = *value
+			}
 		}
 	}
 	for _, name := range s.of {

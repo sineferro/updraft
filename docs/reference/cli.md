@@ -12,7 +12,17 @@ It reads a plant from a roost: feeds, halls, racks, devices and loops of coolant
 
 check says whether a plant makes sense, and which of its numbers are invented. rest prints what goes on in it once nothing
 changes any more, and run what becomes of it in a scenario. report writes a page about both
-to hand on. The results are as good as the numbers in the roost.
+to hand on. serve runs a plant, and device one machine that a plant elsewhere has a link to.
+The results are as good as the numbers in the roost.
+
+All of these are off unless set. Nothing is sent to anybody without them.
+  UPDRAFT_TELL        the URL that is told how the program ended, http:// only for a loopback address
+  UPDRAFT_TELL_TOKEN  the bearer token for it
+  UPDRAFT_TELL_CA     a PEM file to trust for that URL, in place of what the system trusts
+  UPDRAFT_SENTRY_DSN  the DSN of a Sentry, which gets crashes and internal errors, without their words
+  UPDRAFT_SENTRY_ENVIRONMENT  program, lab or test
+  UPDRAFT_PROFILES    yes: Go's profiles at /debug/pprof/ of the operator API, for its full token alone
+Behind another init in a container (docker run --init, a shell) nobody is told: leave that init out.
 
 Usage:
   updraft [flags]
@@ -21,6 +31,7 @@ Usage:
 Available Commands:
   check       Check a plant, and say which of its numbers are invented
   completion  Generate the autocompletion script for bash, zsh or fish
+  device      Work out one machine for a plant that is elsewhere
   report      Write a page about a plant and a scenario, to hand on
   rest        Print a plant as it is once nothing changes any more
   run         Run a scenario on a plant, and print what happens and when
@@ -134,6 +145,39 @@ Flags:
   -h, --help[=true|false]   help for zsh
 ```
 
+## `updraft device`
+
+```text
+Work out a device of a roost, and serve its edge: what a plant in another program gives it, air, coolant and
+power by cord, and what it does. It has no time but that of the plant's steps, and answers each with the mean of its
+time. Each part is at the load of --load, but for one whose load is in watts, which draws none. It has no caps, and its
+supplies neither trip nor go on without power. The calls are GET /v0/edge,
+POST /v0/edge/step and /v0/edge/leave, beside status, clock and openapi.json.
+
+It prints one line of JSON on stdout once it serves, as serve does.
+
+Exit codes:
+  0   it was stopped by a signal
+  2   usage error: a bad flag, or a roost or file that is not there or is wrong
+  4   a file of a secret can be read by others
+  5   internal error
+
+Usage:
+  updraft device --roost DIR DEVICE [flags]
+
+Flags:
+      --cert string                   the file of the certificate of the API, PEM, with those that lead to its root
+      --client-ca string              the file of the CA that signs the clients' certificates, PEM
+  -h, --help[=true|false]             help for device
+      --insecure-files[=true|false]   take the files of tokens and keys even if their group or others can read or write them
+      --key string                    the file of the certificate's key, PEM
+      --listen string                 the address of the API: IP:PORT, or unix:/path for a socket of mode 0600. Without a certificate IP is of loopback, as the API is in plain text then (default "127.0.0.1:0")
+      --load float                    the load of each part, from 0 to 1 (default 1)
+      --read-token-file string        a file of tokens that may only read
+      --roost string                  the directory of the roost that has the plant
+      --token-file string             the file of the token, mode 0600, which is made if it is not there. Without it a token is made for this run
+```
+
 ## `updraft report`
 
 ```text
@@ -226,6 +270,10 @@ until then. The call takes the JSON that "roost plant NAME --json" prints.
 A plant that names pods can be worked out by several processes. Start one with --as-pod and no file for each pod, and then the
 hall, with the plant and --pod NAME=ADDRESS for each. Without --pod the plant is worked out here, whole.
 
+A device of the plant may be worked out by another program, a machine of tyto or "updraft device", which --link or
+--links names. A stepped plant waits for its linked devices at each step, and a free one never waits. "GET plant" says of
+each whether it is linked.
+
 It prints one line of JSON on stdout once it serves: api is the URL of the API, and tokenFile the file of its token, or
 token the token that was made for this run.
 
@@ -247,7 +295,14 @@ Flags:
   -h, --help[=true|false]             help for serve
       --insecure-files[=true|false]   take the files of tokens and keys even if their group or others can read or write them
       --key string                    the file of the certificate's key, PEM
+      --link NAMES=ADDRESSES          a device of the plant that another program has, as NAMES=ADDRESSES, as 'r1/n{1..8}=http://127.0.0.1:{9443..9450}'. It may be given again
+      --link-ca string                the file of the CA that signs the certificates of the devices of --link at https addresses, PEM. Without it those are trusted that the system trusts
+      --link-timeout duration         how long a linked device may give no good answer before it counts as lost (default 2s)
+      --link-token-file string        the file of the token that the devices of --link take, mode 0600
+      --links string                  a file of links, each with its address, tokenFile and ca
       --listen string                 the address of the API: IP:PORT, or unix:/path for a socket of mode 0600. Without a certificate IP is of loopback, as the API is in plain text then (default "127.0.0.1:0")
+      --manage string                 a file that says which PDUs of the plant answer by Redfish or SNMP, at which addresses and to whom
+      --manage-inventory string       a file of mode 0600 to write the addresses, certificates and logins of the PDUs of --manage to
       --parent-timeout duration       how long a driven plant hears nothing before it says that it has no parent (default 10s)
       --pod NAME=ADDRESS              where a pod or hall of the plant is worked out, as NAME=ADDRESS, with the address that the pod prints as api. It may be given again (default [])
       --pod-ca string                 the file of the CA that signs the certificates of pods at https addresses, PEM. Without it those are trusted that the system trusts

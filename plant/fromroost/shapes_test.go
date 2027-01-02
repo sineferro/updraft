@@ -83,9 +83,9 @@ func TestWhatStandsWhere(t *testing.T) {
 			spots[i].Breathes = layoutfile.Rear
 		}
 		spots[0].Breathes = layoutfile.Front
-		// The roost says of an open side what it holds by the same machines.
+		// The roost says of an open side which it is by the same machines.
 		aisles := p.Halls["room"].Room.Physics.Aisles
-		aisles[0].Holds, aisles[1].Holds = layoutfile.Hot, layoutfile.Cold
+		aisles[0].Side, aisles[1].Side = layoutfile.Hot, layoutfile.Cold
 		b := built(t, p).Plant
 		r := b.Racks["r1"]
 		if r.Cold != "row/rear" || r.Hot != "row/front" {
@@ -113,7 +113,10 @@ func TestWhatStandsWhere(t *testing.T) {
 	t.Run("one cooled by liquid with a little air has its loop, and is said to stand aside", func(t *testing.T) {
 		p := resolved(t, "chain")
 		tray, server := p.Devices["tray"], p.Devices["server"]
-		tray.Air, tray.Movers = server.Air, server.Movers
+		tray.Air, tray.Movers = server.Air, slices.Clone(server.Movers)
+		for i := range tray.Movers {
+			tray.Movers[i].Curve = nil // which follows the parts of the server
+		}
 		tray.Air.Face, tray.Air.Streams = nil, slices.Clone(tray.Air.Streams)
 		for i := range tray.Air.Streams { // the parts stay in the coolant
 			tray.Air.Streams[i].Stages = []physics.Stage{{Movers: tray.Air.Streams[i].Stages[0].Movers}}
@@ -343,7 +346,7 @@ func TestRefused(t *testing.T) {
 			p.Halls["small"].Room.Physics.Aisles[0].Volume = -1
 		}},
 		"an aisle, by its side": {"chain", "/halls/small/physics/aisles/cold", func(p *plantfile.Plant) {
-			p.Halls["small"].Room.Physics.Aisles[4].Holds = "warm"
+			p.Halls["small"].Room.Physics.Aisles[4].Side = "warm"
 		}},
 		"a curve, by its place in the plant's file": {"chain", "/kinds/breakers/main: ", func(p *plantfile.Plant) {
 			k := p.Kinds.Breakers["main"]
@@ -440,16 +443,5 @@ func TestUnitsAndExponents(t *testing.T) {
 	}
 	if r := built(t, p).Plant.Racks["r1"]; r.Cold != "row/front" || !r.Devices["n1"].Aside || r.Devices["n8"].Aside {
 		t.Errorf("it breathes from %s", r.Cold)
-	}
-}
-
-// The roost has no speed of a fan: they turn fully, and that is said, and not left to plant.New to choose.
-func TestFansTurnFully(t *testing.T) {
-	b := built(t, resolved(t, "chain"))
-	if s := b.Plant.Racks["r1"].Devices["n1"].Speed; s == nil || *s != 1 {
-		t.Errorf("the speed is %v", s)
-	}
-	if b.Plant.Racks["liquid"].Devices["t1"].Speed != nil {
-		t.Error("a tray without fans has a speed of them")
 	}
 }

@@ -132,7 +132,8 @@ func (s *server) calls() []operator.Call {
 			Text: "Does the acts, takes in what the devices outside are told to do, and lets the time pass. The last number " +
 				"with the same body gets the same answer and nothing is done. A refused step changes nothing.",
 			Example: `{"number": 1, "seconds": 1}`,
-			Refuses: refusals("no-plant", "bad-body", "invalid", "not-driven", "out-of-step", "pod-lost"),
+			Refuses: refusals("no-plant", "bad-body", "invalid", "linked", "not-driven", "out-of-step",
+				"pod-lost"),
 			Do: operator.Gives(func(_ context.Context, in *operator.Body[plantapi.Step]) (plantapi.Stepped, error) {
 				return s.host.Step(in.Body)
 			}),
@@ -143,7 +144,7 @@ func (s *server) calls() []operator.Call {
 			Text: "Says what devices outside do, from the next step on, and until told anew. A driven plant takes it while " +
 				"it goes by a line. Else its steps say it.",
 			Example: `{"told": {}}`,
-			Refuses: refusals("bad-body", "invalid", "driven"),
+			Refuses: refusals("bad-body", "invalid", "driven", "linked"),
 			Do: operator.Does(func(_ context.Context, in *operator.Body[plantapi.Told]) error {
 				return s.host.Tell(in.Body.Told)
 			}),

@@ -1,0 +1,673 @@
+{
+  "components": {
+    "schemas": {
+      "Air": {
+        "properties": {
+          "flow": {
+            "description": "m3/s.",
+            "type": "number"
+          },
+          "layers": {
+            "description": "By height, from the bottom up, if it lies in more than one layer of air.",
+            "items": {
+              "$ref": "#/components/schemas/Layer"
+            },
+            "type": "array"
+          },
+          "sensor": {
+            "description": "C, what a sensor at its inlet sees.",
+            "type": "number"
+          },
+          "temperature": {
+            "description": "C, of what its parts breathe.",
+            "type": "number"
+          },
+          "told": {
+            "description": "Whether `flow` says what passes, also if that is 0.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "temperature",
+          "sensor",
+          "told",
+          "flow"
+        ],
+        "type": "object"
+      },
+      "Branch": {
+        "properties": {
+          "heat": {
+            "description": "W, into the coolant.",
+            "type": "number"
+          },
+          "passes": {
+            "description": "m3/s at a drop of 1 kPa.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "heat",
+          "passes"
+        ],
+        "type": "object"
+      },
+      "Coolant": {
+        "properties": {
+          "flow": {
+            "description": "m3/s.",
+            "type": "number"
+          },
+          "temperature": {
+            "description": "C.",
+            "type": "number"
+          },
+          "told": {
+            "description": "Whether `flow` says what passes, also if that is 0.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "temperature",
+          "told",
+          "flow"
+        ],
+        "type": "object"
+      },
+      "Edge": {
+        "properties": {
+          "circuits": {
+            "description": "How many circuits of coolant it has.",
+            "type": "integer"
+          },
+          "cords": {
+            "description": "By cord, its name, \"\" for one that the machine cannot lose by itself.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "driver": {
+            "description": "Who drives it.",
+            "type": "string"
+          },
+          "heard": {
+            "description": "How long ago the driver was last heard, as `0.4s`.",
+            "type": "string"
+          },
+          "mode": {
+            "description": "How its time moves.",
+            "enum": [
+              "free",
+              "driven"
+            ],
+            "type": "string"
+          },
+          "now": {
+            "description": "Its time.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "number": {
+            "description": "The number of the driver's last step.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "run": {
+            "description": "Another text each time that the program starts.",
+            "type": "string"
+          },
+          "scale": {
+            "description": "Against real time. 0 where it stands, as a driven one does.",
+            "type": "number"
+          },
+          "setsScale": {
+            "description": "Whether it takes the scale of a step as its own.",
+            "type": "boolean"
+          },
+          "takesCap": {
+            "description": "Whether a step may cap what it draws.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "run",
+          "mode",
+          "now",
+          "scale",
+          "setsScale",
+          "cords",
+          "circuits",
+          "takesCap"
+        ],
+        "type": "object"
+      },
+      "Layer": {
+        "properties": {
+          "share": {
+            "description": "Of the device, 0 to 1.",
+            "type": "number"
+          },
+          "temperature": {
+            "description": "C, of what its parts breathe there.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "temperature",
+          "share"
+        ],
+        "type": "object"
+      },
+      "Leave": {
+        "additionalProperties": false,
+        "properties": {
+          "driver": {
+            "description": "Who drives.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "driver"
+        ],
+        "type": "object"
+      },
+      "Out": {
+        "properties": {
+          "coolant": {
+            "description": "By circuit.",
+            "items": {
+              "$ref": "#/components/schemas/Branch"
+            },
+            "type": "array"
+          },
+          "exhaust": {
+            "description": "W, the heat that leaves with its air.",
+            "type": "number"
+          },
+          "feeds": {
+            "description": "W, what it draws from each cord.",
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "shed": {
+            "description": "W, the heat that goes into the air around by any other way.",
+            "type": "number"
+          },
+          "speed": {
+            "description": "The free flow of its air as a part of the full one.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "feeds",
+          "exhaust",
+          "shed",
+          "speed",
+          "coolant"
+        ],
+        "type": "object"
+      },
+      "Reason": {
+        "properties": {
+          "detail": {
+            "description": "What is wrong, for a person. It is not always there, and its text may change.",
+            "type": "string"
+          },
+          "expected": {
+            "description": "With `out-of-step`: the number that is expected.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reason": {
+            "description": "Why it came to nothing, a fixed word.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "Step": {
+        "additionalProperties": false,
+        "properties": {
+          "air": {
+            "$ref": "#/components/schemas/Air"
+          },
+          "cap": {
+            "description": "The W that the machine may draw. Left out if nothing caps it.",
+            "minimum": 0,
+            "type": "number"
+          },
+          "coolant": {
+            "description": "By circuit.",
+            "items": {
+              "$ref": "#/components/schemas/Coolant"
+            },
+            "type": "array"
+          },
+          "driver": {
+            "description": "Who drives, another text each time that it starts.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "number": {
+            "description": "One more than the last, and the last again is answered as before.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "power": {
+            "description": "By cord, whether it has power.",
+            "items": {
+              "type": "boolean"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "scale": {
+            "description": "0 or 0.001 to 1000. Left out if stepped.",
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "number"
+          },
+          "seconds": {
+            "description": "The time that a driven device passes. 0 is a sign of life.",
+            "maximum": 86400,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "required": [
+          "driver",
+          "number",
+          "seconds",
+          "power",
+          "air",
+          "coolant"
+        ],
+        "type": "object"
+      },
+      "Stepped": {
+        "properties": {
+          "mode": {
+            "enum": [
+              "free",
+              "driven"
+            ],
+            "type": "string"
+          },
+          "now": {
+            "description": "The time of the device.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "number": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "out": {
+            "$ref": "#/components/schemas/Out"
+          },
+          "scale": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "number",
+          "now",
+          "scale",
+          "mode",
+          "out"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "description": "The operator's token of the program.",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "What a plant and a device that lives in another program tell each other.",
+    "license": {
+      "identifier": "Apache-2.0",
+      "name": "Apache-2.0"
+    },
+    "title": "updraft edge API",
+    "version": "v0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/v0/edge": {
+      "get": {
+        "description": "Gives what the device is, and who drives it. It changes nothing.",
+        "operationId": "edge",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edge"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "no-edge"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Conflict, with one of these reasons:\n\n- `no-edge`: The machine does not tell what a plant has to know."
+          }
+        },
+        "summary": "The device and its driver",
+        "tags": [
+          "Edge"
+        ],
+        "x-read-only-token": true
+      }
+    },
+    "/v0/edge/leave": {
+      "post": {
+        "description": "Lets go of the device, if the driver has it. The device keeps its last values.",
+        "operationId": "edge-leave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "driver": "plant-7f3a"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/Leave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "It is done. There is no body."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "bad-body"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Bad Request, with one of these reasons:\n\n- `bad-body`: The call is not as it is to be: a wrong form, another count of cords or circuits, or a number out of its range. `detail` has the place."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "read-only"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Forbidden, with one of these reasons:\n\n- `read-only`: A token that may only read."
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-late"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Timeout, with one of these reasons:\n\n- `too-late`: The body did not come within 30 seconds."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-large"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Entity Too Large, with one of these reasons:\n\n- `too-large`: The body has more than 16384 bytes."
+          }
+        },
+        "summary": "Let go",
+        "tags": [
+          "Edge"
+        ],
+        "x-max-body-bytes": 16384,
+        "x-read-only-token": false
+      }
+    },
+    "/v0/edge/step": {
+      "post": {
+        "description": "Gives the device what it is given from now on, whole, and answers what it does. The first step of a driver takes the device, whatever its number.",
+        "operationId": "edge-step",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "air": {
+                  "flow": 0.052,
+                  "sensor": 24.1,
+                  "temperature": 24.1,
+                  "told": true
+                },
+                "coolant": [
+                  {
+                    "flow": 0.00015,
+                    "temperature": 32,
+                    "told": true
+                  }
+                ],
+                "driver": "plant-7f3a",
+                "number": 42,
+                "power": [
+                  true,
+                  true
+                ],
+                "seconds": 1
+              },
+              "schema": {
+                "$ref": "#/components/schemas/Step"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stepped"
+                }
+              }
+            },
+            "description": "It is done."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "bad-body"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Bad Request, with one of these reasons:\n\n- `bad-body`: The call is not as it is to be: a wrong form, another count of cords or circuits, or a number out of its range. `detail` has the place."
+          },
+          "401": {
+            "description": "The token is not the API's. There is no body.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "const": "Bearer"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "read-only"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Forbidden, with one of these reasons:\n\n- `read-only`: A token that may only read."
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-late"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Timeout, with one of these reasons:\n\n- `too-late`: The body did not come within 30 seconds."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "no-edge",
+                        "other-driver",
+                        "out-of-step"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Conflict, with one of these reasons:\n\n- `no-edge`: The machine does not tell what a plant has to know.\n- `other-driver`: Somebody else drives the device, and was heard within the lease of 10 s.\n- `out-of-step`: The step is not the last again with the same body, nor the next. `expected` has the number of the next."
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reason",
+                  "properties": {
+                    "reason": {
+                      "enum": [
+                        "too-large"
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "description": "Request Entity Too Large, with one of these reasons:\n\n- `too-large`: The body has more than 16384 bytes."
+          }
+        },
+        "summary": "A step",
+        "tags": [
+          "Edge"
+        ],
+        "x-max-body-bytes": 16384,
+        "x-read-only-token": false
+      }
+    }
+  },
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "tags": [
+    {
+      "description": "What the device is given and does.",
+      "name": "Edge"
+    }
+  ]
+}

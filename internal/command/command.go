@@ -5,6 +5,7 @@ package command
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -13,6 +14,8 @@ import (
 
 	"github.com/sineferro/libhootl/cli/exitcode"
 	"github.com/sineferro/libhootl/cli/program"
+	"github.com/sineferro/libhootl/process/watch"
+	"github.com/sineferro/roost/format/plantfile"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/spf13/cobra"
 
@@ -33,7 +36,10 @@ It reads a plant from a roost: feeds, halls, racks, devices and loops of coolant
 
 check says whether a plant makes sense, and which of its numbers are invented. rest prints what goes on in it once nothing
 changes any more, and run what becomes of it in a scenario. report writes a page about both
-to hand on. The results are as good as the numbers in the roost.`,
+to hand on. serve runs a plant, and device one machine that a plant elsewhere has a link to.
+The results are as good as the numbers in the roost.
+
+`+watch.Help("updraft"),
 		program.Exits(checkCommand(), badFile),
 		program.Exits(restCommand(),
 			program.Exit{Code: exitcode.Done, Text: "the plant rests, and every breaker holds what it carries"},
@@ -43,6 +49,8 @@ to hand on. The results are as good as the numbers in the roost.`,
 			program.Exit{Code: exitcode.Findings, Text: "the plant comes to no rest from which the scenario could start"},
 			badFile),
 		program.Exits(serveCommand(), program.Exit{Code: exitcode.Done, Text: "it was stopped by a signal"}, badFile,
+			program.Exit{Code: exitcode.Refused, Text: "a file of a secret can be read by others"}),
+		program.Exits(deviceCommand(), program.Exit{Code: exitcode.Done, Text: "it was stopped by a signal"}, badFile,
 			program.Exit{Code: exitcode.Refused, Text: "a file of a secret can be read by others"}),
 		program.Exits(reportCommand(), program.Exit{Code: exitcode.Done, Text: "the page is written, whatever is on it"},
 			program.Exit{Code: exitcode.Findings, Text: "the plant comes to no rest, so there is nothing to report"},
@@ -56,6 +64,8 @@ type loaded struct {
 	m      *plant.Model
 	built  *fromroost.Built
 	filled []plant.Filled
+	// resolved is the plant as the roost resolved it.
+	resolved *plantfile.Plant
 }
 
 // source is the roost that a command reads its plant from.
@@ -66,7 +76,7 @@ func (s *source) flag(cmd *cobra.Command) {
 }
 
 // read makes the model of a plant of the roost, with steps of another length in seconds than its own, but for nil.
-func (s *source) read(name string, step *float64) (loaded, error) {
+func (s *source) read(name string, step *float64, linked ...string) (loaded, error) {
 	var l loaded
 	if s.roost == "" {
 		return l, exitcode.Usagef("--roost says where the plant is")
@@ -79,7 +89,8 @@ func (s *source) read(name string, step *float64) (loaded, error) {
 	if err != nil {
 		return l, exitcode.Usage.Of(err)
 	}
-	if l.built, err = fromroost.Build(resolved); err != nil {
+	l.resolved = resolved
+	if l.built, err = fromroost.Build(resolved, linked...); err != nil {
 		return l, exitcode.Usage.Of(fmt.Errorf("%s: %w", name, err))
 	}
 	l.m, l.filled = l.built.Model, l.built.Filled
@@ -131,6 +142,10 @@ aisle.`,
 			return err
 		}
 		m, w := l.m, cmd.OutOrStdout()
+		burst, err := burstAtRest(m)
+		if err != nil {
+			return err
+		}
 		has := map[string]int{"feeds": written(m), "rooms": len(m.Rooms()), "devices": len(m.Devices()),
 			"loops": len(m.Loops())}
 		pdus := ""
@@ -138,18 +153,26 @@ aisle.`,
 			has["pdus"], pdus = n, fmt.Sprintf(", PDUs %d", n)
 		}
 		if asJSON {
-			return writeJSON(w, map[string]any{"has": has, "numbers": m.Origins(), "filled": l.filled,
-				"unmoving": m.Unmoving(), "paired": l.built.Paired, "uncooled": l.built.Uncooled, "aside": l.built.Aside})
+			told := map[string]any{"has": has, "numbers": m.Origins(), "filled": l.filled,
+				"unmoving": m.Unmoving(), "paired": l.built.Paired, "uncooled": l.built.Uncooled, "aside": l.built.Aside,
+				"defaults": l.built.Defaults}
+			if len(burst) > 0 {
+				told["burst"] = burst
+			}
+			return writeJSON(w, told)
 		}
 		fmt.Fprintf(w, "%s: feeds %d%s, rooms %d, devices %d, loops %d\n%s\n", args[0], has["feeds"], pdus, has["rooms"],
 			has["devices"], has["loops"], numbers(l))
 		if still := m.Unmoving(); len(still) > 0 {
 			fmt.Fprintf(w, "in no stage of the air, so these fans move none: %s\n", strings.Join(still, ", "))
 		}
+		for _, e := range burst {
+			fmt.Fprintf(w, "at rest the containment of %s gives way, at %s Pa, and the aisle is open\n", e.Of, number(e.Pressure))
+		}
 		for _, said := range slices.Concat(l.built.Paired, l.built.Uncooled) {
 			fmt.Fprintln(w, said)
 		}
-		for _, line := range l.built.Aside {
+		for _, line := range slices.Concat(l.built.Aside, l.built.Defaults) {
 			fmt.Fprintln(w, line)
 		}
 		rows := table{}
@@ -159,6 +182,24 @@ aisle.`,
 		return rows.write(w)
 	}
 	return cmd
+}
+
+// burstAtRest has each containment that does not hold at rest. Only a plant with one that can give way is taken to its rest,
+// and one that has no rest says nothing of them.
+func burstAtRest(m *plant.Model) (burst []plant.Event, err error) {
+	if !m.Holds() {
+		return nil, nil
+	}
+	_, out, err := m.Rest(m.Start(begins), nil)
+	if errors.Is(err, plant.ErrNoRest) {
+		return nil, nil
+	}
+	for _, e := range out.Events {
+		if e.What == plant.AisleBurst {
+			burst = append(burst, e)
+		}
+	}
+	return burst, err
 }
 
 // written counts the feeds that a file names, without what PDUs are made of.

@@ -19,6 +19,15 @@ type Air struct {
 	Temperature float64 // C, of what its parts breathe
 	Sensor      float64 // C, what a sensor at its inlet sees. The heat inside does not go by it
 	Stream
+	// Layers is what of the device breathes at each height, from the bottom up, for one with several inlets. Nil if it lies in
+	// one layer of air, or nobody knows where it is.
+	Layers []Layer `json:",omitempty"`
+}
+
+// Layer is the part of a device that lies in one layer of air.
+type Layer struct {
+	Temperature float64 // C, of what its parts breathe there
+	Share       float64 // of the device, 0 to 1. The shares make all of it
 }
 
 // Coolant is what one circuit of a device is given.

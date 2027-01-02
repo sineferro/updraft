@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/sineferro/updraft/edge"
 )
@@ -14,6 +15,10 @@ import (
 type State struct {
 	Parts    []float64 `json:"parts"`              // C, of the body of each
 	Supplies []float64 `json:"supplies,omitempty"` // the same
+	// Dies are those of the die of each part, if any part has one of its own. Of the others they are that of the body.
+	Dies []float64 `json:"dies,omitempty"`
+	// Speeds are those of the movers that have curves, in their order.
+	Speeds []float64 `json:"speeds,omitempty"`
 }
 
 // Output is what a device did in a step. Watts, flows and the temperatures of what passes are means over it, and those of parts
@@ -23,6 +28,8 @@ type Output struct {
 	Parts, Supplies []Warmth
 	Air, Coolant    []Passing // by stream
 	Edge            edge.Out
+	// Speeds has that of each mover in the step if any has curves, and is nil if none has.
+	Speeds []float64 `json:",omitempty"`
 	// OutOfRange says that something is too warm or too cold for the equations: air or coolant outside of -40 to 100 C, or a body
 	// above 150 C.
 	OutOfRange bool
@@ -40,18 +47,37 @@ type Passing struct {
 	Outlet float64 // C, where it leaves
 }
 
-// Start returns a device whose bodies are all at one temperature.
-func (m *Model) Start(temperature float64) State {
-	bodies := make([]float64, len(m.bodies))
-	for i := range bodies {
-		bodies[i] = temperature
+// Start returns a device whose bodies are all at one temperature, and whose movers that have curves stand.
+func (m *Model) Start(temperature float64) State { return m.state(m.filled(temperature)) }
+
+// temperatures is how many a device has: one for each body, and then one for each part if any has a die.
+func (m *Model) temperatures() int {
+	if m.dies {
+		return len(m.bodies) + len(m.spec.Parts)
 	}
-	return m.state(bodies)
+	return len(m.bodies)
 }
 
-func (m *Model) state(bodies []float64) State {
-	n := len(m.spec.Parts)
-	return State{Parts: bodies[:n:n], Supplies: bodies[n:]}
+// filled returns all that a state holds: the temperatures, all the same, and then the speeds, all 0.
+func (m *Model) filled(temperature float64) []float64 {
+	n := m.temperatures()
+	all := make([]float64, n+len(m.curved))
+	for i := range all[:n] {
+		all[i] = temperature
+	}
+	return all
+}
+
+func (m *Model) state(all []float64) State {
+	n, b, t := len(m.spec.Parts), len(m.bodies), m.temperatures()
+	state := State{Parts: all[:n:n], Supplies: all[n:b:b]}
+	if m.dies {
+		state.Dies = all[b:t:t]
+	}
+	if len(m.curved) > 0 {
+		state.Speeds = all[t:]
+	}
+	return state
 }
 
 // Step returns what becomes of a device in some seconds, more than 0, in which its input holds. It changes nothing that it was
@@ -62,21 +88,28 @@ func (m *Model) Step(state State, in Input, seconds float64) (State, Output, err
 	if err := m.check(in); err != nil {
 		return State{}, Output{}, err
 	}
-	if len(state.Parts) != len(m.spec.Parts) || len(state.Supplies) != len(m.spec.Supplies) {
+	if len(state.Parts) != len(m.spec.Parts) || len(state.Supplies) != len(m.spec.Supplies) ||
+		len(state.Dies) != m.temperatures()-len(m.bodies) || len(state.Speeds) != len(m.curved) {
 		return State{}, Output{}, errors.New("inside: the state is that of another device")
 	}
 	if !(seconds >= shortest && seconds <= longest) {
 		return State{}, Output{}, errors.New("inside: a step has 1e-9 to 1e9 seconds")
 	}
-	bodies := make([]float64, 0, len(m.bodies))
-	bodies = append(append(bodies, state.Parts...), state.Supplies...)
-	for _, at := range bodies {
+	all := make([]float64, 0, m.temperatures()+len(m.curved))
+	all = append(append(append(all, state.Parts...), state.Supplies...), state.Dies...)
+	for _, speed := range state.Speeds {
+		if !part(speed) {
+			return State{}, Output{}, errors.New("inside: a speed of the state is from 0 to 1")
+		}
+	}
+	for _, at := range all {
 		if !(math.Abs(at) < math.Inf(1)) {
 			return State{}, Output{}, errors.New("inside: a temperature of the state is no number")
 		}
 	}
-	out := m.advance(bodies, in, seconds)
-	return m.state(bodies), out, nil
+	all = append(all, state.Speeds...)
+	out := m.advance(all, in, seconds)
+	return m.state(all), out, nil
 }
 
 const shortest, longest = 1e-9, 1e9 // s
@@ -90,6 +123,8 @@ func (m *Model) check(in Input) error {
 		return errors.New("inside: PartOn, Load and Cap have a number for each part, and Ready and Foul too or none")
 	case len(in.MoverOn) != movers || len(in.Speed) != movers:
 		return errors.New("inside: MoverOn and Speed have a number for each mover")
+	case in.Before != nil && (len(in.Before) != len(m.curved) || slices.ContainsFunc(in.Before, noSpeed)):
+		return errors.New("inside: Before has a speed from 0 to 1 for each mover with curves, or is nil")
 	case len(in.SupplyOn) != len(m.spec.Supplies):
 		return errors.New("inside: SupplyOn has one for each supply")
 	case len(in.Edge.Coolant) != circuits || in.Open != nil && len(in.Open) != circuits:
@@ -108,8 +143,8 @@ func (m *Model) check(in Input) error {
 		}
 	}
 	for i, speed := range in.Speed {
-		if !part(speed) {
-			return fmt.Errorf("inside: the speed of mover %d is from 0 to 1", i)
+		if !part(speed) && !(speed == ByCurve && len(m.spec.Movers[i].Curves) > 0) {
+			return fmt.Errorf("inside: the speed of mover %d is from 0 to 1, or ByCurve if it has curves", i)
 		}
 	}
 	for i, coolant := range in.Edge.Coolant {
@@ -120,40 +155,68 @@ func (m *Model) check(in Input) error {
 	return nil
 }
 
+func noSpeed(s float64) bool { return !part(s) }
+
 func passable(temperature float64, s edge.Stream) bool {
 	return temperature >= -273.15 && temperature <= 1000 && (!s.Told || math.Abs(s.Flow) <= 1e6)
 }
 
-// Rest returns a device as it is after a long time with the same input. It has none if a part is given heat that nothing takes.
-// Leakage that grows faster than the heat that leaves a part ends in a body far above 150 C, and in OutOfRange.
+// Rest returns a device as it is after a long time with the same input, with each mover that is left to its curves at the speed
+// that they want there. It has none if a part is given heat that nothing takes. Leakage that grows faster than the heat that
+// leaves a part ends in a body far above 150 C, and in OutOfRange.
 func (m *Model) Rest(in Input) (State, Output, error) {
+	state, out, _, err := m.rest(in)
+	return state, out, err
+}
+
+// rest is Rest, and also counts how often the search for speeds has taken the device to rest.
+func (m *Model) rest(in Input) (State, Output, int, error) {
 	if err := m.check(in); err != nil {
-		return State{}, Output{}, err
+		return State{}, Output{}, 0, err
 	}
-	state := m.Start(in.Edge.Air.Temperature)
-	bodies := append(append(make([]float64, 0, len(m.bodies)), state.Parts...), state.Supplies...)
-	before := make([]float64, len(bodies))
+	all := m.filled(in.Edge.Air.Temperature)
+	before := make([]float64, len(all))
+	search, speed := resting{m: m, in: in}, 1.0
+	if len(m.curved) > 0 {
+		search.trial = make([]float64, len(all))
+		if in.Before != nil {
+			if k := slices.Index(m.warmed, true); k >= 0 {
+				speed = in.Before[k]
+			}
+			if in.Edge.Air.Told {
+				search.free = m.freeAir(in, in.Before)
+			}
+		}
+	}
 	// Only leakage, and by it the losses of the supplies, depends on temperatures, so without it the second round finds the
 	// first.
 	for range 1000 {
-		copy(before, bodies)
-		out := m.advance(bodies, in, math.Inf(1))
+		copy(before, all)
+		var out Output
+		if len(m.curved) > 0 {
+			out, speed = search.settle(all, speed)
+		} else {
+			out = m.advance(all, in, math.Inf(1))
+		}
 		most := 0.0
-		for i, now := range bodies {
+		for i, now := range all {
 			if math.IsNaN(now) {
-				return State{}, Output{}, errors.New("inside: a part is given heat, and nothing takes it")
+				return State{}, Output{}, 0, errors.New("inside: a part is given heat, and nothing takes it")
 			}
 			most = max(most, math.Abs(now-before[i]))
 		}
-		if most <= 1e-10 {
-			return m.state(bodies), out, nil
+		// A search costs too much to run again where nothing can have changed.
+		if most <= 1e-10 || len(m.curved) > 0 && len(m.leaking) == 0 {
+			return m.state(all), out, search.evaluations, nil
 		}
 	}
-	return State{}, Output{}, errors.New("inside: the device comes to no rest")
+	return State{}, Output{}, 0, errors.New("inside: the device comes to no rest")
 }
 
-// advance takes the bodies through a step, and an endless one to their rest.
-func (m *Model) advance(bodies []float64, in Input, seconds float64) Output {
+// advance takes a state through a step, and an endless one to its rest, at the speeds that are in it.
+func (m *Model) advance(all []float64, in Input, seconds float64) Output {
+	t := m.temperatures()
+	bodies, dies, curved := all[:len(m.bodies)], all[len(m.bodies):t], all[t:]
 	parts, streams := len(m.spec.Parts), len(m.air)
 	around := in.Edge.Air.Temperature
 	var small [64]float64
@@ -168,11 +231,21 @@ func (m *Model) advance(bodies []float64, in Input, seconds float64) Output {
 	warmth := make([]Warmth, len(bodies))
 	for _, i := range m.leaking {
 		p := m.part(&in, i)
+		if p.split() && seconds < math.Inf(1) {
+			sensors[i] = min(dies[i], hottest)
+			continue
+		}
 		within := p.Body.Within
 		if in.Foul != nil {
 			within = float64(within * in.Foul[i])
 		}
 		sensors[i] = p.leaking(in.Load[i], in.Cap[i], bodies[i], within)
+	}
+	if len(m.curved) > 0 {
+		if seconds < math.Inf(1) {
+			m.follow(&in, bodies, dies, sensors, curved, seconds)
+		}
+		in.Speed = m.turned(in.Speed, curved)
 	}
 	out := Output{Power: m.power(in, sensors), Parts: warmth[:parts:parts], Supplies: warmth[parts:]}
 	for i, p := range out.Power.Parts {
@@ -183,12 +256,20 @@ func (m *Model) advance(bodies []float64, in Input, seconds float64) Output {
 	}
 	passing := make([]Passing, streams+len(m.coolant))
 	out.Air, out.Coolant = passing[:streams:streams], passing[streams:]
+	if len(m.curved) > 0 {
+		out.Speeds = slices.Clone(in.Speed)
+		for i, on := range in.MoverOn {
+			if !on {
+				out.Speeds[i] = 0
+			}
+		}
+	}
 	out.Edge.Feeds = out.Power.Feeds
 	if free := m.airflows(&in, speeds, flows); m.full > 0 {
 		out.Edge.Speed = free / m.full
 	}
 
-	w := walk{m: m, in: &in, seconds: seconds, around: around, bodies: bodies, watts: watts, movers: out.Power.Movers,
+	w := walk{m: m, in: &in, seconds: seconds, around: around, bodies: bodies, dies: dies, watts: watts, movers: out.Power.Movers,
 		warmth: warmth}
 	for i := range m.air {
 		var heat float64
@@ -229,6 +310,7 @@ type walk struct {
 	in                    *Input
 	seconds, around       float64
 	bodies, watts, movers []float64
+	dies                  []float64 // of each part, if any has a die
 	warmth                []Warmth
 	shed                  float64 // W into the air around
 	strange               bool
@@ -236,7 +318,9 @@ type walk struct {
 	// The last body, as many are alike.
 	last                   Body
 	lastPasses, lastStream float64
+	lastWithin, lastDie    float64
 	cooling                cooling
+	pair                   pair
 }
 
 // body takes one body through the step, in a stream of a capacity in W/K, to which it would pass some W/K. It returns the watts
@@ -246,25 +330,54 @@ func (w *walk) body(i int, passes, capacity, inlet float64) float64 {
 	w.warmth[i].Inlet = inlet
 	if b.Stores == 0 {
 		w.bodies[i], w.warmth[i].Temperature = w.around, w.around
+		w.mirror(i)
 		w.shed += w.watts[i]
 		return 0
 	}
-	within := b.Within
-	if i < len(w.m.spec.Parts) && w.in.Foul != nil {
-		foul := w.in.Foul[i]
-		passes /= foul
-		within = float64(within * foul)
+	within, die := b.Within, 0.0
+	if i < len(w.m.spec.Parts) {
+		if p := &w.m.spec.Parts[i]; p.split() {
+			die = p.Die
+		}
+		if w.in.Foul != nil {
+			foul := w.in.Foul[i]
+			passes /= foul
+			within = float64(within * foul)
+		}
 	}
-	if b.Stores != w.last.Stores || b.ToAir != w.last.ToAir || passes != w.lastPasses || capacity != w.lastStream {
-		w.last, w.lastPasses, w.lastStream = *b, passes, capacity
+	split := die > 0
+	if b.Stores != w.last.Stores || b.ToAir != w.last.ToAir || die != w.lastDie || within != w.lastWithin ||
+		passes != w.lastPasses || capacity != w.lastStream {
+		w.last, w.lastDie, w.lastWithin, w.lastPasses, w.lastStream = *b, die, within, passes, capacity
 		w.cooling = b.cooling(grip(passes, capacity), w.seconds)
+		switch {
+		case split && w.seconds < math.Inf(1):
+			w.pair = twoBodies(die, b.Stores, within, w.cooling.grip+b.ToAir, w.seconds)
+		case split:
+			w.pair = pair{die: die, sink: b.Stores}
+		}
+	}
+	if split {
+		die, to, intoStream, intoAir := w.cooling.pairStep(&w.pair, within, w.dies[i], w.bodies[i], w.watts[i], inlet, w.around)
+		w.dies[i], w.bodies[i], w.warmth[i].Temperature = die, to, die
+		w.shed += intoAir
+		w.strange = w.strange || max(die, to) > hottest
+		return intoStream
 	}
 	to, intoStream, intoAir := w.cooling.step(w.bodies[i], w.watts[i], inlet, w.around)
 	w.bodies[i] = to
 	w.warmth[i].Temperature = to + float64(within*w.watts[i])
+	w.mirror(i)
 	w.shed += intoAir
 	w.strange = w.strange || to > hottest
 	return intoStream
+}
+
+// mirror keeps the die of a part that is one body with its sink.
+func (w *walk) mirror(i int) {
+	if i < len(w.dies) {
+		w.dies[i] = w.bodies[i]
+	}
 }
 
 // pass lets a stream pass its stages with a flow, as a part of its full one, that comes in at a temperature. Speed is the mean of

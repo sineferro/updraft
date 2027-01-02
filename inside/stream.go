@@ -62,6 +62,7 @@ type layout struct {
 	looseMovers  []int
 	leaking      []int   // parts whose draw depends on their temperature
 	full         float64 // of all air
+	dies         bool    // some part has a die of its own
 }
 
 type stream struct {
@@ -89,6 +90,11 @@ func (s Spec) layout() (layout, error) {
 			return l, fmt.Errorf("inside: part %d: %w", i, err)
 		}
 		l.bodies = append(l.bodies, p.Body)
+		if !dieFits(p) {
+			return l, fmt.Errorf("inside: part %d: a die stores at least 0.001 J/K, on a body that stores heat, "+
+				"and has 0 K/W to it or at least 1e-6", i)
+		}
+		l.dies = l.dies || p.split()
 		if p.Leaks > 0 {
 			l.leaking = append(l.leaking, i)
 		}
@@ -141,6 +147,12 @@ func (b Body) check() error {
 		return errors.New("a body passes 0 W/K or more")
 	}
 	return nil
+}
+
+// dieFits tells whether a die makes sense on the body of its part. So close to it that 1/Within has no bound, it would not.
+func dieFits(p Part) bool {
+	within := p.Body.Within
+	return p.Die == 0 || p.Die >= 1e-3 && amount(p.Die) && p.Body.Stores > 0 && (within == 0 || within >= 1e-6)
 }
 
 func (s Spec) streams(from []Stream, air bool, stands, moves []bool) ([]stream, error) {

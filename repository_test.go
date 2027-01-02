@@ -23,7 +23,11 @@ func TestWorkflows(t *testing.T) {
 		Skip: map[string]string{"release.yml": "it only publishes a release",
 			"container.yml":   "it only publishes the image of a release",
 			"integration.yml": "it needs the latest releases of other projects"},
-		Except: map[string]string{"make test-image": "it needs a container builder"},
+		Except: map[string]string{
+			"make profile":     "it measures, and judges nothing",
+			"make test-image":  "it needs a container builder",
+			"install net-snmp": "it sets up the runner",
+		},
 		RollUp: "verdict",
 	})
 }

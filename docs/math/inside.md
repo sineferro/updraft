@@ -17,6 +17,7 @@ misses included.
 | T, C | temperature of a body, and the heat that it stores for each degree | C, J/K | `State`, `Body.Stores` |
 | P | heat put into it: its draw, or what a supply loses | W | `Power` |
 | R0 | from the sensor to the body, at any flow | K/W | `Body.Within` |
+| T_d, C_d | temperature of the die and its package, if it has one of its own, and the heat that it stores for each degree | C, J/K | `State.Dies`, `Part.Die` |
 | UA, UA1 | what a body passes to its stream for each degree: now, and at the full flow of its place | W/K | `Body.Passes` |
 | G0 | what it gives to the air around at any flow | W/K | `Body.ToAir` |
 | n | exponent of the flow in UA, and not in the whole resistance | 1 | `Stream.Exponent` |
@@ -24,7 +25,7 @@ misses included.
 | K | what a flow takes up for each degree: rho c Q | W/K | |
 | rho c | 1206 for air, about 4.17e6 for water and 4.05e6 for water with a quarter of propylene glycol [10] | J/(m3 K) | `Stream.Capacity` |
 | w | share of the stream that goes to the bodies of a stage | 1 | `Place.Share` |
-| f, s | flow, and speed of the movers, as parts of the full ones | 1 | |
+| f, s | flow, and speed of the movers, as parts of the full ones | 1 | `State.Speeds` |
 | h | length of the step | s | `seconds` |
 
 ## Heat
@@ -52,6 +53,31 @@ misses included.
   G0 and C are invented** until somebody measures them, so no time to a limit is a promise.
 - **What speaks against one body:** a whole server warmed with a fast and a slow part, and was not at rest after 1200 s, where one
   body with its stated numbers needs about 500 s [7] (measured).
+
+### H1a. A die and its sink
+
+    C_d dT_d/dt = P - k (T_d - T),                              k = 1 / R0
+    C   dT/dt   = k (T_d - T) - g (T - t) - G0 (T - t_r)
+    sensor = T_d
+
+`twoBodies` and `cooling.pairStep` in `inside/body.go`. A part has this if it has both `Die` and a body with `Within`. Otherwise
+it is H1. T is the sink, which is the body of H1.
+
+- **From:** the balance of heat of two bodies with R0 between them (derived). So a step of P moves the sensor in the time of the
+  die, and then in that of the sink. At rest T_d = T + R0 P, which is the sensor of H1: a die changes the way and not the end.
+- **Solved exactly.** P, t and t_r stand still in a step. With x = (T_d, T), dx/dt = b - M x, G = g + G0 and M = (k / C_d,
+  -k / C_d; -k / C, (k + G) / C):
+
+      h = (k / C_d + (k + G) / C) / 2,    d = sqrt(((k / C_d - (k + G) / C) / 2)^2 + k^2 / (C_d C))
+      fast = h + d,    slow = (k G / (C_d C)) / fast
+      F(y) = (y(slow s) (fast - M) + y(fast s) (M - slow)) / (2 d)
+      x(s) = x + s F(phi) (b - M x),    mean of x = x + s F(psi) (b - M x)
+
+  phi and psi are those of H4, and s is here the length of the step. d > 0 always, so the two rates never meet. `slow` is a
+  product and not h - d, which would lose its digits. With G = 0 `slow` is 0, which needs no case of its own. A step without end
+  ends where H1 does. With G = 0 and P = 0 both take (C_d T_d + C T) / (C_d + C).
+- **Heat to the stream is g (mean T - t),** and to the air G0 (mean T - t_r), as in H1.
+- **C_d is invented** for any device. No test of a real chip gives it. Without `Die` the sensor jumps by R0 P.
 
 ### H2. From a body to its stream
 
@@ -113,14 +139,17 @@ digits.
   and steps of any length are one case. `Rest` uses the same functions with h without end.
 - **Heat is kept to rounding:** C (T(h) - T) = h (P - g (mean - t) - G0 (mean - t_r)) follows from phi = 1 - z psi. Test: 5000
   random devices, 8 steps each of 0.01 to 1e5 s, to 1e-9 of the heat moved, beside what a temperature of 53 bits cannot hold.
+  With a die the heat stored is that of both. In a very long step it is the 53 bits that limit it, as (g + G0) h multiplies the
+  last digit of a temperature. Test: 2000 devices with dies, steps of 1e-9 to 1e9 s.
 - **Nothing gets colder than its start and what comes in:** T(h) is a mean of T and of the value at rest, with weights that are
   not below 0, and t_past is one of t and the T_j. Held by the same test.
 - **The first stage is exact at any h.** What comes to the later ones is the mean over the step of what the earlier give, so their
   error is of the first order in h and in the change within a step. In a test device of 18 parts that goes from idle to full load,
   leaks and loses a fan, steps of 1 s differ from those of 0.1 s by at most 0.005 K, and steps of 10 s by 0.07 K.
 - **What is linked by the step:** the draw goes by the temperature at its start (leakage), and movers, caps and the room answer in
-  the next one. Leakage is refused if g_leak (R0 + 1 / s) is 0.5 or more at full flow (invented). At a lower flow it may still run
-  away; it follows the temperature to 150 C and no further (invented), so that nothing goes to infinity.
+  the next one. With a die that temperature is T_d, which is a state. Without one it is found from T and the watts, as it is at
+  rest for both. Leakage is refused if g_leak (R0 + 1 / s) is 0.5 or more at full flow (invented). At a lower flow it may still
+  run away; it follows the temperature to 150 C and no further (invented), so that nothing goes to infinity.
 - A loop or a room that takes the heat as told keeps it too, one step late. Its own link holds if h K / C of it stays below 1/4 or
   so.
 
@@ -187,6 +216,46 @@ what a mover gives, o is `Input.Open`, 1 for air. With all turning f = s.
 - **What the front takes in is less than what passes the parts.** At no pressure 15 % came through the lid from the hot side in
   one server, and near the stop some six sevenths [17]. `edge.Face` has both passages and mixes them. By how much the sensor at
   the inlet misreads is `Misreads`: the direction was measured, by 5 K at 25 Pa [17], and the straight line of it is **invented**.
+
+## Fans by a curve
+
+### C1. What a mover wants
+
+    wants = the most of f(T) over its curves,    f: straight lines between points, flat outside of them
+
+`Curve` and `Model.wants` in `inside/curve.go`. T is what the sensor at the inlet of the device shows, or the sensor of a part. A
+temperature that is no number, as of a part that nothing cools, is as hot as can be. Only a mover with curves that is told
+`ByCurve` does this. Every other speed is obeyed at once. Where a curve says that a part is followed by its limit, the line is
+`ByLimit`: 0.2 of full speed at 35 K below the limit, straight to 1 at it, and 85 C for a part without one. All of it is
+invented.
+
+### C2. A step
+
+    if |wants - s| > 0.02:  s' = s + clamp(wants - s, -falls h, rises h)        else s' = s
+
+`Model.follow` in `inside/curve.go`. s is a state (`State.Speeds`), rises and falls are `Mover.Rises` and `Mover.Falls`, 1/s.
+
+- **From:** ours. wants goes by the temperatures as the step begins, as leakage does, and s' holds for the whole step, so a step
+  never searches.
+- **It does not hunt,** as a sink answers in about a minute and the speed has a rate. The band of 0.02 keeps it still once it is
+  near, which also keeps the flows of a room still. It is **invented**. Test: a part of 300 W from 45 W, 1800 s in steps of 0.1
+  to 60 s, ends within 0.03 of the speed of its rest and no longer changes after 1200 s.
+- **A mover without power stands,** and so does each in a device whose supplies all fail. It starts from 0 again.
+
+### C3. Rest
+
+    s = wants(T at rest with s)
+
+`resting.settle` in `inside/curve.go`.
+
+- **It has an end:** wants(s) - s is not below 0 at 0 nor above it at 1, and is continuous, so there is a root between, also if
+  wants does not fall with s (derived). The bracket from 0 to 1 is halved 50 times, always, so that a device has the same bits
+  each time. The speed of the round before is tried first, and taken if it is off by at most 1e-9.
+- **One search is enough** for all movers that follow parts, so they have the same curves. One that follows the inlet alone is set
+  directly.
+- **In a room** the flow that is told belongs to the speeds of the round before, `Input.Before`. Within the search the device
+  takes it as told * free(s) / free(s before), with free the flow of F2 to F4 with nothing in the way. Else speed and flow would
+  chase each other. Once the rounds agree the factor is 1 (ours).
 
 ## Compared with what others published
 

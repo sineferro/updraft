@@ -13,10 +13,14 @@ import (
 	"github.com/sineferro/updraft/room"
 )
 
-// mostUnits is how many rack units a rack may have, and rackUnit how high one is, m.
+// mostUnits is how many rack units a rack may have, usualUnits how many it has if nothing says, unitHigh and mostHeight are
+// in mm, and rackUnit is how high a unit is, m.
 const (
-	mostUnits = 100
-	rackUnit  = 0.04445
+	mostUnits  = 100
+	rackUnit   = 0.04445
+	usualUnits = 42
+	unitHigh   = 44.45
+	mostHeight = 20000.
 )
 
 type probe struct {
@@ -24,12 +28,20 @@ type probe struct {
 	given Probe
 	feed  int
 	unit  int // that it is at with its offset, or 0
+	layer int // of the air of its room that it is at, or none
 	reads func(m *Model, s *State, out *Output) float64
 }
 
+// What a probe may read.
+const (
+	readsTemperature = "temperature"
+	readsPressure    = "pressure"
+	readsFlow        = "flow"
+)
+
 // ProbeState is that of a probe.
 type ProbeState struct {
-	Temperature float64 `json:"temperature"` // its own, C
+	Temperature float64 `json:"temperature"` // what it has: C, or Pa or m3/s for one that reads those
 	Off         bool    `json:"off,omitempty"`
 	Stuck       bool    `json:"stuck,omitempty"`
 }
@@ -74,7 +86,10 @@ func (c *compiler) probes() error {
 	}
 	c.m.byProbe = indexOf(all)
 	for _, p := range all {
-		made := probe{name: p.name, given: p.spec}
+		made := probe{name: p.name, given: p.spec, layer: none}
+		if made.given.Reads == "" {
+			made.given.Reads = readsTemperature
+		}
 		if made.feed, err = c.m.byFeed.findOr("feed", numbered(p.spec.Feed, p.number), none); err != nil {
 			return fmt.Errorf("/probes/%s/feed: %w", p.written, err)
 		}
@@ -83,13 +98,17 @@ func (c *compiler) probes() error {
 				c.m.feeds[made.feed].name)
 		}
 		if !(p.spec.Lag >= 0 && p.spec.Lag <= 1e6) || !(math.Abs(p.spec.Error) <= 100) {
-			return fmt.Errorf("/probes/%s: lag is 0 or more seconds, and error at most 100 K", p.written)
+			return fmt.Errorf("/probes/%s: lag is 0 or more seconds, and error at most 100", p.written)
 		}
 		for _, name := range []*string{&made.given.Rack, &made.given.Room, &made.given.Aisle, &made.given.AirHandler,
-			&made.given.Loop, &made.given.Feed} {
+			&made.given.Loop, &made.given.Device, &made.given.Feed} {
 			*name = numbered(*name, p.number)
 		}
 		if err := c.m.placeProbe(&made); err != nil {
+			return fmt.Errorf("/probes/%s: %w", p.written, err)
+		}
+		// The layer goes by the whole hall, which a part of a split plant does not have.
+		if err := c.m.layerProbe(&made); err != nil {
 			return fmt.Errorf("/probes/%s: %w", p.written, err)
 		}
 		c.m.probes = append(c.m.probes, made)
@@ -101,16 +120,28 @@ func (c *compiler) probes() error {
 func (m *Model) placeProbe(p *probe) (err error) {
 	at := p.given
 	places := 0
-	for _, name := range []string{at.Rack, at.Room, at.Aisle, at.AirHandler, at.Loop} {
+	for _, name := range []string{at.Rack, at.Room, at.Aisle, at.AirHandler, at.Loop, at.Device} {
 		if name != "" {
 			places++
 		}
 	}
 	if places != 1 {
-		return errors.New("it is at one of rack, room, aisle, airHandler and loop")
+		return errors.New("it is at one of rack, room, aisle, airHandler, loop and device")
 	}
-	if at.Rack == "" && (at.RU != 0 || at.Offset != [3]float64{}) {
-		return errors.New("ru, offset: they are for one at a rack")
+	if at.Rack == "" && at.Offset != [3]float64{} {
+		return errors.New("offset: it is for one at a rack")
+	}
+	switch at.Reads {
+	case readsTemperature:
+	case readsPressure, readsFlow:
+		if at.RU != 0 {
+			return errors.New("ru: a pressure and a flow are of a whole place")
+		}
+		if at.Side != "" && (at.Reads == readsFlow || at.Room == "") {
+			return fmt.Errorf("side: no side where a %s is read", at.Reads)
+		}
+	default:
+		return errors.New("reads: temperature, pressure or flow")
 	}
 	switch {
 	case at.Rack != "":
@@ -118,39 +149,58 @@ func (m *Model) placeProbe(p *probe) (err error) {
 	case at.Room != "":
 		return m.placeInRoom(p)
 	case at.Aisle != "":
-		if at.Side != "" {
-			return errors.New("side: an aisle has none")
-		}
-		r, name, err := m.inRoom(at.Aisle)
+		return m.placeAtAisle(p)
+	case at.Device != "":
+		return m.placeAtDevice(p)
+	case at.AirHandler != "":
+		return m.placeAtAirHandler(p)
+	}
+	return m.placeInLoop(p)
+}
+
+// layerProbe finds the layer of air that a probe with a unit is at.
+func (m *Model) layerProbe(p *probe) (err error) {
+	at, unit, in := p.given, p.unit, none
+	switch {
+	case at.RU == 0:
+		return nil
+	case at.Rack != "":
+		r, err := m.byRack.find("rack", at.Rack)
 		if err != nil {
 			return err
 		}
-		a, err := m.rooms[r].byAisle.find("aisle", name)
-		p.reads = func(_ *Model, _ *State, out *Output) float64 { return out.Rooms[r].Aisles[a].Temperature }
-		return err
-	}
-	if at.Side != "supply" && at.Side != "return" {
-		return errors.New("side: supply or return")
-	}
-	back := at.Side == "return"
-	if at.Loop != "" {
-		i, err := m.byLoop.find("loop", at.Loop)
-		p.reads = func(_ *Model, s *State, _ *Output) float64 {
-			if back {
-				return s.Loops[i].Coolant.Return
-			}
-			return s.Loops[i].Coolant.Supply
+		in = m.racks[r].room
+	case at.Room != "":
+		if in, err = m.byRoom.find("room", at.Room); err != nil {
+			return err
 		}
-		return err
-	}
-	r, u, err := m.airHandler(at.AirHandler)
-	p.reads = func(_ *Model, _ *State, out *Output) float64 {
-		if back {
-			return out.Rooms[r].Units[u].Return
+		if at.Side != "" {
+			return errors.New("ru: at a hall it goes without a side, as a plenum has no layers")
 		}
-		return out.Rooms[r].Units[u].Supply
+		unit = at.RU
+	case at.Aisle != "":
+		if in, _, err = m.inRoom(at.Aisle); err != nil {
+			return err
+		}
+		unit = at.RU
+	default:
+		return errors.New("ru: a device, an air handler and a loop have no height to choose")
 	}
-	return err
+	top := m.units(in)
+	if at.Rack == "" && (unit < 1 || unit > top) {
+		return fmt.Errorf("ru: it is from 1 to %d, the units of the hall", top)
+	}
+	layers := max(m.rooms[in].spec.Layers, 1)
+	p.layer = max(min(int(float64((float64(unit)-0.5)*float64(layers))/float64(top)), layers-1), 0)
+	return nil
+}
+
+// inLayer returns the temperature of the layer that a probe is at, and the mean if it is at none or the air has no layers.
+func inLayer(layers []room.LayerOutput, layer int, mean float64) float64 {
+	if layer < 0 || layer >= len(layers) {
+		return mean
+	}
+	return layers[layer].Temperature
 }
 
 // told keeps the air of a plenum within what package room tells of all other air.
@@ -162,15 +212,137 @@ func (m *Model) placeInRoom(p *probe) error {
 		return err
 	}
 	h := &m.rooms[i]
+	pressure := p.given.Reads == readsPressure
 	switch side := p.given.Side; {
-	case side == "":
-		p.reads = func(_ *Model, _ *State, out *Output) float64 { return out.Rooms[i].Room }
+	case p.given.Reads == readsFlow:
+		return errors.New("reads: no flow is read at a hall")
+	case side == "" && !pressure:
+		p.reads = func(_ *Model, _ *State, out *Output) float64 {
+			return inLayer(out.Rooms[i].Layers, p.layer, out.Rooms[i].Room)
+		}
 	case side == "floor" && h.spec.Floor != nil:
-		p.reads = func(_ *Model, s *State, _ *Output) float64 { return told(s.Rooms[i].Air.Floor) }
+		if p.reads = func(_ *Model, s *State, _ *Output) float64 { return told(s.Rooms[i].Air.Floor) }; pressure {
+			p.reads = func(_ *Model, _ *State, out *Output) float64 { return againstRoom(out.Rooms[i].FloorPush, false) }
+		}
 	case side == "ceiling" && h.spec.Ceiling != nil:
-		p.reads = func(_ *Model, s *State, _ *Output) float64 { return told(s.Rooms[i].Air.Ceiling) }
+		if p.reads = func(_ *Model, s *State, _ *Output) float64 { return told(s.Rooms[i].Air.Ceiling) }; pressure {
+			p.reads = func(_ *Model, _ *State, out *Output) float64 { return againstRoom(out.Rooms[i].CeilingPush, true) }
+		}
 	default:
-		return errors.New("side: floor or ceiling if the room has that plenum, or nothing")
+		return errors.New("side: floor or ceiling if the room has that plenum, or nothing for a temperature")
+	}
+	return nil
+}
+
+func (m *Model) placeAtAisle(p *probe) error {
+	if p.given.Side != "" {
+		return errors.New("side: an aisle has none")
+	}
+	r, name, err := m.inRoom(p.given.Aisle)
+	if err != nil {
+		return err
+	}
+	a, err := m.rooms[r].byAisle.find("aisle", name)
+	if err != nil {
+		return err
+	}
+	switch p.given.Reads {
+	case readsPressure:
+		p.reads = func(m *Model, _ *State, out *Output) float64 {
+			return againstRoom(out.Rooms[r].Aisles[a].Push, m.rooms[r].spec.Aisles[a].Hot)
+		}
+	case readsFlow:
+		p.reads = func(m *Model, _ *State, out *Output) float64 {
+			if m.rooms[r].spec.Aisles[a].Hot { // it leaves
+				return -out.Rooms[r].Aisles[a].Supplied
+			}
+			return out.Rooms[r].Aisles[a].Supplied
+		}
+	default:
+		p.reads = func(_ *Model, _ *State, out *Output) float64 {
+			aisle := &out.Rooms[r].Aisles[a]
+			return inLayer(aisle.Layers, p.layer, aisle.Temperature)
+		}
+	}
+	return nil
+}
+
+func (m *Model) placeAtDevice(p *probe) error {
+	i, err := m.byDevice.find("device", p.given.Device)
+	if err != nil {
+		return err
+	}
+	d := &m.devices[i]
+	switch side := p.given.Side; {
+	case p.given.Reads == readsPressure:
+		return errors.New("reads: no pressure is read at a device")
+	case p.given.Reads == readsFlow:
+		if d.kind.face.Total.Full == 0 {
+			return errors.New("reads: no flow is read of a device without air")
+		}
+		p.reads = func(m *Model, s *State, out *Output) float64 {
+			if m.devices[i].machine != none {
+				return s.Devices[i].Air.Flow
+			}
+			return float64(m.devices[i].kind.face.Total.Full * out.Devices[i].Out.Speed)
+		}
+	case side == "inlet":
+		p.reads = func(_ *Model, _ *State, out *Output) float64 { return out.Devices[i].Inlet }
+	case side == "outlet" && d.kind.inside == nil:
+		return errors.New("side: a device that is worked out elsewhere does not say what it gives off")
+	case side == "outlet":
+		p.reads = func(m *Model, s *State, out *Output) float64 {
+			if blown, ok := m.outlet(i, s, out); ok {
+				return blown
+			}
+			if r := m.devices[i].rack; r != none {
+				return m.behind(r, i, none, s, out)
+			}
+			return out.Devices[i].Inlet
+		}
+	default:
+		return errors.New("side: inlet or outlet")
+	}
+	return nil
+}
+
+func (m *Model) placeAtAirHandler(p *probe) error {
+	r, u, err := m.airHandler(p.given.AirHandler)
+	if err != nil {
+		return err
+	}
+	switch side := p.given.Side; {
+	case p.given.Reads == readsPressure:
+		return errors.New("reads: no pressure is read at an air handler")
+	case p.given.Reads == readsFlow:
+		p.reads = func(_ *Model, _ *State, out *Output) float64 { return out.Rooms[r].Units[u].Flow }
+	case side == "supply":
+		p.reads = func(_ *Model, _ *State, out *Output) float64 { return out.Rooms[r].Units[u].Supply }
+	case side == "return":
+		p.reads = func(_ *Model, _ *State, out *Output) float64 { return out.Rooms[r].Units[u].Return }
+	default:
+		return errors.New("side: supply or return")
+	}
+	return nil
+}
+
+func (m *Model) placeInLoop(p *probe) error {
+	if p.given.Reads != readsTemperature {
+		return fmt.Errorf("reads: no %s is read at a loop", p.given.Reads)
+	}
+	i, err := m.byLoop.find("loop", p.given.Loop)
+	if err != nil {
+		return err
+	}
+	switch p.given.Side {
+	case "supply":
+		p.reads = func(_ *Model, s *State, _ *Output) float64 { return s.Loops[i].Coolant.Supply }
+	case "return":
+		p.reads = func(_ *Model, s *State, _ *Output) float64 { return s.Loops[i].Coolant.Return }
+	case "cooled":
+		p.reads = func(_ *Model, _ *State, out *Output) float64 { return out.Loops[i].Cooled }
+	default:
+		return errors.New("side: supply, return or cooled")
 	}
 	return nil
 }
@@ -181,6 +353,13 @@ func (m *Model) placeAtRack(p *probe) error {
 		return err
 	}
 	r, up := &m.racks[i], p.given.Offset[2]
+	if p.given.Reads == readsFlow {
+		return errors.New("reads: no flow is read at a rack")
+	}
+	if p.given.Reads == readsPressure {
+		p.reads = func(m *Model, _ *State, out *Output) float64 { return m.drop(i, &out.Rooms[r.room]) }
+		return nil
+	}
 	if p.given.RU != 0 {
 		p.unit = int(math.Floor(float64(p.given.RU) - 0.5 + up/rackUnit + 1))
 	}
@@ -190,7 +369,7 @@ func (m *Model) placeAtRack(p *probe) error {
 	}
 	switch p.given.Side {
 	case "front":
-		p.reads = func(m *Model, _ *State, out *Output) float64 { return m.inFront(i, out) }
+		p.reads = func(m *Model, _ *State, out *Output) float64 { return m.inFront(i, p.layer, out) }
 	case "rear":
 		device := none
 		for n := range m.devices {
@@ -198,7 +377,7 @@ func (m *Model) placeAtRack(p *probe) error {
 				device = n
 			}
 		}
-		p.reads = func(m *Model, s *State, out *Output) float64 { return m.behind(i, device, s, out) }
+		p.reads = func(m *Model, s *State, out *Output) float64 { return m.behind(i, device, p.layer, s, out) }
 	case "door":
 		if r.door == nil {
 			return errors.New("side: the rack has no door")
@@ -210,10 +389,33 @@ func (m *Model) placeAtRack(p *probe) error {
 	return nil
 }
 
-// inFront returns the temperature of what comes to a rack.
-func (m *Model) inFront(rack int, out *Output) float64 {
+// drop returns the pressure in front of a rack less that behind it: the pushes of both sides, which are on the side of its fans.
+func (m *Model) drop(rack int, result *room.Output) (pa float64) {
+	for _, a := range []int{m.racks[rack].kind.Cold, m.racks[rack].kind.Hot} {
+		if a != room.Open {
+			pa += result.Aisles[a].Push
+		}
+	}
+	return pa
+}
+
+// inFront returns the temperature of what comes to a rack: in a layer of it, or of all of it.
+func (m *Model) inFront(rack, layer int, out *Output) float64 {
 	r := &m.racks[rack]
 	result := &out.Rooms[r.room]
+	if layers := result.Racks[r.inRoom].Layers; layers != nil {
+		if layer >= 0 && layer < len(layers) {
+			return layers[layer].Inlet
+		}
+		mean, takes, sum := 0.0, 0.0, 0.0
+		for _, l := range layers {
+			mean, takes, sum = mean+float64(l.Inlet*l.Takes), takes+l.Takes, sum+l.Inlet
+		}
+		if takes > 0 {
+			return mean / takes
+		}
+		return sum / float64(len(layers))
+	}
 	for n, d := range m.rooms[r.room].machines {
 		if m.devices[d].rack == rack {
 			return result.Machines[n].Inlet
@@ -225,18 +427,31 @@ func (m *Model) inFront(rack int, out *Output) float64 {
 	return result.Aisles[r.kind.Cold].Temperature
 }
 
-// behind returns the temperature of what a device blows out, or of what comes out of its rack if none is named or it moves
-// next to nothing.
-func (m *Model) behind(rack, device int, s *State, out *Output) float64 {
+// outlet returns the temperature of what a device in a room blows out, and false if it moves next to nothing.
+func (m *Model) outlet(device int, s *State, out *Output) (float64, bool) {
 	const least = 0.01 // of its flow. With less, the heat that is left in it makes no jet
-	r := &m.racks[rack]
+	d := &m.devices[device]
+	air, full := s.Devices[device].Air, d.kind.face.Total.Full
+	if d.machine != none && full > 0 && air.Flow > float64(least*full) {
+		return air.Temperature + out.Devices[device].Out.Exhaust/float64(edge.AirPerDegree*air.Flow), true
+	}
+	return 0, false
+}
+
+// behind returns the temperature of what a device blows out, or of what comes out of its rack, in a layer or in all, if none is
+// named or it moves next to nothing.
+func (m *Model) behind(rack, device, layer int, s *State, out *Output) float64 {
 	if device != none {
-		air := s.Devices[device].Air
-		if full := m.devices[device].kind.face.Total.Full; full > 0 && air.Flow > float64(least*full) {
-			return air.Temperature + out.Devices[device].Out.Exhaust/float64(edge.AirPerDegree*air.Flow)
+		if blown, ok := m.outlet(device, s, out); ok {
+			return blown
 		}
 	}
-	return out.Rooms[r.room].Racks[r.inRoom].Behind
+	r := &m.racks[rack]
+	result := &out.Rooms[r.room].Racks[r.inRoom]
+	if layer >= 0 && layer < len(result.Layers) {
+		return result.Layers[layer].Behind
+	}
+	return result.Behind
 }
 
 // settleProbes lets some seconds pass for all of them, without end at rest.
@@ -265,10 +480,13 @@ func onProbe(set func(*ProbeState)) doing {
 	}
 }
 
-// ProbeStatus is what a probe shows, and where it is.
+// ProbeStatus is what a probe shows, and where it is. It has the one of Temperature, Pressure and Flow that the probe reads, and
+// none of them if it is off, or its feed has no power.
 type ProbeStatus struct {
-	Temperature *float64 `json:"temperature,omitempty"` // C. Left out if it is off, or its feed has no power
-	// The place as the Plant has it, such as r1, hall/c1 or cdu.
+	Temperature *float64 `json:"temperature,omitempty"` // C
+	Pressure    *float64 `json:"pressure,omitempty"`    // Pa
+	Flow        *float64 `json:"flow,omitempty"`        // m3/s
+	// The place as the Plant has it, such as r1, hall/c1, cdu or r1/n1.
 	At     string      `json:"at"`
 	Side   string      `json:"side,omitempty"`
 	RU     int         `json:"ru,omitempty"`
@@ -279,13 +497,20 @@ type ProbeStatus struct {
 func (m *Model) probeStatus(i int, s *State, live []bool) *ProbeStatus {
 	p, state := &m.probes[i], &s.Probes[i]
 	at := p.given
-	status := &ProbeStatus{At: strings.Join([]string{at.Rack, at.Room, at.Aisle, at.AirHandler, at.Loop}, ""), Side: at.Side,
-		RU: at.RU, Feed: at.Feed}
+	place := []string{at.Rack, at.Room, at.Aisle, at.AirHandler, at.Loop, at.Device}
+	status := &ProbeStatus{At: strings.Join(place, ""), Side: at.Side, RU: at.RU, Feed: at.Feed}
 	if at.Offset != [3]float64{} {
 		status.Offset = &at.Offset
 	}
 	if !state.Off && has(p.feed, live) {
-		status.Temperature = new(state.Temperature + at.Error)
+		switch value := new(state.Temperature + at.Error); at.Reads {
+		case readsPressure:
+			status.Pressure = value
+		case readsFlow:
+			status.Flow = value
+		default:
+			status.Temperature = value
+		}
 	}
 	return status
 }

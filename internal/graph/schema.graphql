@@ -30,6 +30,9 @@ type Query {
   generators: [Generator!]!
   loops: [Loop!]!
   loop(name: String!): Loop
+  "What reads a temperature, a pressure or a flow somewhere in the plant."
+  probes: [Probe!]!
+  probe(name: String!): Probe
 }
 
 type Room {
@@ -38,6 +41,19 @@ type Room {
   asOf: String
   "C, of the open room."
   temperature: Float!
+  "Pa of the floor against the open room, above 0 where it is higher. Null without a floor."
+  floorPressure: Float
+  "The same of the ceiling."
+  ceilingPressure: Float
+  "The layers of air of the open room, from the bottom up. None in a hall of one."
+  layers: [Layer!]!
+  """
+  Every path of the air of the room, also those along which nothing goes now. Which there are and their order come from what the
+  room is made of, and no act and no failure changes them. In each place and layer but an air handler what comes is what goes.
+  """
+  flows: [AirFlow!]!
+  "Those whose place is in the room."
+  probes: [Probe!]!
   aisles: [Aisle!]!
   airHandlers: [AirHandler!]!
   racks: [Rack!]!
@@ -55,8 +71,12 @@ type Aisle {
   contained: Boolean!
   "C."
   temperature: Float!
-  "Pa by which it helps the devices."
-  push: Float!
+  "Pa against the open room, above 0 where it is higher."
+  pressure: Float!
+  "Why a contained one stands open. Null if it is shut, and of one that is not contained."
+  opened: Opening
+  "From the bottom up. None in a hall of one."
+  layers: [Layer!]!
   "The racks whose devices breathe from it."
   breathing: [Rack!]!
   "The racks whose devices blow into it."
@@ -76,6 +96,8 @@ type AirHandler {
   return: Float!
   "W that goes to its water."
   watts: Float!
+  "How fast its fan turns now, 0 to 1."
+  speed: Float!
   "The feed of its fan, null for the mains."
   feed: Feed
   "The loop whose coolant comes to its coil."
@@ -95,6 +117,12 @@ type Rack {
   behind: Float!
   "C, after it."
   out: Float!
+  "Pa of its front less that of its back, which helps the fans of its devices, or below 0 works against them."
+  drop: Float!
+  "m3/s past its devices from front to back. Below 0 hot air comes back."
+  leaks: Float!
+  "From the bottom up. None in a hall of one."
+  layers: [RackLayer!]!
   "W to the water of its door, null without one."
   door: Float
   doorLoop: Loop
@@ -104,18 +132,38 @@ type Rack {
 
 type Device {
   name: String!
-  "The instant that it is told as of, if its pod is lost. Null for that of the answer."
+  "The instant that it is told as of, if its pod or its link is lost. Null for that of the answer."
   asOf: String
   live: Boolean!
   watts: Float!
   "C, of the air in front of it."
   inlet: Float!
+  "C, of what it blows out. Null where it moves next to nothing, stands in no room or is worked out elsewhere."
+  outlet: Float
+  "Of its fans, as the free flow has it, 0 to 1. Null if it has no air."
+  speed: Float
+  "Air is blown through it from its hot side to its cold one."
+  backwards: Boolean!
   room: Room
   rack: Rack
   "The feed of each cord."
   feeds: [Feed!]!
   "The loop of each circuit."
   loops: [Loop!]!
+  "What is known of it if another program has it, and null if none does."
+  link: Link
+}
+
+"A device that another program has, by the calls under /v0/edge."
+type Link {
+  "waits, linked or lost."
+  state: String!
+  "Why it is not linked."
+  why: String
+  "The instant of the plant of what it was last heard to do. Null before that."
+  at: String
+  "How fast its time went then, 0 where it stood."
+  scale: Float!
 }
 
 type Feed {
@@ -205,6 +253,8 @@ type Loop {
   watts: Float!
   "C that it is to give its coolant."
   set: Float!
+  "C of what leaves its chillers or its exchanger, and of the supply if none flows."
+  cooled: Float!
   cooledBy: Loop
   "The loops that it cools."
   cools: [Loop!]!
@@ -234,5 +284,83 @@ type Chiller {
   loop: Loop!
   runs: Boolean!
   live: Boolean!
+  "How far it has come up, 0 to 1."
+  up: Float!
   feed: Feed
+}
+
+"Why a contained aisle stands open."
+type Opening {
+  "act, or burst for one whose containment gave way."
+  by: String!
+  "Pa against the room at which it gave way. Null for an act."
+  pressure: Float
+}
+
+"A layer of air by height, of a room or of an aisle."
+type Layer {
+  "From 1, at the bottom."
+  number: Int!
+  "The lowest rack unit that it has."
+  from: Int!
+  "The highest."
+  to: Int!
+  "C."
+  temperature: Float!
+}
+
+"A layer of the air of a rack. Flows are in m3/s, temperatures in C."
+type RackLayer {
+  number: Int!
+  "Of what its devices breathe."
+  inlet: Float!
+  "What they take from the cold side."
+  takes: Float!
+  "The part of that which is from the hot side."
+  hotShare: Float!
+  "Behind the devices, before a door."
+  behind: Float!
+  "What leaves to the hot side."
+  out: Float!
+  "To the hot side, below 0 from it."
+  gives: Float!
+}
+
+"""
+A path of the air of a room, and what goes along it. A place is `floor`, `ceiling`, `room` for the open room, or `airHandler/`,
+`aisle/` or `rack/` before a name within the room. A path up a place has that place at both ends.
+"""
+type AirFlow {
+  from: String!
+  to: String!
+  """
+  `supply` or `return` for what goes to an aisle or an air handler, and what comes from them. `leak` through a plenum, `gap`
+  between an aisle and the room, `up` from a layer into the one above. Of a rack, `devices` through its devices, `past` beside
+  them, `over` round or over the row from the top of the hot side, and `gives` from its back to the hot side.
+  """
+  kind: String!
+  "From 1 at the bottom: of the aisle or the rack, and else of the room. That of `from` on a path up. Null between an air handler and a plenum."
+  layer: Int
+  "m3/s, below 0 from `to` to `from`."
+  flow: Float!
+  "C of the air that goes, null where none does."
+  temperature: Float
+}
+
+"What reads a temperature, a pressure or a flow. It has the one of the three that it reads, and none while it reads nothing."
+type Probe {
+  name: String!
+  "The place as the plant has it, such as r1, hall/c1 or r1/n1."
+  at: String!
+  side: String
+  "The rack unit that it hangs at."
+  ru: Int
+  "`temperature`, `pressure` or `flow`."
+  reads: String!
+  "C."
+  temperature: Float
+  "Pa against the open room."
+  pressure: Float
+  "m3/s."
+  flow: Float
 }

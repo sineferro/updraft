@@ -35,7 +35,7 @@ by somebody who has neither the roost nor updraft.`,
 			if err != nil {
 				return err
 			}
-			p := page{m: m, filled: l.filled, plant: args[0]}
+			p := page{m: m, filled: l.filled, defaults: l.built.Defaults, plant: args[0]}
 			if p.rest, err = m.Status(s, out); err != nil {
 				return err
 			}
@@ -63,10 +63,12 @@ by somebody who has neither the roost nor updraft.`,
 type page struct {
 	m      *plant.Model
 	filled []plant.Filled
-	plant  string
-	rest   plant.Status
-	end    plant.Status // of the scenario
-	runner *runner
+	// defaults are the curves and dies that no file states, by device.
+	defaults []string
+	plant    string
+	rest     plant.Status
+	end      plant.Status // of the scenario
+	runner   *runner
 	strings.Builder
 }
 
@@ -182,6 +184,9 @@ func (p *page) invented() {
 		fmt.Fprintf(p, "%s %s", f.Place[cut+1:], number(f.Is))
 	}
 	p.line("")
+	for _, line := range p.defaults {
+		p.line("- `%s", strings.Replace(line, ": ", "`: ", 1))
+	}
 }
 
 // some writes how many there are, and nothing for none.

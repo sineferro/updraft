@@ -1,0 +1,7 @@
+# Nothing fails: somebody pins the fans of the servers of the hot aisle at full speed.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 10m
+every: 10s
+acts:
+  - {at: 10s, do: fan/speed, of: "row{5..6}-{1..4}/n{1..8}", to: 1}

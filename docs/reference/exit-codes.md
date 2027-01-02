@@ -47,6 +47,15 @@ safety rule, 5 an internal error. 130 is a command that a signal ended. Codes fr
 | 2 | usage error: a bad flag or argument |
 | 5 | internal error |
 
+## `updraft device`
+
+| Code | Meaning |
+| ---- | ------- |
+| 0 | it was stopped by a signal |
+| 2 | usage error: a bad flag, or a roost or file that is not there or is wrong |
+| 4 | a file of a secret can be read by others |
+| 5 | internal error |
+
 ## `updraft report`
 
 | Code | Meaning |

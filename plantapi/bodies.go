@@ -9,7 +9,7 @@ import (
 	"github.com/sineferro/libhootl/api/driven"
 	"github.com/sineferro/roost/format/plantfile"
 
-	"github.com/sineferro/updraft/edge"
+	"github.com/sineferro/updraft/edgeapi"
 	"github.com/sineferro/updraft/plant"
 )
 
@@ -58,6 +58,16 @@ type Plant struct {
 	Wanted   map[string]int     `json:"wanted" doc:"By loop, how many pumps are to run."`
 	From     map[plant.From]int `json:"from" doc:"How many numbers of the file come from where."`
 	Invented []plant.Filled     `json:"invented" doc:"The numbers that nobody states, and so are invented."`
+	Links    []Link             `json:"links,omitempty" doc:"What is known of each device that another program has."`
+}
+
+// Link is a device of the plant that another program has, by the calls of package edgeapi.
+type Link struct {
+	Device string    `json:"device"`
+	State  string    `json:"state" enum:"waits,linked,lost"`
+	Why    string    `json:"why,omitempty" doc:"Why it is not linked: no-answer, bad-answer, other-driver, no-edge, ..."`
+	At     time.Time `json:"at,omitzero" doc:"The time of the plant of what it was last heard to do, which is old if lost."`
+	Scale  float64   `json:"scale,omitempty" doc:"How fast its time went then, 0 where it stood."`
 }
 
 // Old is a pod that does not answer, and so what the plant tells of it is of an earlier instant.
@@ -69,9 +79,9 @@ type Old struct {
 
 // Outside is what the plant has for whoever works out its devices that are outside, and what those last said.
 type Outside struct {
-	Next map[string]In      `json:"next" doc:"By device outside, what it is given in the next step."`
-	Caps map[string]float64 `json:"caps" doc:"By device outside that a program caps, the W that it may draw."`
-	Told map[string]Out     `json:"told" doc:"By device outside, what the plant goes by."`
+	Next map[string]edgeapi.In  `json:"next" doc:"By device outside, what it is given in the next step."`
+	Caps map[string]float64     `json:"caps" doc:"By device outside that a program caps, the W that it may draw."`
+	Told map[string]edgeapi.Out `json:"told" doc:"By device outside, what the plant goes by."`
 }
 
 // Loaded is what there is in a plant that was loaded.
@@ -92,6 +102,7 @@ type Loaded struct {
 	Stated   []plant.Stated     `json:"stated" doc:"The same, by place."`
 	Invented []plant.Filled     `json:"invented" doc:"The numbers that nobody states, and so are invented."`
 	Carried  bool               `json:"carried" doc:"Whether it goes on from the state of the plant before."`
+	Unlinked []string           `json:"unlinked,omitempty" doc:"Links that are let go, as the plant has no such device."`
 	Kept     []string           `json:"kept" doc:"The things that go on as they were, each as kind and name, as 'feed a'."`
 	New      []string           `json:"new" doc:"Those that were not there, and begin at rest."`
 	Gone     []string           `json:"gone" doc:"Those that are no longer there. Their state and their heat are dropped."`
@@ -113,89 +124,13 @@ type Act struct {
 	To *float64 `json:"to,omitempty" doc:"The number that some acts take."`
 }
 
-// Stream is a flow that somebody has worked out, or none.
-type Stream struct {
-	Told bool    `json:"told" doc:"Whether 'flow' says what passes, also if that is 0."`
-	Flow float64 `json:"flow" doc:"m3/s."`
-}
-
-// Air is the air that a device is given.
-type Air struct {
-	Temperature float64 `json:"temperature" doc:"C, of what its parts breathe."`
-	Sensor      float64 `json:"sensor" doc:"C, what a sensor at its inlet sees."`
-	Stream
-}
-
-// Coolant is what one circuit of a device is given.
-type Coolant struct {
-	Temperature float64 `json:"temperature" doc:"C."`
-	Stream
-}
-
-// In is what a device is given for a step.
-type In struct {
-	Air     Air       `json:"air"`
-	Coolant []Coolant `json:"coolant" doc:"By circuit."`
-}
-
-// Out is what a device outside gives.
-type Out struct {
-	Feeds   []float64 `json:"feeds" doc:"W, what it draws from each cord."`
-	Exhaust float64   `json:"exhaust" doc:"W, the heat that leaves with its air."`
-	Shed    float64   `json:"shed" doc:"W, the heat that goes into the air around by any other way."`
-	Speed   float64   `json:"speed" doc:"The free flow of its air as a part of the full one."`
-	Coolant []Branch  `json:"coolant" doc:"By circuit."`
-}
-
-// Branch is what a circuit does to its loop.
-type Branch struct {
-	Heat   float64 `json:"heat" doc:"W, into the coolant."`
-	Passes float64 `json:"passes" doc:"m3/s at a drop of 1 kPa."`
-}
-
-// InOf is what updraft gives a device, as a body.
-func InOf(in edge.In) In {
-	of := In{Air: Air{in.Air.Temperature, in.Air.Sensor, Stream(in.Air.Stream)}, Coolant: []Coolant{}}
-	for _, c := range in.Coolant {
-		of.Coolant = append(of.Coolant, Coolant{c.Temperature, Stream(c.Stream)})
-	}
-	return of
-}
-
-// Edge is the body as updraft has it.
-func (in In) Edge() edge.In {
-	of := edge.In{Air: edge.Air{Temperature: in.Air.Temperature, Sensor: in.Air.Sensor, Stream: edge.Stream(in.Air.Stream)}}
-	for _, c := range in.Coolant {
-		of.Coolant = append(of.Coolant, edge.Coolant{Temperature: c.Temperature, Stream: edge.Stream(c.Stream)})
-	}
-	return of
-}
-
-// OutOf is what a device gives, as a body.
-func OutOf(out edge.Out) Out {
-	of := Out{Feeds: append([]float64{}, out.Feeds...), Exhaust: out.Exhaust, Shed: out.Shed, Speed: out.Speed,
-		Coolant: []Branch{}}
-	for _, b := range out.Coolant {
-		of.Coolant = append(of.Coolant, Branch(b))
-	}
-	return of
-}
-
-// Edge is the body as updraft has it.
-func (out Out) Edge() edge.Out {
-	of := edge.Out{Feeds: out.Feeds, Exhaust: out.Exhaust, Shed: out.Shed, Speed: out.Speed}
-	for _, b := range out.Coolant {
-		of.Coolant = append(of.Coolant, edge.Branch(b))
-	}
-	return of
-}
-
 // Step is one step of a driven plant. The acts come first, then the time passes.
 type Step struct {
-	Number  uint64         `json:"number" doc:"From 1, one more than the last. The last again is answered as before." minimum:"1"`
-	Seconds float64        `json:"seconds" doc:"How long the step is." minimum:"0.000001" maximum:"86400"`
-	Acts    []Act          `json:"acts,omitempty" maxItems:"10000"`
-	Told    map[string]Out `json:"told,omitempty" doc:"By device outside, what it does. It holds until told anew."`
+	Number  uint64  `json:"number" doc:"From 1, one more than the last. The last again is answered as before." minimum:"1"`
+	Seconds float64 `json:"seconds" doc:"How long the step is." minimum:"0.000001" maximum:"86400"`
+	Acts    []Act   `json:"acts,omitempty" maxItems:"10000"`
+
+	Told map[string]edgeapi.Out `json:"told,omitempty" doc:"By device outside, what it does. It holds until told anew."`
 }
 
 // Stepped is what came of a step, and what each device outside is given in the next.
@@ -212,7 +147,7 @@ type Stepped struct {
 
 // Told is what the devices outside a plant that is not stepped do.
 type Told struct {
-	Told map[string]Out `json:"told" doc:"By device outside. It holds until told anew."`
+	Told map[string]edgeapi.Out `json:"told" doc:"By device outside. It holds until told anew."`
 }
 
 // WhatIf asks what would be dark after some acts.
@@ -246,9 +181,12 @@ const (
 	ChangeHallLost = "hall-lost" // of a pod, as the next one
 	ChangeHallBack = "hall-back"
 	ChangeNoParent = "no-parent" // of a driven plant
+	ChangeLinkLost = "link-lost" // a linked device is not heard, as the next one that it is again
+	ChangeLinkBack = "link-back"
+	ChangeApart    = "apart" // the time of a linked device goes at another speed than that of the plant, on or off
 )
 
-// The keys of stands and no-parent, which tell both that it begins and that it is over.
+// The keys of stands, no-parent and apart, which tell both that it begins and that it is over.
 const (
 	On  = "on"
 	Off = "off"
@@ -264,6 +202,8 @@ type Change struct {
 	To     *float64  `json:"to,omitempty" doc:"The number of an act."`
 	ActID  int       `json:"actId,omitempty" doc:"The number of an act that was scheduled."`
 	Reason string    `json:"reason,omitempty" doc:"Why an act that waited was refused."`
+	// Of the event aisle/burst alone.
+	Pressure float64 `json:"pressure,omitempty" doc:"Pa against the room under which a containment gave way."`
 }
 
 // Entry is an act that waits.

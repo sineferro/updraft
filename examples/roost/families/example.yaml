@@ -1,0 +1,7 @@
+# How the invented BMC of gpu-server behaves where a description leaves a choice.
+apiVersion: roost/v1
+kind: Family
+baseline: dmtf
+roles:
+  system: /redfish/v1/Systems/1
+  manager: /redfish/v1/Managers/1

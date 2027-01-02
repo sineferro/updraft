@@ -49,6 +49,8 @@ type Event struct {
 	At   float64 `json:"at"`
 	What What    `json:"what"`
 	Of   string  `json:"of"`
+	// Of AisleBurst alone: Pa against the room under which the containment gave way.
+	Pressure float64 `json:"pressure,omitempty"`
 }
 
 // What happened.
@@ -71,8 +73,13 @@ const (
 	RoomOutOfRange What = "room/out-of-range"
 	RoomInRange    What = "room/in-range"
 
+	// The containment of an aisle was under more pressure than it holds, either way, and the aisle is open from here on, until
+	// an act shuts it.
+	AisleBurst What = "aisle/burst"
+
 	ChillerStopped What = "chiller/stopped" // it is off or has no power, or waits to start again
 	ChillerRuns    What = "chiller/runs"
+	ChillerFull    What = "chiller/full" // it has come all the way up its ramp
 
 	TransferOther   What = "transfer/other" // to the other feed
 	TransferBack    What = "transfer/back"
@@ -92,7 +99,7 @@ const (
 )
 
 func (o *Output) note(at float64, what What, of string) {
-	o.Events = append(o.Events, Event{at, what, of})
+	o.Events = append(o.Events, Event{At: at, What: what, Of: of})
 }
 
 // instant is the shortest time in seconds that counts as one.
@@ -204,6 +211,7 @@ func (s State) copied() State {
 	for i := range s.Rooms {
 		r := &s.Rooms[i]
 		r.AirHandlers, r.Opened, r.Doors = slices.Clone(r.AirHandlers), slices.Clone(r.Opened), slices.Clone(r.Doors)
+		r.Gave = slices.Clone(r.Gave)
 	}
 	for i := range s.Loops {
 		s.Loops[i].Chillers = slices.Clone(s.Loops[i].Chillers)
@@ -278,7 +286,7 @@ func (m *Model) advance(s *State, h float64, out *Output, x *exchange) (float64,
 		return 0, err
 	}
 	out.Loops = make([]loop.Output, len(m.loops))
-	inputs := m.loopInputs(s, live, out)
+	inputs := m.loopInputs(s, live, h, out)
 	x.branches(inputs, h)
 	for _, i := range m.coolest {
 		l := &s.Loops[i]
@@ -286,7 +294,7 @@ func (m *Model) advance(s *State, h float64, out *Output, x *exchange) (float64,
 		l.Flows, l.Speed = out.Loops[i].Branches, out.Loops[i].Speed
 		m.passOn(i, l, &out.Loops[i], inputs)
 	}
-	m.settleChillers(s, live, h)
+	m.settleChillers(s, live, h, out)
 	m.hand(s, out)
 	m.settleProbes(s, h, out)
 	m.mark(s, out)
@@ -388,6 +396,8 @@ func (k *desk) input(m *Model, s *State, i int, feedsLive []bool, live bool) ins
 	in := inside.Input{PartOn: on[:len(kind.parts)], MoverOn: on[:len(kind.fans)], SupplyOn: on[:len(kind.cordOf)],
 		Load: state.Loads,
 		Cap:  kind.noCap, Speed: state.Speeds, Edge: edge.In{Air: state.Air, Coolant: k.coolant}}
+	// A rest takes a flow that a room tells as that of these speeds.
+	in.Before = state.Inside.Speeds
 	if (len(state.FansOut) > 0 || len(kind.fanIn) > 0) && live {
 		k.fans = k.fans[:0]
 		for n := range kind.fans {
@@ -435,9 +445,7 @@ func (m *Model) drawn(s *State, live []bool, out *Output) []float64 {
 	for i := range m.rooms {
 		h := &m.rooms[i]
 		for n, u := range h.units {
-			if state := s.Rooms[i].AirHandlers[n]; !state.Off {
-				add(u.feed, float64(u.fan*cube(state.Speed)))
-			}
+			add(u.feed, m.fanWatts(s, i, n, live))
 		}
 		for n, r := range h.racks {
 			if door := m.racks[r].door; door != nil {
@@ -460,12 +468,39 @@ func (m *Model) drawn(s *State, live []bool, out *Output) []float64 {
 		if len(l.chillOn) == 0 || s.Loops[i].Chilled == 0 {
 			continue
 		}
-		run := m.chillers(s, i, live)
+		run, all := m.chillers(s, i, live), 0.0
+		for _, n := range run {
+			all += m.share(s, i, n)
+		}
 		for _, n := range run { // the heat is of the last step too
-			add(l.chillOn[n], s.Loops[i].Chilled/l.chills.COP/float64(len(run)))
+			share, of := m.share(s, i, n), all
+			if all == 0 { // none had come up at all
+				share, of = 1, float64(len(run))
+			}
+			add(l.chillOn[n], float64(s.Loops[i].Chilled/l.chills.COP*share)/of)
 		}
 	}
 	return drawn
+}
+
+// fanSpeed returns how fast the fan of an air handler turns. One with a ramp still runs out without power.
+func (m *Model) fanSpeed(s *State, i, n int, live []bool) float64 {
+	u, set := m.rooms[i].units[n], s.Rooms[i].AirHandlers[n]
+	switch {
+	case m.rooms[i].spec.Units[n].Ramp > 0:
+		return s.Rooms[i].Air.Speeds[n]
+	case set.Off || !has(u.feed, live):
+		return 0
+	}
+	return set.Speed
+}
+
+// fanWatts returns what that fan draws from its feed, if that has power: nothing while it is off, though it may run out.
+func (m *Model) fanWatts(s *State, i, n int, live []bool) float64 {
+	if s.Rooms[i].AirHandlers[n].Off {
+		return 0
+	}
+	return float64(m.rooms[i].units[n].fan * cube(m.fanSpeed(s, i, n, live)))
 }
 
 // cube is how the draw of a fan or a pump goes with its speed.
@@ -521,7 +556,7 @@ func (m *Model) roomInput(s *State, i int, live []bool, out *Output) room.Input 
 }
 
 // loopInputs gathers what the branches of all loops did in this step.
-func (m *Model) loopInputs(s *State, live []bool, out *Output) []loop.Input {
+func (m *Model) loopInputs(s *State, live []bool, h float64, out *Output) []loop.Input {
 	all := make([]loop.Input, len(m.loops))
 	for i := range m.loops {
 		l, state := &m.loops[i], &s.Loops[i]
@@ -530,7 +565,7 @@ func (m *Model) loopInputs(s *State, live []bool, out *Output) []loop.Input {
 			Passes: make([]float64, n), Heat: make([]float64, n), DewPoint: -273,
 			Facility: m.water(s, l.water, state.Water)}
 		if l.chills != nil {
-			all[i].Chill = float64(float64(len(m.chillers(s, i, live))) * l.chills.Watts)
+			all[i].Chill = float64(m.chilling(s, i, live, h) * l.chills.Watts)
 		}
 		for r := range l.rooms {
 			all[i].DewPoint = max(all[i].DewPoint, m.rooms[r].dewPoint)
@@ -657,7 +692,7 @@ func (m *Model) mark(s *State, out *Output) {
 		}
 		*was = now
 		if what := map[bool]What{true: begins, false: ends}[now]; what != "" {
-			out.Events = append(out.Events, Event{at, what, strings.Join(of, "/")})
+			out.note(at, what, strings.Join(of, "/"))
 		}
 	}
 	for i := range m.rooms {
@@ -690,15 +725,60 @@ func (m *Model) mark(s *State, out *Output) {
 	for i := range out.Loops { // a pod has none
 		turn(&s.Loops[i].Wet, out.Loops[i].Wet, LoopWet, LoopDry, m.loops[i].name)
 	}
+	m.burst(s, out)
+}
+
+// burst opens each closed aisle that is under more pressure than its containment holds, and says whether it opened one.
+func (m *Model) burst(s *State, out *Output) (did bool) {
+	for i := range m.rooms {
+		h, state := &m.rooms[i], &s.Rooms[i]
+		for a, holds := range h.holds {
+			if holds == 0 || state.Opened[a] {
+				continue
+			}
+			pressure := againstRoom(out.Rooms[i].Aisles[a].Push, h.spec.Aisles[a].Hot)
+			if math.Abs(pressure) > holds {
+				state.Opened[a], state.Gave[a], did = true, pressure, true
+				out.Events = append(out.Events,
+					Event{At: m.Seconds(*s), What: AisleBurst, Of: h.name + "/" + h.aisles[a].name, Pressure: pressure})
+			}
+		}
+	}
+	return did
+}
+
+// gaveWay puts into a state what an event AisleBurst of this plant tells.
+func (m *Model) gaveWay(s *State, e Event) {
+	r, name, err := m.inRoom(e.Of)
+	if err != nil {
+		return
+	}
+	if a, err := m.rooms[r].byAisle.find("aisle", name); err == nil {
+		s.Rooms[r].Opened[a], s.Rooms[r].Gave[a] = true, e.Pressure
+	}
+}
+
+// Holds says whether a containment of the plant can give way.
+func (m *Model) Holds() bool {
+	return slices.ContainsFunc(m.rooms, func(h hall) bool {
+		return slices.ContainsFunc(h.holds, func(holds float64) bool { return holds > 0 })
+	})
 }
 
 // Rest returns the plant as it is after a long time with what is switched and set as in a state, and what goes on then. No time
 // passes in it. A breaker that is open stays so, and one that has more to carry than its rating is as warm as one that carries
-// that, so a step from there will open it. There may be no rest, as where heat goes into a room and nothing takes it out.
+// that, so a step from there will open it. An aisle under more pressure at rest than it holds is open, and the rest is that
+// with it open. There may be no rest, as where heat goes into a room and nothing takes it out.
 func (m *Model) Rest(s State, told Told) (State, Output, error) {
+	next, out, _, err := m.rest(s, told)
+	return next, out, err
+}
+
+// rest is Rest, and also counts the rounds.
+func (m *Model) rest(s State, told Told) (State, Output, int, error) {
 	next, err := m.take(s, told)
 	if err != nil {
-		return State{}, Output{}, err
+		return State{}, Output{}, 0, err
 	}
 	for i := range next.Capping {
 		next.Capping[i].Loop = capping.State{}
@@ -706,14 +786,17 @@ func (m *Model) Rest(s State, told Told) (State, Output, error) {
 	next.Feeds, _ = m.tree.Rest(next.Feeds, feeds.Input{On: next.On, Drawn: make([]float64, len(m.feeds))})
 	live := m.tree.Live(next.Feeds, next.On)
 	m.restSupplies(&next, live, nil)
-	m.settleChillers(&next, live, math.Inf(1))
 	out := Output{of: m.digest}
-	for range 1000 {
+	m.settleChillers(&next, live, math.Inf(1), &out)
+	for round := 1; round <= 1000; round++ {
 		moved, err := m.settle(&next, live, &out)
 		if err != nil {
-			return State{}, Output{}, err
+			return State{}, Output{}, 0, err
 		}
 		if moved < 1e-7 {
+			if m.burst(&next, &out) {
+				continue // the rest is that with the aisle open
+			}
 			next.Feeds, out.Feeds = m.tree.Rest(next.Feeds, feeds.Input{On: next.On, Drawn: m.drawn(&next, live, &out),
 				Swings: m.swings(&out)})
 			m.restSupplies(&next, live, &out)
@@ -722,10 +805,10 @@ func (m *Model) Rest(s State, told Told) (State, Output, error) {
 			m.stopChillers(&next, live, m.Seconds(next), &out)
 			m.settleProbes(&next, math.Inf(1), &out)
 			m.mark(&next, &out)
-			return next, out, nil
+			return next, out, round, nil
 		}
 	}
-	return State{}, Output{}, fmt.Errorf("%w: what goes on in it keeps changing", ErrNoRest)
+	return State{}, Output{}, 0, fmt.Errorf("%w: what goes on in it keeps changing", ErrNoRest)
 }
 
 // ErrNoRest says that a plant never comes to rest.
@@ -740,6 +823,11 @@ func (m *Model) settle(s *State, live []bool, out *Output) (moved float64, err e
 	}
 	before := make([]edge.Air, len(m.devices))
 	for i := range bodies {
+		for n, speed := range s.Devices[i].Inside.Speeds {
+			if n < len(bodies[i].Speeds) {
+				moved = max(moved, math.Abs(bodies[i].Speeds[n]-speed))
+			}
+		}
 		s.Devices[i].Inside, before[i] = bodies[i], s.Devices[i].Air
 	}
 	rooms := make([]room.Input, len(m.rooms))
@@ -757,7 +845,7 @@ func (m *Model) settle(s *State, live []bool, out *Output) (moved float64, err e
 		}
 	}
 	flows := false // of a loop have changed
-	inputs := m.loopInputs(s, live, out)
+	inputs := m.loopInputs(s, live, math.Inf(1), out)
 	for _, i := range m.coolest {
 		l, was := &s.Loops[i], s.Loops[i]
 		var rests bool

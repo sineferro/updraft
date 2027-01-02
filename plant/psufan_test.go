@@ -66,16 +66,19 @@ func TestAFanGoesWithItsSupply(t *testing.T) {
 	}
 }
 
-// The machines of a contained aisle pull less once a supply of each has failed, so the push of a cold aisle rises. That of a hot
-// one is what is left to draw their air away, and rises too.
+// The machines of a contained aisle pull less once a supply of each has failed, so the pressure of a cold aisle rises. A hot
+// one, which they blow into, then falls in pressure, as its air is drawn away as before.
 func TestFailedSuppliesShowInTheAisle(t *testing.T) {
-	for contained, aisle := range map[string]string{"cold": "c1", "hot": "h1"} {
+	for contained, c := range map[string]struct {
+		aisle string
+		way   float64
+	}{"cold": {"c1", 1}, "hot": {"h1", -1}} {
 		m := model(t, fanned(contained, nil))
 		s, out := rest(t, m)
-		before := statusOf(t, m, s, out).Rooms["hall"].Aisles[aisle].Push
+		before := statusOf(t, m, s, out).Rooms["hall"].Aisles[c.aisle].Pressure
 		s, out = rest2(t, m, act(t, m, s, Act{Do: SupplyFail, Of: "r1-{1..10}/n{1..10}/psu1"}))
-		if after := statusOf(t, m, s, out).Rooms["hall"].Aisles[aisle].Push; !(after > before+0.1) {
-			t.Errorf("%s: the push was %v Pa, and is %v", contained, before, after)
+		if after := statusOf(t, m, s, out).Rooms["hall"].Aisles[c.aisle].Pressure; !(c.way*(after-before) > 0.1) {
+			t.Errorf("%s: the pressure was %v Pa, and is %v", contained, before, after)
 		}
 	}
 }

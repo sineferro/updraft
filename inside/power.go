@@ -27,10 +27,19 @@ type Part struct {
 	LeaksFrom     float64 // C
 	Lowest        float64 // W that no cap takes it below while it works
 	Body          Body
+	// Die is what the chip and its package store, J/K, beside what its sink stores, which is Body. Without it, or with nothing
+	// Within the body, the sensor moves at once with the watts.
+	Die float64
 }
 
 // Mover is a fan or a pump. While it is on it draws Still + Turning speed^3, with the speed as a part of its highest.
-type Mover struct{ Still, Turning float64 } // W
+type Mover struct {
+	Still, Turning float64 // W
+	// Curves say how fast it turns while Input.Speed has ByCurve for it. Rises and Falls are how far its speed goes up and down
+	// in a second then, and only a mover with curves has them.
+	Curves       []Curve
+	Rises, Falls float64
+}
 
 // Supply turns what a feed gives into what parts and movers draw.
 type Supply struct {

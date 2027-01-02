@@ -25,6 +25,8 @@ type waiting struct {
 	ID   int           `json:"id"`
 	Left time.Duration `json:"left"`
 	Acts []plant.Act   `json:"acts"`
+	// Cycle says that the acts are those of a power cycle.
+	Cycle bool `json:"cycle,omitzero"`
 }
 
 // Snapshot is all of the plant at one instant.
@@ -44,7 +46,7 @@ func (h *Host) Snapshot() (plantapi.Taken, error) {
 	}
 	k := kept{Version: version, State: h.state, Told: h.told}
 	for _, e := range h.queue {
-		k.Waiting = append(k.Waiting, waiting{e.id, max(0, e.due.Sub(h.at)), e.acts})
+		k.Waiting = append(k.Waiting, waiting{e.id, max(0, e.due.Sub(h.at)), e.acts, e.cycle})
 	}
 	b, err := json.Marshal(k)
 	if err != nil {
@@ -105,10 +107,12 @@ func (h *Host) Restore(b []byte) (time.Time, error) {
 		h.goBack(h.pods)
 		return h.at, err
 	}
+	h.restored()
 	for _, w := range k.Waiting {
-		h.wait(entry{w.ID, h.at.Add(w.Left), w.Acts})
+		h.wait(entry{w.ID, h.at.Add(w.Left), w.Acts, w.Cycle})
 		h.nextID = max(h.nextID, w.ID+1)
 	}
+	h.post(0) // so that the next step waits for what they do with the plant as it is now
 	h.note(func(seq uint64) { h.why.EndAll(seq) }, plantapi.Change{At: h.at, Kind: plantapi.ChangeRestored})
 	h.kick()
 	return h.at, nil

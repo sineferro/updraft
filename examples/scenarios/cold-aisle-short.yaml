@@ -1,0 +1,7 @@
+# The air handlers slow down, and less comes through the tiles than the servers of a closed cold aisle take.
+apiVersion: updraft/v1
+kind: Scenario
+lasts: 10m
+every: 10s
+acts:
+  - {at: 10s, do: airHandler/speed, of: "hall/unit-{1..3}", to: 0.3}

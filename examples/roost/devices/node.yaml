@@ -10,7 +10,8 @@ supplies:
   psu1: {cord: 1, rated: 2000, efficiency: [[0.1, 0.9], [0.5, 0.96], [1, 0.94]], stores: 500, passes: 5, toAir: 0.3}
   psu2: {cord: 2, rated: 2000, efficiency: [[0.1, 0.9], [0.5, 0.96], [1, 0.94]], stores: 500, passes: 5, toAir: 0.3}
 air:
-  inletLimit: 25
+  # The upper end of what ASHRAE TC 9.9 recommends for all classes, A1 to A4: 18 to 27 C (Thermal Guidelines).
+  inletLimit: 27
   stops: 170
   streams:
     main: {full: 6, walls: 0.7, chassis: 0.4, hole: 0.5, mixes: 1, past: ["fan{1..4}", "cpu{1..2}", "gpu{1..4}", "psu{1..2}"]}

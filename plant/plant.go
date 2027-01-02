@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
@@ -14,12 +15,20 @@ import (
 	"github.com/sineferro/updraft/edge"
 	"github.com/sineferro/updraft/exchanger"
 	"github.com/sineferro/updraft/feeds"
+	"github.com/sineferro/updraft/inside"
 	"github.com/sineferro/updraft/loop"
 	"github.com/sineferro/updraft/room"
 )
 
 // none stands for no room, no rack, no feed but the mains and the like.
 const none = -1
+
+// What a plant takes for the times that it leaves out. Nobody measured these.
+const (
+	coilSeconds = 60  // s of its UA that the metal of an air handler's coil stores, as the roost has it
+	fanRamp     = 30  // s
+	chillerRamp = 180 // s
+)
 
 // shortest is the shortest step that a loop may ask for, in seconds.
 const shortest = 0.01
@@ -98,6 +107,7 @@ type rack struct {
 	spec         Rack
 	kind         room.Rack // its leak and its share of hot air
 	gap          float64
+	high         int // rack units that it has
 	manifold     *Drop
 	room, inRoom int
 	door         *DoorKind
@@ -120,6 +130,7 @@ type hall struct {
 	aisles   []entry[Aisle]
 	units    []unit
 	byAisle  index
+	holds    []float64 // by aisle, Pa against the room, 0 for one that never gives way
 	byUnit   index
 	racks    []int
 	machines []int // devices
@@ -128,12 +139,13 @@ type hall struct {
 }
 
 type unit struct {
-	name  string
-	set   float64
-	speed float64
-	fan   float64 // W
-	feed  int
-	water supplyOf
+	name         string
+	set          float64
+	speed        float64
+	fan          float64 // W
+	feed         int
+	water        supplyOf
+	draws, blows float64 // mm, where that counts
 }
 
 type circuit struct {
@@ -144,6 +156,7 @@ type circuit struct {
 	given   Loop
 	held    float64 // in what it holds
 	restart float64 // of a chiller, s
+	ramp    float64 // of a chiller, s
 	hold    loop.Hold
 	unit    float64 // of what it holds, in SI units
 	running int
@@ -504,6 +517,10 @@ func (c *compiler) loops() error {
 		if err := made.cooledBy(kind); err != nil {
 			return fmt.Errorf("%s: %w", at, err)
 		}
+		if made.chills != nil {
+			place := "/kinds/loops/" + l.spec.Kind + "/chillers/ramp"
+			made.ramp = c.or(place, made.chills.Ramp, chillerRamp)
+		}
 		if made.chillOn, err = c.onFeeds(allNumbered(l.spec.ChillerFeeds, l.number), l.name); err != nil {
 			return fmt.Errorf("%s/chillerFeeds: %w", at, err)
 		}
@@ -633,6 +650,8 @@ func (c *Chillers) check() error {
 		return errors.New("watts, cop: above 0, and a cop is at most 100")
 	case c.Restart == nil || !(*c.Restart >= 0 && *c.Restart <= 1e6):
 		return errors.New("restart: it has to say how many seconds one takes to cool again, 0 or more")
+	case c.Ramp != nil && !(*c.Ramp >= 0 && *c.Ramp <= 1e6):
+		return errors.New("ramp: 0 to 1e6 seconds")
 	}
 	return nil
 }
@@ -688,7 +707,7 @@ func (c *compiler) rooms() error {
 		if !(h.dewPoint >= -100 && h.dewPoint <= 100) {
 			return fmt.Errorf("%s/dewPoint: from -100 to 100 C", at)
 		}
-		h.spec = room.Spec{Volume: r.spec.Volume, UnitsPush: r.spec.Push,
+		h.spec = room.Spec{Volume: r.spec.Volume, Layers: r.spec.Layers, Stack: r.spec.Stack, UnitsPush: r.spec.Push,
 			Structure: room.Structure{Stores: r.spec.Structure.Stores, Passes: r.spec.Structure.Passes},
 			Floor:     r.spec.Floor.made(), Ceiling: r.spec.Ceiling.made()}
 		if r.spec.Structure == (Structure{}) {
@@ -731,13 +750,25 @@ func (c *compiler) aisle(h *hall, a entry[Aisle]) error {
 		return errors.New("/side: cold or hot")
 	}
 	made := room.Aisle{Hot: a.spec.Side == "hot", Volume: a.spec.Volume, Contained: a.spec.Contained}
+	holds := 0.0
 	if a.spec.Kind != "" {
 		kind, known := c.plant.Kinds.Aisles[a.spec.Kind]
 		if !known {
 			return fmt.Errorf("/kind: there is no kind of aisle %q", a.spec.Kind)
 		}
 		made.Leak, made.Opening = kind.Leak, kind.Opening
+		if kind.Holds != nil {
+			switch {
+			case !(*kind.Holds > 0):
+				return fmt.Errorf("/kind: the kind %q: holds: above 0", a.spec.Kind)
+			case !made.Contained:
+				return fmt.Errorf("/kind: the kind %q holds a pressure, and an aisle that is open has nothing to give way",
+					a.spec.Kind)
+			}
+			holds = *kind.Holds
+		}
 	}
+	h.holds = append(h.holds, holds)
 	h.spec.Aisles = append(h.spec.Aisles, made)
 	return nil
 }
@@ -764,8 +795,32 @@ func (c *compiler) airHandler(h *hall, at int, u entry[AirHandler], place string
 	if made.water, err = c.watered(numbered(u.spec.Loop, u.number), u.spec.Water, kind.Passes, at); err != nil {
 		return err
 	}
+	place = "/kinds/airHandlers/" + u.spec.Kind
+	stores := c.or(place+"/stores", kind.Stores, math.Floor(float64(coilSeconds*coil.UA)+0.5))
+	ramp := c.or(place+"/ramp", kind.Ramp, fanRamp)
+	if kind.Stores != nil && !(stores >= 0 && stores <= 1e9) || !(ramp >= 0 && ramp <= 1e6) {
+		return errors.New("its kind: stores from 0 to 1e9 J/K, and a ramp from 0 to 1e6 s")
+	}
+	for _, at := range []struct {
+		name  string
+		given *float64
+		is    float64 // if it is left out
+		count bool
+		to    *float64
+	}{
+		{"/draws", kind.Draws, 2000, h.spec.Ceiling == nil, &made.draws},
+		{"/blows", kind.Blows, 300, h.spec.Floor == nil, &made.blows},
+	} {
+		switch {
+		case at.given != nil && !(*at.given >= 0 && *at.given <= mostHeight):
+			return errors.New("its kind: draws and blows from 0 to 20000 mm")
+		case at.count && h.spec.Layers > 1:
+			*at.to = c.or(place+at.name, at.given, at.is)
+		}
+	}
 	h.units = append(h.units, made)
-	h.spec.Units = append(h.spec.Units, room.Unit{Flow: kind.Flow, Standing: kind.Standing, Fan: kind.Fan, Coil: coil})
+	h.spec.Units = append(h.spec.Units, room.Unit{Flow: kind.Flow, Standing: kind.Standing, Fan: kind.Fan, Coil: coil,
+		Stores: stores, Ramp: ramp})
 	return nil
 }
 
@@ -798,6 +853,12 @@ func (c *compiler) rack(r entry[Rack], i int) (rack, error) {
 	h := &c.m.rooms[made.room]
 	at := "/kinds/racks/" + r.spec.Kind
 	made.gap, made.manifold = kind.Gap, kind.Manifold
+	if made.high = kind.Units; made.high == 0 {
+		made.high = usualUnits
+	}
+	if made.high < 1 || made.high > mostUnits {
+		return made, fmt.Errorf("its kind: units from 1 to %d", mostUnits)
+	}
 	made.kind = room.Rack{Leak: c.or(at+"/leak", kind.Leak, 0.016), ByMix: kind.ByMix}
 	if made.kind.Cold, err = h.byAisle.findOr("aisle", numbered(r.spec.Cold, r.number), room.Open); err != nil {
 		return made, fmt.Errorf("cold: %w", err)
@@ -991,11 +1052,11 @@ func (c *compiler) settings(made *device, d Device) error {
 		return nil
 	}
 	made.load = c.or(made.written+"/load", d.Load, 1)
-	made.speed = 1
-	if made.kind.speeds > 0 {
-		made.speed = c.or(made.written+"/speed", d.Speed, 1)
+	made.speed = inside.ByCurve
+	if d.Speed != nil {
+		made.speed = *d.Speed
 	}
-	if !(made.load >= 0 && made.load <= 1) || !(made.speed >= 0 && made.speed <= 1) {
+	if !(made.load >= 0 && made.load <= 1) || d.Speed != nil && !part(made.speed) {
 		return errors.New("load, speed: from 0 to 1")
 	}
 	loads, err := each("loads", d.Loads)
@@ -1050,10 +1111,84 @@ func (c *compiler) stand(made *device, in *rack, aside bool) {
 	h.spec.Machines = append(h.spec.Machines, room.Machine{Rack: in.inRoom, Face: made.kind.face, Gap: in.gap})
 }
 
+// heights places the machines and air handlers of a hall in its layers of air, which all are as high as those of the others:
+// the hall is as high as its highest rack.
+func (m *Model) heights(at int) {
+	h := &m.rooms[at]
+	layers := h.spec.Layers
+	if layers < 2 || layers > room.MostLayers {
+		return
+	}
+	top := m.units(at)
+	for n, d := range h.machines {
+		if units := m.devices[d].units; units[0] != 0 {
+			h.spec.Machines[n].Layers = byUnits(units, top, layers)
+		}
+	}
+	for n, u := range h.units {
+		layer := func(mm float64) int {
+			return min(layers-1, int(float64(mm*float64(layers))/float64(unitHigh*float64(top))))
+		}
+		h.spec.Units[n].Draws, h.spec.Units[n].Blows = layer(u.draws), layer(u.blows)
+	}
+}
+
+// above says of each machine of a hall which is right above it: in its rack, with no free unit between.
+func (m *Model) above(at int) {
+	h := &m.rooms[at]
+	lowest := map[[2]int]int{} // by rack and unit, the machine that begins there
+	for n, d := range h.machines {
+		if d := &m.devices[d]; d.units[0] != 0 {
+			lowest[[2]int{d.rack, d.units[0]}] = n + 1
+		}
+	}
+	for n, d := range h.machines {
+		if d := &m.devices[d]; d.units[0] != 0 {
+			h.spec.Machines[n].Above = lowest[[2]int{d.rack, d.units[1] + 1}]
+		}
+	}
+}
+
+// units is how many rack units high a hall is.
+func (m *Model) units(at int) (top int) {
+	for _, r := range m.rooms[at].racks {
+		top = max(top, m.racks[r].high)
+	}
+	for _, d := range m.devices {
+		if d.room == at && d.rack != none {
+			top = max(top, d.units[1])
+		}
+	}
+	if top == 0 {
+		return usualUnits
+	}
+	return top
+}
+
+// LayerUnits returns the first and the last rack unit of a layer of air, 1 for the bottom one, in a hall of some units and
+// layers, both 1 or more. A layer has the units whose middle is in it. One that has none has a last unit below its first.
+func LayerUnits(units, layers, layer int) (from, to int) {
+	below := func(layer int) int { return (2*layer*units + layers - 1) / (2 * layers) }
+	return below(layer-1) + 1, below(layer)
+}
+
+// byUnits returns the part of the units from the first to the last that lies in each layer of a hall of some units.
+func byUnits(units [2]int, top, layers int) []float64 {
+	from, to := float64(units[0]-1), float64(units[1])
+	part := make([]float64, layers)
+	for l := range part {
+		low, high := float64(l*top)/float64(layers), float64((l+1)*top)/float64(layers)
+		part[l] = max(min(to, high)-max(from, low), 0) / (to - from)
+	}
+	return part
+}
+
 // finish makes the models of rooms and loops, now that all is in its place.
 func (c *compiler) finish() error {
 	for i := range c.m.rooms {
 		h := &c.m.rooms[i]
+		c.m.heights(i)
+		c.m.above(i)
 		var err error
 		if h.model, err = room.New(h.spec); err != nil {
 			names := map[string][]string{"aisle": namesOf(h.aisles)}

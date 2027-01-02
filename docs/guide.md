@@ -35,7 +35,10 @@ racks that are alike. [roost's reference](https://github.com/sineferro/roost/blo
 ```console
 $ updraft check --roost examples/roost hall
 hall: feeds 3, rooms 1, devices 200, loops 2
-numbers in the roost: 248 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 97
+numbers in the roost: 252 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 100
+/devices/liquid-tray/parts/gpu{1..4}/die: left out, so their sensors jump with the load
+/devices/node/movers/fan{1..4}/curve: left out, so they follow the default curve, which is invented
+/devices/node/parts/cpu{1..2}, gpu{1..4}/die: left out, so their sensors jump with the load
   /halls/hall/airHandlers/unit-1/speed           1
   /halls/hall/airHandlers/unit-2/speed           1
   /halls/hall/airHandlers/unit-3/speed           1
@@ -44,7 +47,8 @@ numbers in the roost: 248 invented, 11 read-off-a-figure. Filled in where it say
 
 Each block of a file may say where its numbers come from, by `from`. What the plant, its halls and its racks leave out and a
 plant needs has a value all the same, and `check` lists each: they are invented, by us. Those of a file of a device or of a
-platform are listed once, not for each machine, with flows in m3/s.
+platform are listed once, not for each machine, with flows in m3/s. Fans for which the file of a device states neither a speed nor
+a curve follow the default curve, and parts that warm and have no `die` are named too.
 A file that is wrong is refused with its line or its place, and the command ends with 2.
 
 ## At rest
@@ -52,18 +56,18 @@ A file that is wrong is refused with its line or its place, and the command ends
 ```console
 $ updraft rest --roost examples/roost hall
 FEED     kW     LOAD  OPENS EARLY  LATE
-a        159.7  65 %  never        never
-b        159.7  65 %  never        never
+a        154.8  63 %  never        never
+b        154.8  63 %  never        never
 cooling  15.9
 ...
 RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid            42.5  27.8            27.8               t1/gpu1       72.9
-row1-1 to row1-4  11.5  23.3     100 %  34.8               n1/gpu1       57.1
-row2-1 to row2-4  11.5  22.3     98 %   34.1      12.0     n1/gpu1       56.4
-row3-1 to row3-4  11.5  22.8     98 %   34.6               n1/gpu1       56.9
-row4-1 to row4-4  11.5  22.8     96 %   34.9      12.1     n1/gpu1       57.2
-row5-1 to row5-4  11.5  22.6     97 %   34.4               n1/gpu1       56.8
-row6-1 to row6-4  11.5  22.8     95 %   34.9      12.0     n1/gpu1       57.3
+liquid            42.5  23.5            23.5               t1/gpu1       72.8
+row1-1 to row1-4  11.1  25.3     100 %  43.3               n5/gpu1       66.9
+row2-1 to row2-4  11.1  22.7     97 %   42.8      11.4     n2/gpu1       65.7
+row3-1 to row3-4  11.1  22.9     101 %  41.9               n5/gpu1       65.4
+row4-1 to row4-4  11.1  22.9     98 %   42.8      11.6     n5/gpu1       65.7
+row5-1 to row5-4  11.1  22.8     99 %   42.7               n5/gpu1       65.6
+row6-1 to row6-4  11.1  23.0     96 %   43.1      11.3     n5/gpu1       66.0
 ...
 ```
 
@@ -78,16 +82,16 @@ with nothing in the way: a door takes some of it. `never` means that the breaker
 $ updraft run --roost examples/roost hall examples/scenarios/lost-feed.yaml
 AT       WHAT            OF
 10s      > feed/off      a
-1m17.4s  breaker/opened  b
-1m17.4s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
+1m30.1s  breaker/opened  b
+1m30.1s  device/dark     liquid/t1, liquid/t2, liquid/t3 and 197 more
 ...
 ```
 
-A `>` marks what the scenario did. The rest followed: feed `b` had to carry all, its breaker opened after 67 seconds, and the hall
-went dark.
+A `>` marks what the scenario did. The rest followed: feed `b` had to carry all, its breaker opened after 80 seconds, and the
+hall went dark.
 
-**Do not believe the 67 seconds.** The curve was read off a figure that does not say from what load the breaker was tested, so
-there are two readings of it. The file goes by the early one. With `runsOn: late` the same breaker holds for nearly seven minutes.
+**Do not believe the 80 seconds.** The curve was read off a figure that does not say from what load the breaker was tested, so
+there are two readings of it. The file goes by the early one. With `runsOn: late` the same breaker holds for over eight minutes.
 A real one may open before the first or after the second. What holds under both is that it opens.
 
 In [lost-feed-shed.yaml](../examples/scenarios/lost-feed-shed.yaml) somebody takes three rows down to a tenth of their load, 20
@@ -101,7 +105,7 @@ AT   WHAT        OF
 ...
 FEED     kW  LOAD  OPENS EARLY  LATE
 a        dark
-b        227.3  93 %  never  never
+b        216.4  88 %  never  never
 ...
 ```
 
@@ -114,35 +118,31 @@ contained cold aisle of the rows 3 and 4, to help.
 
 ```console
 $ updraft run --roost examples/roost hall examples/scenarios/lost-air-handler.yaml
-AT     WHAT               OF
-1m     > airHandler/off   hall/unit-3
-1m7s   inlet/over-limit   row1-1/n1, row1-1/n2, row1-1/n3 and 29 more
-1m38s  inlet/over-limit   row6-1/n1, row6-1/n2, row6-1/n3 and 29 more
-1m59s  inlet/over-limit   row5-1/n1, row5-1/n2, row5-1/n3 and 29 more
-11m    > aisle/open       hall/cold-3
-11m1s  inlet/over-limit   row3-1/n1, row3-1/n2, row3-1/n3 and 29 more
-11m1s  inlet/under-limit  row5-1/n1, row5-1/n2, row5-1/n3 and 61 more
-11m2s  inlet/under-limit  row1-1/n1, row1-1/n2, row1-1/n3 and 29 more
-11m3s  inlet/over-limit   row4-1/n1, row4-1/n2, row4-1/n3 and 29 more
+AT     WHAT              OF
+1m     > airHandler/off  hall/unit-3
+11m    > aisle/open      hall/cold-3
+11m1s  inlet/over-limit  row3-1/n5, row3-1/n6, row3-1/n7 and 13 more
 ...
 RACK              kW    INLET C  FLOW   BEHIND C  DOOR kW  HOTTEST PART  C
-liquid            42.5  29.9            29.3               t1/gpu1       73.0
-row1-1 to row1-4  11.5  24.0     100 %  35.5               n1/gpu1       57.8
-row2-1 to row2-4  11.5  22.6     98 %   34.4      12.1     n1/gpu1       56.7
-row3-1 to row3-4  11.5  27.8     100 %  39.3               n1/gpu1       61.5
-row4-1 to row4-4  11.5  26.0     98 %   37.8      14.7     n1/gpu1       60.1
-row5-1 to row5-4  11.5  23.5     97 %   35.4               n1/gpu1       57.7
-row6-1 to row6-4  11.5  23.5     95 %   35.7      12.5     n1/gpu1       58.0
+liquid            42.5  24.4            24.3               t1/gpu1       72.9
+row1-1 to row1-4  11.1  26.6     100 %  43.6               n5/gpu1       67.6
+row2-1 to row2-4  11.1  22.8     97 %   42.9      11.4     n2/gpu1       65.8
+row3-1 to row3-4  11.1  28.6     100 %  44.5               n5/gpu1       68.9
+row4-1 to row4-4  11.1  24.1     97 %   43.3      11.8     n5/gpu1       66.4
+row5-1 to row5-4  11.1  23.1     97 %   43.2               n5/gpu1       66.2
+row6-1 to row6-4  11.1  23.4     95 %   43.6      11.4     n5/gpu1       66.7
 ...
 ```
 
 Do not plan by such times: a room that a run calls out of range has no answer at all, and in others they were off by
 many times against real rooms, see [the comparisons](math/room.md#compared-with-what-others-published).
 
-The open row 1 and the rows 5 and 6 pass the limit for their inlets, 25 C in this file, within a minute. Row 2 has doors and
-stays below it. The rows 3 and 4 take what air is left, as fans of a contained aisle pull on the floor. To open that aisle gives
-the others air back, and pushes the rows 3 and 4 over the limit. [When an air handler is lost](containment-and-doors.md) has more
-on what containment and doors do.
+No inlet passes its limit, 27 C in this file, while the cold aisle stays contained, as the fans of the servers follow their
+curves, draw less air than at full speed, and two units give enough. To open the aisle gives the others air back, and pushes
+the upper machines of row 3 over the limit. Row 1 is open all along, and its upper machines are the warmest before anything
+happens: what comes back over the row falls on the highest that stand there, and each also has a little of the heat of the one
+below it. [When an air handler is lost](containment-and-doors.md) has more on what containment and doors do, and
+[what containment does to the air](guides/aisles.md) tells of the pressures.
 
 ## The pumps are lost
 
@@ -171,20 +171,26 @@ given flow and temperature, another `loop`, or the `chillers` of its kind. The c
 
 ```console
 $ updraft run --roost examples/roost chain examples/scenarios/lost-chillers.yaml
-AT     WHAT               OF
-1m     > feed/off         mechanical
-1m     chiller/stopped    facility/1, facility/2
-3m     > feed/on          mechanical
-7m8s   inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
-8m     chiller/runs       facility/1, facility/2
-8m39s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
+AT      WHAT               OF
+1m      > feed/off         mechanical
+1m      chiller/stopped    facility/1, facility/2
+3m      > feed/on          mechanical
+6m6s    inlet/over-limit   r1/n2, r1/n3, r1/n4 and 21 more
+6m7s    inlet/over-limit   r1/n8, r2/n8, r3/n8, r4/n8
+8m      chiller/runs       facility/1, facility/2
+8m25s   inlet/over-limit   r1/n1, r2/n1, r3/n1, r4/n1
+9m59s   inlet/under-limit  r1/n1, r2/n1, r3/n1, r4/n1
+11m     chiller/full       facility/1, facility/2
+11m36s  inlet/under-limit  r1/n2, r1/n3, r1/n4 and 21 more
+11m38s  inlet/under-limit  r1/n8, r2/n8, r3/n8, r4/n8
 ...
 ```
 
 Two minutes without power are seven without cooling, as a chiller needs five to start again. The file has to say that number, and
-all hangs on it and on the volume of the water. The water warms from 12 to 26 C. The valve of the CDU holds the cold plates at
-their 32 C all the same, and the room gets warm. Then the chillers run flat out for minutes, at 45 kW where they drew 18 before,
-so a feed that was sized for the usual draw may open just then.
+all hangs on it and on the volume of the water. A chiller then takes three more minutes to come up to all that it can, by its
+`ramp`. The water warms from 12 to 24 C. The valve of the CDU holds the cold plates at their 32 C all the same, and the room gets
+warm. Then the chillers run flat out for minutes, at 45 kW where they drew 17 before, so a feed that was sized for the usual draw
+may open just then.
 
 ## The utility is lost
 
@@ -212,6 +218,7 @@ AT       WHAT              OF
 1m15s    transfer/other    board
 1m15.1s  ups/on-mains      critical
 4m15.1s  chiller/runs      facility/1, facility/2
+7m16s    chiller/full      facility/1, facility/2
 11m      > feed/on         utility
 21m      ups/on-battery    critical
 21m      transfer/back     board
@@ -219,11 +226,12 @@ AT       WHAT              OF
 21m      chiller/stopped   facility/1, facility/2
 21m0.1s  ups/on-mains      critical
 24m0.1s  chiller/runs      facility/1, facility/2
+27m1s    chiller/full      facility/1, facility/2
 ...
 ```
 
 The UPS carries the servers for the 15 s, and nobody notices. What takes longer is the chillers: they have no UPS, so they need
-three more minutes. The room draws 57 kW, but once they run, flat out for what has got warm, the generator has to give 82. **A
+three more minutes. The room draws 55 kW, but once they run, flat out for what has got warm, the generator has to give 76. **A
 generator that is sized for the usual draw may open its breaker just then.**
 
 Ten minutes after the utility is back the switch returns. It gives nothing for a tenth of a second, and that is enough to stop the
@@ -251,18 +259,20 @@ A cord that names the PDU gets a free outlet, from the bank with the most free o
 
 ```console
 $ updraft run --roost examples/roost pdus examples/scenarios/lost-pdu.yaml
-AT       WHAT            OF
-1m       > feed/off      r1-a
-3m27.8s  breaker/opened  r1-b/bank1, r1-b/bank2
-3m27.8s  device/dark     r1/n1, r1/n2, r1/n4 and 3 more
+AT      WHAT            OF
+1m      > feed/off      r1-a
+4m5.4s  breaker/opened  r1-b/bank2
+4m5.4s  device/dark     r1/n2, r1/n5, r1/n8
+4m8.9s  breaker/opened  r1-b/bank1
+4m8.9s  device/dark     r1/n1, r1/n4, r1/n7
 ...
 PDU   kW   BANKS             OUTLETS IN USE  SWITCHED OFF  AMPERES
 r1-a  0.0  dark, dark, dark  8 of 24                       L1 0.0, L2 0.0, L3 0.0
-r1-b  2.6  open, open, 78 %  8 of 24                       L1 12.3, L2 0.0, L3 12.3
+r1-b  2.5  open, open, 76 %  8 of 24                       L1 12.0, L2 0.0, L3 12.0
 ...
 ```
 
-Two banks of B have three servers each, and go to 1.17 of their rating. They open, and six servers go dark though B itself is
+Two banks of B have three servers each, and go to 1.14 of their rating. They open, and six servers go dark though B itself is
 well. The third bank has two servers and holds. The probe that was plugged into A reads nothing any more.
 
 All of a PDU is feeds, so `feed/off` of `r1-a` takes everything, of `r1-a/5` one outlet, and `breaker/close` of `r1-b/bank1`
@@ -314,12 +324,13 @@ air:
 A fan moves the air of the stream that has it in a stage. One that is in none only draws, and `updraft check` names it.
 
 `{at: 1m, do: supply/fail, of: r1/n1/psu1}` then puts the load on the other supply and its feed, and takes a fan away. The machine
-moves less air. If many do so in a contained aisle, the push in it changes as well, and with that the air of all others there.
+moves less air. If many do so in a contained aisle, the pressure in it changes as well, and with that the air of all others there.
 `supply/mend` undoes it. Without its feed such a fan stands too, and `fan/off` stops it alone, which the supply survives.
 
 ## Probes
 
-A probe reads one temperature, as those do that are plugged into a PDU. It names its place:
+A probe reads one temperature, pressure or flow, and a temperature if it does not say, as those do that are plugged into a PDU.
+It names its place:
 
 ```yaml
 probes:
@@ -330,10 +341,15 @@ probes:
 - **At a rack** it has a side (`front`, `rear`, or `door` for behind a cooled door), a rack unit `unit`, and an `offset` in
   millimetres from the middle of that unit: to the right, away from the rack, and up. Behind the rack it reads what the device
   at that height blows out, which the slots of a rack say.
-- **In front of a rack the height changes nothing**, and neither do the first two offsets anywhere. Updraft has one temperature
-  there, though the top of a real rack is often some degrees off. If you know by how much, say it with `error`.
-- **Elsewhere:** in a room, its floor or its ceiling, in an aisle, at an air handler, or in a loop.
-- **`lag`** is how long it takes to follow, and **`feed`** is the PDU without which it reads nothing.
+- **Height** counts by the layers of air of the hall. In front of a rack, in an aisle and in the open room a probe with a `unit`
+  reads the layer of that unit, and one without reads the mean. The first two offsets change nothing.
+- **Elsewhere:** in a room, its floor or its ceiling, in an aisle, at an air handler (`supply` or `return`), in a loop (also
+  `cooled`, what leaves its chillers or its exchanger), or at a `device` (`inlet` or `outlet`).
+- **`reads: pressure`** is in Pa against the open room: of a `floor` or `ceiling`, of an aisle, or of a rack, where it is the
+  pressure that its fans have with them or against them, and has no side.
+- **`reads: flow`** is in m3/s: at an air handler, at a device, or what an aisle is supplied with.
+- **`lag`** is how long it takes to follow, **`error`** how much it reads too much in the unit of what it reads, and **`feed`**
+  the PDU without which it reads nothing.
 
 A scenario may take one away (`probe/off`), or have it show the same for ever (`probe/stick`). `--series` has all of them.
 
@@ -518,6 +534,25 @@ a snapshot. Pass over what you do not know, and take any refusal as one.
 
 [The operator API](reference/operator-api.json) has every call, and [the limits](reference/bounds.md) say how much each takes.
 
+## Learn how it ended
+
+Updraft can tell a URL of yours how it ended: by itself, with an error, by a crash or without a word. It can also tell a
+Sentry of its errors, without their words. All is off unless a variable of the environment asks for it.
+
+| Variable | Holds |
+|---|---|
+| `UPDRAFT_TELL` | The URL that is told, `http://` only for a loopback address |
+| `UPDRAFT_TELL_TOKEN` | The bearer token for it, of 16 or more printable characters |
+| `UPDRAFT_TELL_CA` | A PEM file to trust for that URL, in place of what the system trusts |
+| `UPDRAFT_SENTRY_DSN` | The DSN of a Sentry |
+| `UPDRAFT_SENTRY_ENVIRONMENT` | `program` (also if not given), `lab` or `test` |
+| `UPDRAFT_PROFILES` | `yes`: Go's profiles at `/debug/pprof/` of the operator API, for its full token alone |
+
+Updraft takes them out of its environment, so no program that it starts gets them. With `UPDRAFT_TELL` or
+`UPDRAFT_SENTRY_DSN` it starts a second process of itself, which sends once the first has ended. To try it, send SIGQUIT.
+[libhootl's guide on watching](https://github.com/sineferro/libhootl/blob/main/docs/guides/watching.md) says what is sent, and
+what never is.
+
 ## Ask what hangs on what
 
 The service answers questions in GraphQL at `/v0/graphql`, by `POST` or `GET`. [The schema](reference/schema.graphql) has all
@@ -535,6 +570,9 @@ And who breathes from an aisle, how warm each gets its air, and on which feeds i
 
 An answer is of one moment, and `extensions.seq` is the number of the newest change in it. Follow the changes from there. A
 question that asks for too much is refused, by [the limits](reference/bounds.md). `--graphql=false` answers none.
+[Look at the air](guides/air.md) asks for what is needed to draw a room: pressures, layers and every path of its air.
+
+[Machines in other programs](guides/links.md) tells of a plant whose servers another program works out, by `--link`.
 
 ## Send it a plant
 
@@ -552,6 +590,97 @@ The same call changes the plant while it runs. What the new plant has in common 
 and the answer says what was kept, what is new, what is gone and what is something else now. With `"anew": true` all begins at
 rest. `step` beside `plant` is the longest step of the model, in seconds, in place of the plant's. The answer names the numbers
 that nobody states, as `check` does. A plant that is wrong is refused with `bad-plant` and its place, and changes nothing.
+
+## Manage its PDUs
+
+`updraft serve --manage FILE` answers for PDUs of the plant as their controllers would, by Redfish, by SNMP or by both. Each PDU
+has an address of its own. The plant `pdus` of the examples has two, and their kind names the table that shows them by SNMP. The
+file says which answer, and where. A name and an address may have ranges of the same length. `snmp:` turns SNMP on, and
+`accounts:` turns Redfish on; without them nothing is served.
+
+```yaml
+snmp: pdu-snmp.yaml                  # communities and users, mode 0600, beside this file if no path is given
+accounts: pdu-accounts               # who may log in to Redfish, mode 0600
+things:
+  "r1-a": {address: 127.0.0.1}
+  "r1-b": {address: 127.0.0.2}
+```
+
+`pdu-snmp.yaml` says who may ask, and who may write too:
+
+```yaml
+communities:
+  - {name: public}
+  - {name: private, write: true}
+users:
+  - {name: admin, auth: SHA-256, authPassword: change-this-one, privacy: AES-128, privacyPassword: and-this-one, write: true}
+```
+
+`pdu-accounts` has one `user:password:role` per line, the role `Administrator`, `Operator` or `ReadOnly`:
+
+    admin:change-this-one:Administrator
+
+    chmod 600 pdu-snmp.yaml pdu-accounts
+    updraft serve --roost examples/roost pdus --manage manage.yaml --manage-inventory pdus.json
+
+`pdus.json`, of mode 0600, says of each PDU where it answers, the certificate to trust and a login.
+
+### By Redfish
+
+A PDU is `PowerEquipment/RackPDUs/1` of the service at its address, on port 8443, always by TLS. Its certificate is made for the
+run unless the file has `cert: {file: pdus.pem, key: pdus.key}`. Take the one of the inventory, list the outlets with their state,
+switch outlet 5 of `r1-a` off and read it:
+
+    jq -r '.[0].certificate' pdus.json > r1-a.pem
+    pdu=https://127.0.0.1:8443/redfish/v1/PowerEquipment/RackPDUs/1
+    curl --cacert r1-a.pem -u admin:change-this-one "$pdu/Outlets?\$expand=." | jq '.Members[] | {Id, PowerState}'
+    curl --cacert r1-a.pem -u admin:change-this-one -H 'Content-Type: application/json' \
+      -d '{"PowerState":"Off"}' $pdu/Outlets/5/Actions/Outlet.PowerControl
+    curl --cacert r1-a.pem -u admin:change-this-one $pdu/Outlets/5
+
+`PowerState` is `On`, `Off` or `PowerCycle`: off now, and on after the delay of the kind, by the plant's time. A tripped bank is
+closed again by `{"PowerState":"On"}` to `Branches/{n}/Actions/Circuit.BreakerControl`. A kind that does not switch offers
+neither. The service has the mains, the banks as branches, the outlets, the PDU's power and a sensor for each reading and for
+each temperature probe plugged into it. Nothing can be changed by `PATCH`. What the plant does not know, such as energy or power
+factor, is left out.
+
+`PowerState` and `PowerEnabled` follow a switch at once, and what happens upstream of the outlet from the next step of the
+plant on. Readings are those of the last step.
+
+### By SNMP
+
+Outlet 5 of `r1-a` is read, switched off and read again with the programs of [net-snmp](http://www.net-snmp.org/). Column 3 of
+the table of outlets is their power and column 6 their command, each 1 for on and 2 for off:
+
+    snmpget -v2c -c public -On 127.0.0.1:1161 .1.3.6.1.4.1.32473.1.1.3.1.3.5
+    snmpset -v2c -c private -On 127.0.0.1:1161 .1.3.6.1.4.1.32473.1.1.3.1.6.5 i 2
+    snmpwalk -v2c -c public -On 127.0.0.1:1161 .1.3.6.1.4.1.32473.1.1.3.1.3
+    snmpget -v3 -u admin -l authPriv -a SHA-256 -A change-this-one -x AES -X and-this-one -On 127.0.0.1:1161 1.3.6.1.2.1.1.3.0
+
+A command is the act that an operator does, `POST /v0/feed/off` of `r1-a/5`, and is among the changes as that. The command of
+an outlet reads as what was asked for at once, and its power as what came of it from the next step on. A command of 3 cycles the
+power: off now, and on again the `cycleSeconds` of the PDU's kind later, in the plant's time, as by Redfish. A later command
+by SNMP or Redfish that switches the outlet, its bank or the whole PDU takes back the "on" that still waits. A `feed/on` or
+`feed/off` of the operator does not. One SET of several outlets switches all of them or none, and its error index says which one
+was refused. The outlets of a kind that is not `switched` refuse every command with `notWritable`.
+
+- **Addresses and ports.** The ports are 8443 and 1161 unless `ports: {redfish: N, snmp: N}` says others, for all or for one
+  entry; 443 and 161 need a right of the system. Linux has all of 127.0.0.0/8 without setup. updraft binds what it is told,
+  and makes no address.
+- **Who can reach it.** SNMP 2c sends its community in plain text, so an address that other computers reach needs `public: true`,
+  for either face.
+  Version 3 has SHA-1, SHA-256 and SHA-512, and AES-128, and not MD5 or DES. A user is answered at its own level only.
+- **A PDU without power** says nothing: it takes no TCP connection, and its Redfish sessions are gone. Its controller hangs
+  before its own breaker, so one whose breaker has tripped still answers, and one on a dead feed does not. With power back
+  it answers at once, its `sysUpTime` from then, by the plant's time, and its engine with more boots. After a restore of a
+  snapshot it counts from the start of the plant.
+- **A PDU with power that cannot be served by Redfish**, as when another program has its port, is tried again each second. The log
+  says so once, and once more when it is served.
+- **Another plant that is loaded** may lack a PDU of the file of `--manage`, or a table for one. That one says nothing from then
+  on, and the log says why.
+- **The table is invented.** No maker's MIB is copied, and 32473 is the number that RFC 5612 keeps for examples. Another can be
+  given: it is a file `snmp/NAME.yaml` of the roost, which a kind of PDU names by `manage: {snmp: NAME}`, and `roost check` holds
+  it. [This one](../examples/roost/snmp/strip.yaml) shows the form.
 
 ## From here
 

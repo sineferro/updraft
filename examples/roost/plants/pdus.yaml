@@ -10,6 +10,8 @@ kinds:
     strip:
       from: invented
       volts: 120
+      # What those who manage one are told of it, and the table that shows it by SNMP.
+      manage: {maker: Example, model: Strip-24, firmware: "1.0", switched: true, cycleSeconds: 5, snmp: strip}
       banks:
         - {breaker: bank, rating: 3300, outlets: 8, line: L1-L2}
         - {breaker: bank, rating: 3300, outlets: 8, line: L2-L3}

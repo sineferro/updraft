@@ -9,6 +9,7 @@ set -euo pipefail
 shopt -s inherit_errexit
 [[ $# == 2 ]] || { echo "usage: check-downstream.sh NAME DIR" >&2; exit 2; }
 updraft=$(cd "$(dirname "$0")/.." && pwd -P)
+[[ -z ${JSONDIR:-} ]] || { mkdir -p "$JSONDIR" && JSONDIR=$(cd "$JSONDIR" && pwd); }
 cd "$2"
 [[ $(GOWORK=off go list -m) == "github.com/sineferro/$1" ]] ||
   { echo "check-downstream.sh: $2 is no $1" >&2; exit 2; }
@@ -24,6 +25,7 @@ packages=$(go list -f '{{.ImportPath}} {{join .Imports " "}} {{join .TestImports
 [[ -n $packages ]] || { echo "check-downstream.sh: nothing in $1 imports updraft" >&2; exit 1; }
 # shellcheck disable=SC2086 # one word for each package
 go test -count=1 -timeout 10m -json $packages > "$work/ran" || failed=$?
+[[ -z ${JSONDIR:-} ]] || cp "$work/ran" "$JSONDIR/$1.json"
 jq -j '.Output // empty' "$work/ran" | grep -v -e '^=== ' -e '^ *--- PASS' -e '^PASS$' || true
 [[ -z ${failed-} ]] || exit "$failed"
 idle=$(jq -rs --arg all "$packages" '

@@ -9,7 +9,8 @@ import (
 )
 
 // Body is what warms and cools: a chip with its heat sink or cold plate, or a whole small device. It has one temperature, and its
-// sensor sits Within away from that, where the heat comes in. The zero value stores nothing: the heat of such a part goes into
+// sensor sits Within away from that, where the heat comes in. A part with a Die is two: the die, which the sensor reads, and the
+// sink, which is this body, Within apart. The zero value stores nothing: the heat of such a part goes into
 // the air around the device at once, and it is as warm as that air.
 type Body struct {
 	Stores float64 // J/K
@@ -60,6 +61,67 @@ func (b *Body) cooling(grip, seconds float64) cooling {
 		c.first, c.second = decay(float64((grip + b.ToAir) * c.degrees))
 	}
 	return c
+}
+
+// split tells whether a die and a sink each have a temperature of their own.
+func (p *Part) split() bool { return p.Die > 0 && p.Body.Within > 0 }
+
+// pair is a step of a die and the sink that it is on. The heat goes in at the die, and leaves from the sink.
+type pair struct {
+	between, die, sink float64 // W/K, and the J/K of both
+	// end and mean are by which the rates of die and sink at the start give what they have changed by at the end, and on the
+	// mean over the step.
+	end, mean [2][2]float64
+}
+
+// twoBodies solves both bodies together, which is exact at any length. The two rates at which they come to rest are never the
+// same, so each is taken on its own.
+func twoBodies(die, sink, within, out, seconds float64) pair {
+	p := pair{between: 1 / within, die: die, sink: sink}
+	up, down, away := p.between/die, p.between/sink, (p.between+out)/sink
+	apart := (up - away) / 2
+	both := float64(up * down)
+	half := math.Sqrt(float64(apart*apart) + both)
+	fast := (up+away)/2 + half
+	slow := float64(up*(out/sink)) / fast // by the product, as a difference would lose its digits
+	// half is more than apart, by this much and that. The smaller one is found by a product too.
+	far := half + math.Abs(apart)
+	less, more := both/far, far
+	if apart < 0 {
+		less, more = far, both/far
+	}
+	slowFirst, slowSecond := decay(float64(slow * seconds))
+	fastFirst, fastSecond := decay(float64(fast * seconds))
+	per := seconds / float64(2*half)
+	of := func(slow, fast float64) [2][2]float64 {
+		cross := float64((slow - fast) * per)
+		return [2][2]float64{
+			{float64((float64(slow*less) + float64(fast*more)) * per), float64(cross * up)},
+			{float64(cross * down), float64((float64(slow*more) + float64(fast*less)) * per)},
+		}
+	}
+	p.end, p.mean = of(slowFirst, fastFirst), of(slowSecond, fastSecond)
+	return p
+}
+
+// pairStep is step for a die and its sink. An endless one ends where one body would, with the die above it by its watts.
+func (c *cooling) pairStep(p *pair, within, die, sink, watts, stream, air float64) (toDie, toSink, intoStream,
+	intoAir float64) {
+	if !(c.degrees < math.Inf(1)) {
+		if c.grip+c.toAir == 0 && watts == 0 { // what the two hold stays, and they even out
+			at := (float64(p.die*die) + float64(p.sink*sink)) / (p.die + p.sink)
+			return at, at, 0, 0
+		}
+		toSink, intoStream, intoAir = c.step(sink, watts, stream, air)
+		return toSink + float64(within*watts), toSink, intoStream, intoAir
+	}
+	down := float64(p.between * (die - sink))
+	first := (watts - down) / p.die
+	second := (down - float64(c.grip*(sink-stream)) - float64(c.toAir*(sink-air))) / p.sink
+	toDie = die + float64(p.end[0][0]*first) + float64(p.end[0][1]*second)
+	toSink = sink + float64(p.end[1][0]*first) + float64(p.end[1][1]*second)
+	mean := sink + float64(p.mean[1][0]*first) + float64(p.mean[1][1]*second)
+	return toDie, toSink, float64(c.grip * (mean - stream)), float64(c.toAir * (mean - air))
 }
 
 // step returns the temperature of a body after the step, and the means of the watts that went into its stream and into the air

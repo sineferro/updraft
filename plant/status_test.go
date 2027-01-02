@@ -196,3 +196,54 @@ func TestFarTooHot(t *testing.T) {
 	}
 	step(t, m, s, 5) // which fails the test if it is refused
 }
+
+// A closed hot aisle whose air handlers take less than its servers give is above the room in pressure: hot air comes back past
+// the servers, and through one that stands.
+func TestTheStatusTellsPressures(t *testing.T) {
+	const leak = 0.016
+	p := aHall(1, "hot", "")
+	change(p.Rooms, "hall", func(r *Room) { r.Ceiling = &Plenum{Volume: 100, Leak: 0.1} })
+	m := model(t, p)
+	s, _ := rest(t, m)
+	for _, c := range []struct {
+		name      string
+		speed     float64
+		backwards bool
+	}{{"drawn enough", 1, false}, {"drawn too little", 0.2, true}} {
+		status := atRest(t, m, act(t, m, s, Act{Do: AirHandlerSpeed, Of: "hall/crah1", To: &c.speed},
+			Act{Do: FanSpeed, Of: "r1-1/n1", To: new(0.0)}))
+		hall, rack := status.Rooms["hall"], status.Racks["r1-1"]
+		if hall.FloorPressure == nil || hall.CeilingPressure == nil || !(*hall.FloorPressure > 0) {
+			t.Fatalf("%s: the plenums are at %v and %v", c.name, hall.FloorPressure, hall.CeilingPressure)
+		}
+		// Too little drawn: the hot aisle is above the room. Enough drawn: the units pull it and its ceiling below it.
+		if under := hall.Aisles["h1"].Pressure > 0; under != c.backwards || (*hall.CeilingPressure > 0) != c.backwards {
+			t.Errorf("%s: the hot aisle is at %v Pa, its ceiling at %v", c.name,
+				hall.Aisles["h1"].Pressure, *hall.CeilingPressure)
+		}
+		near(t, c.name+": the drop", rack.Drop, hall.Aisles["c1"].Pressure-hall.Aisles["h1"].Pressure, 1e-12)
+		near(t, c.name+": past the devices", rack.Leaks, math.Copysign(leak*math.Sqrt(math.Abs(rack.Drop)), rack.Drop), 1e-9)
+		if (rack.Drop < 0) != c.backwards || status.Devices["r1-1/n1"].Backwards != c.backwards ||
+			status.Devices["r1-1/n2"].Backwards {
+			t.Errorf("%s: the drop is %v, n1 backwards %v, n2 %v", c.name, rack.Drop, status.Devices["r1-1/n1"].Backwards,
+				status.Devices["r1-1/n2"].Backwards)
+		}
+	}
+	open := aHall(1, "", "")
+	change(open.Rooms, "hall", func(r *Room) { r.Floor = nil })
+	m = model(t, open)
+	s, _ = rest(t, m)
+	if hall := atRest(t, m, s).Rooms["hall"]; hall.FloorPressure != nil || hall.CeilingPressure != nil {
+		t.Errorf("without plenums they are at %v and %v", hall.FloorPressure, hall.CeilingPressure)
+	}
+}
+
+// atRest returns the status of the rest from a state.
+func atRest(t *testing.T, m *Model, s State) Status {
+	t.Helper()
+	s, out, err := m.Rest(s, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return statusOf(t, m, s, out)
+}

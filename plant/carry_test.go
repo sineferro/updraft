@@ -62,6 +62,7 @@ func TestAPlantThatIsTheSameTakesTheState(t *testing.T) {
 func TestAChangedPlantGoesOn(t *testing.T) {
 	m := model(t, lived())
 	s := running(t, m)
+	s.Rooms[0].Gave[0] = 7 // its aisle stands open, and now because it gave way
 
 	changed := lived()
 	changed.Feeds["a0"] = Feed{On: "1-main"}
@@ -91,7 +92,7 @@ func TestAChangedPlantGoesOn(t *testing.T) {
 	if asJSON(t, room.AirHandlers) != asJSON(t, []AirHandlerState{fresh.AirHandlers[0], old.AirHandlers[0], old.AirHandlers[1]}) {
 		t.Errorf("the air handlers are %+v", room.AirHandlers)
 	}
-	if !room.Opened[0] || room.Air.Room != old.Air.Room || room.Air.Aisles[0] != old.Air.Aisles[0] {
+	if !room.Opened[0] || room.Gave[0] != 7 || room.Air.Room != old.Air.Room || room.Air.Aisles[0] != old.Air.Aisles[0] {
 		t.Errorf("the hall is %+v, and was %+v", room, old)
 	}
 	if d := slices.Index(next.Names().Rooms[0].Racks, Named{Name: "r1-1", Is: "true"}); d < 0 || !room.Doors[d].Open {
@@ -119,6 +120,39 @@ func TestAChangedPlantGoesOn(t *testing.T) {
 	if c.Whole || len(c.New) != 4 || len(c.Gone) != 11 || len(c.Other) != 0 || slices.Contains(c.Kept, "feed a0") ||
 		!slices.Contains(c.Kept, "loop cdu") {
 		t.Errorf("it tells %+v", c)
+	}
+}
+
+// The fan of a unit runs out and its coil stays as warm as it was, though a unit before it is new.
+func TestAUnitKeepsItsFanAndItsCoil(t *testing.T) {
+	with := func(more ...string) Plant {
+		p := lived()
+		kind := p.Kinds.AirHandlers["crah"]
+		kind.Stores, kind.Ramp = new(5e5), new(30.)
+		p.Kinds.AirHandlers["crah"] = kind
+		for _, name := range more {
+			p.Rooms["hall"].AirHandlers[name] = AirHandler{Kind: "crah", Set: 20, Feed: "1-main",
+				Water: &Water{Temperature: 8, Flow: 600}}
+		}
+		return p
+	}
+	m := model(t, with())
+	s, _ := rest(t, m)
+	s, _ = step(t, m, act(t, m, s, Act{Do: AirHandlerOff, Of: "hall/crah2"}), 10)
+	was := s.Rooms[0].Air
+	if !(was.Speeds[1] > 0 && was.Speeds[1] < was.Speeds[0]) || was.Metal[0] == was.Metal[1] {
+		t.Fatalf("crah2 does not run out: %+v", was)
+	}
+	_, at, got, c := carried(t, m, s, with("crah0"))
+	is, fresh := got.Rooms[0].Air, at.Rooms[0].Air
+	if want := slices.Concat(fresh.Speeds[:1], was.Speeds); !slices.Equal(is.Speeds, want) {
+		t.Errorf("the fans turn at %v, not %v", is.Speeds, want)
+	}
+	if want := slices.Concat(fresh.Metal[:1], was.Metal); !slices.Equal(is.Metal, want) {
+		t.Errorf("the coils are at %v, not %v", is.Metal, want)
+	}
+	if len(c.Other) != 0 || is.Room != was.Room {
+		t.Errorf("the room is at %v, not %v, and it tells %+v", is.Room, was.Room, c)
 	}
 }
 

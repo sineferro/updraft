@@ -1,0 +1,9 @@
+apiVersion: roost/v1
+kind: ControllerSet
+captures: [{machine: gpu-server}]
+stated:
+  - {at: "/redfish/v1/Systems/1#/PowerState", source: host.power}
+  - {at: "/redfish/v1/Chassis/1/Sensors/Inlet_Temp#/Reading", source: "q:chassis.inlet"}
+  - {at: "/redfish/v1/Chassis/1/Sensors/GPU1_Temp#/Reading", source: "q:gpu1.temp0"}
+  - {at: "/redfish/v1/Chassis/1/Sensors/Fan1#/Reading", source: "q:fan1.speed"}
+  - {at: "/redfish/v1/Chassis/1/Sensors/Total_Power#/Reading", source: "q:chassis.draw"}

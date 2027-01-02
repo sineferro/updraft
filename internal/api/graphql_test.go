@@ -22,6 +22,7 @@ import (
 	"github.com/sineferro/updraft/internal/host"
 	"github.com/sineferro/updraft/plant"
 	"github.com/sineferro/updraft/plant/fromroost"
+	"github.com/sineferro/updraft/plantapi"
 )
 
 type answerOf struct {
@@ -213,9 +214,47 @@ func TestGraphQLEdges(t *testing.T) {
 	}
 }
 
+// An aisle says in a question why it stands open, as the status does.
+func TestGraphQLAnOpenAisle(t *testing.T) {
+	h, ask := serving(t, example(t, "hall"), true)
+	said := func() string {
+		t.Helper()
+		_, got := ask(http.MethodPost, `{hot: aisle(name: "hall/hot-5") {opened {by pressure}}
+			cold: aisle(name: "hall/cold-3") {opened {by pressure}}}`)
+		text, err := json.Marshal(got.Data)
+		if err != nil || len(got.Errors) != 0 {
+			t.Fatal(err, got.Errors)
+		}
+		return string(text)
+	}
+	if got, want := said(), `{"cold":{"opened":null},"hot":{"opened":null}}`; got != want {
+		t.Errorf("shut they say %s", got)
+	}
+	if _, err := h.Do(plantapi.Act{Do: "aisle/open", Of: "hall/cold-3"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Do(plantapi.Act{Do: "fan/speed", Of: "row{5..6}-{1..4}/n{1..8}", To: new(1.0)}); err != nil {
+		t.Fatal(err)
+	}
+	for range 5 {
+		if _, err := h.Step(plantapi.Step{Number: h.Status().Step + 1, Seconds: 1}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got struct {
+		Hot, Cold struct{ Opened plant.Opening }
+	}
+	if err := json.Unmarshal([]byte(said()), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Cold.Opened != (plant.Opening{By: "act"}) || got.Hot.Opened.By != "burst" || !(got.Hot.Opened.Pressure > 4) {
+		t.Errorf("they say %+v", got)
+	}
+}
+
 // Every field of the schema has a value that can be given, on the plants that have one of each kind.
 func TestGraphQLAllFields(t *testing.T) {
-	for _, name := range []string{"chain", "generator", "pdus", "power"} {
+	for _, name := range []string{"chain", "generator", "gpu", "pdus", "power"} {
 		_, ask := serving(t, example(t, name), true)
 		status, got := ask(http.MethodPost, everything)
 		if status != 200 || len(got.Errors) != 0 {
@@ -225,16 +264,22 @@ func TestGraphQLAllFields(t *testing.T) {
 }
 
 const everything = `{
-	rooms {name temperature aisles {name} airHandlers {name flow supply return watts} racks {name behind out door} devices {name}}
-	aisles: rooms {aisles {hot temperature push}}
+	rooms {name temperature floorPressure ceilingPressure layers {number from to temperature}
+		flows {from to kind layer flow temperature}
+		probes {name at side ru reads temperature pressure flow}
+		aisles {name opened {by pressure} layers {number from to temperature}} airHandlers {name flow supply return watts speed}
+		racks {name behind out door drop leaks layers {number inlet takes hotShare behind out gives}} devices {name}}
+	probes {name at side ru reads temperature pressure flow}
+	aisles: rooms {aisles {hot temperature pressure}}
 	feeds {name live watts off on {name} other {name} feeds {name} doors {name}
 		chillers {number runs live feed {name} loop {name}}
 		breaker {open load opensEarly opensLate} ups {gives} generator {runs} pdu {name}}
-	devices {name live watts inlet room {name} rack {name}}
+	devices {name live watts inlet outlet speed backwards room {name} rack {name} link {state why at scale}}
 	pdus {name feed {name pdu {name}} outlets {number on live watts of pdu {name}}}
 	upses {feed {name} gives onBattery charge bridges}
 	generators {feed {name} runs starts}
-	loops {name supply return flow watts set cooledBy {name} cools {name} pumps {runs live} chillers {number} airHandlers {name}}
+	loops {name supply return flow watts set cooled cooledBy {name} cools {name} pumps {runs live} chillers {number up}
+		airHandlers {name}}
 }`
 
 // The questions that the guide puts are answered.

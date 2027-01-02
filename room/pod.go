@@ -23,52 +23,107 @@ type Port struct {
 	Push     float64 `json:"push"`     // of its aisle, Pa
 	Inner    float64 `json:"inner"`    // Pa/(m3/s). 0, as Square, while the aisle is open to the room
 	Square   float64 `json:"square"`   // Pa/(m3/s)2
-	Out      float64 `json:"out"`      // m3/s that go into the room. What is more than Supplied has come from it
-	Above    float64 `json:"above"`    // W into the room, over air of the temperature Room
-	Room     float64 `json:"room"`     // C that the pod reckoned with
-	Floor    float64 `json:"floor"`    // the same
-	Aisle    float64 `json:"aisle"`    // C, of what goes back into the floor if any does
+	Floor    float64 `json:"floor"`    // C that the pod reckoned with
+	Aisle    float64 `json:"aisle"`    // C of its bottom layer, of what goes back into the floor if any does
+	Room     Beside  `json:"room"`     // what it does to the open room
 	// What it does to the aisles that it shares.
 	Shared []Beside `json:"shared,omitempty"`
 }
 
-// Beside is what a pod does to an aisle that it shares.
+// Beside is what a pod does to the open room, or to an aisle that it shares. Its lists are by layer, from the bottom up.
 type Beside struct {
-	In          float64 `json:"in"`          // m3/s that come into it
-	Above       float64 `json:"above"`       // W that come with that, over air of the temperature Temperature
-	Temperature float64 `json:"temperature"` // C that the pod reckoned with
-	Takes       float64 `json:"takes"`       // m3/s that it takes out
-	Breathes    float64 `json:"breathes"`    // m3/s that its machines take in at this aisle, some of it round the rack
+	In          []float64 `json:"in"`                 // m3/s that come into it
+	Above       []float64 `json:"above"`              // W that come with that, over air of the temperature Temperature
+	Temperature []float64 `json:"temperature"`        // C that the pod reckoned with
+	Takes       []float64 `json:"takes"`              // m3/s that it takes out
+	Still       []float64 `json:"still"`              // m3/s of In that still air changes, which carries none through
+	Breathes    float64   `json:"breathes,omitempty"` // m3/s that its machines take in at this aisle, some of it round the rack
 }
 
 // Shared is what an aisle that a pod shares is like.
 type Shared struct {
-	Temperature float64 `json:"temperature"` // C
-	Enough      float64 `json:"enough"`      // what the floor supplies to it as a part of what machines breathe there
+	Temperature []float64 `json:"temperature"` // C, by layer
+	Enough      float64   `json:"enough"`      // what the floor supplies to it as a part of what machines breathe there
 }
 
 // Reply is what a hall is like for a pod.
 type Reply struct {
-	FloorPush float64 `json:"floorPush"` // Pa
-	Floor     float64 `json:"floor"`     // C. That of the room where there is no floor
-	Room      float64 `json:"room"`      // C
-	Took      float64 `json:"took"`      // W, the net heat that the hall reckoned to have from the pod
+	FloorPush float64   `json:"floorPush"` // Pa
+	Floor     float64   `json:"floor"`     // C. That of the bottom of the room where there is no floor
+	Room      []float64 `json:"room"`      // C, by layer
+	Took      float64   `json:"took"`      // W, the net heat that the hall reckoned to have from the pod
 	// The aisles that the pod shares.
 	Shared []Shared `json:"shared,omitempty"`
 }
 
-// Gives is the net heat that a pod gives its hall, W: of what Took is to be.
-func (p Port) Gives() float64 {
-	from := p.Aisle
+// from is the temperature of the air that a pod has through its tiles, or gives back to them, with that of the floor.
+func (p Port) from(floor float64) float64 {
 	if p.Supplied > 0 {
-		from = p.Floor
+		return floor
 	}
+	return p.Aisle
+}
+
+// Gives is the net heat that a pod gives its hall, W: of what Took is to be. The air through the tiles is reckoned at the
+// bottom layer of the room, and what goes from there to another layer or a shared aisle, or comes from it, at that one.
+func (p Port) Gives() float64 {
 	const k = edge.AirPerDegree
-	heat := p.Above + float64(float64(k*p.Supplied)*(p.Room-from))
-	for _, b := range p.Shared { // what it takes there comes back into the room, or the other way round
-		heat += b.Above + float64(float64(k*(b.In-b.Takes))*(b.Temperature-p.Room))
+	bottom := p.Room.Temperature[0]
+	heat := p.Room.Above[0] + float64(float64(k*p.Supplied)*(bottom-p.from(p.Floor)))
+	add := func(b Beside, l int) {
+		heat += b.Above[l] + float64(float64(k*(b.In[l]-b.Takes[l]))*(b.Temperature[l]-bottom))
+	}
+	for l := 1; l < len(p.Room.In); l++ {
+		add(p.Room, l)
+	}
+	for _, b := range p.Shared {
+		for l := range b.In {
+			add(b, l)
+		}
 	}
 	return heat
+}
+
+// Warmed returns the port with some more heat for the room, W, in all layers alike. Nothing that is given is changed.
+func (p Port) Warmed(watts float64) Port {
+	p.Room.Above = slices.Clone(p.Room.Above)
+	for l := range p.Room.Above {
+		p.Room.Above[l] += watts / float64(len(p.Room.Above))
+	}
+	return p
+}
+
+// supplying returns the port with another flow through the tiles than the pod reckoned with. The difference goes to the room:
+// over the top of an open aisle, and through the gaps of a closed one at any height.
+func (p Port) supplying(supplied float64) Port {
+	const k = edge.AirPerDegree
+	more, from := supplied-p.Supplied, p.Floor
+	if supplied < 0 {
+		from = p.Aisle
+	}
+	p.Supplied = supplied
+	room := p.Room
+	room.In, room.Takes, room.Above = slices.Clone(room.In), slices.Clone(room.Takes), slices.Clone(room.Above)
+	n := len(room.In)
+	for l := range n {
+		d := more / float64(n)
+		if p.Inner == 0 && p.Square == 0 {
+			if l < n-1 {
+				continue
+			}
+			d = more
+		}
+		if room.In[l] += d; room.In[l] < 0 {
+			room.Takes[l] -= room.In[l]
+			room.In[l] = 0
+		}
+		room.Above[l] += float64(float64(k*d) * (from - room.Temperature[l]))
+	}
+	if n == 1 { // a hall of one layer counts no less as coming into its room than comes through the tiles
+		room.In[0] = max(room.In[0], supplied)
+	}
+	p.Room = room
+	return p
 }
 
 // takes returns what a pod takes from a floor of some push, and how fast that rises: the tiles pass Opening sqrt(push - that of
@@ -96,51 +151,58 @@ func (p Port) flowsAs(o Port) bool {
 		p.Square == o.Square
 }
 
-// ports brings in what the pods do, and returns for each the flow into the room and the heat over air of its temperature.
+// ports brings in what the pods do, and returns each with the flow through its tiles that the hall found.
 func (m *Model) ports(b *balance, in Input, f *flows) []Port {
 	const k = edge.AirPerDegree
 	all := make([]Port, len(in.Ports))
 	for i, p := range in.Ports {
-		more, from := f.ports[i]-p.Supplied, p.Floor
-		if f.ports[i] < 0 {
-			from = p.Aisle
-		}
-		p.Supplied = f.ports[i]
-		p.Above += float64(float64(k*more) * (from - p.Room))
-		p.Out = max(p.Out+more, p.Supplied, 0)
+		p = p.supplying(f.ports[i])
 		if m.spec.Floor != nil {
-			b.gains[floor] -= p.Supplied
+			b.gains[m.floor] -= p.Supplied
 			if back := -p.Supplied; back > 0 {
-				b.lines[floor][floor] += float64(back * k)
-				b.heat[floor] += float64(float64(back*k) * p.Aisle)
+				b.lines[m.floor][m.floor] += float64(back * k)
+				b.heat[m.floor] += float64(float64(back*k) * p.Aisle)
 			}
 		}
-		b.lines[open][open] += float64(k * p.Out)
-		b.heat[open] += float64(float64(k*p.Out)*p.Room) + p.Above
+		m.beside(b, Open, p.Room)
 		for n, its := range p.Shared {
-			at := zone(in.Shares[i][n])
-			b.lines[at][at] += float64(k * its.In)
-			b.heat[at] += float64(float64(k*its.In)*its.Temperature) + its.Above
-			b.gains[at] += its.In - its.Takes
+			m.beside(b, in.Shares[i][n], its)
 		}
 		all[i] = p
 	}
 	return all
 }
 
-// took is the net heat that a hall has from a pod, with the temperatures at the end of the step. aisles are those of a room, and
-// shares has which of them the pod shares.
-func (p Port) took(room, floor float64, aisles []float64, shares []int) float64 {
+// beside brings in what a pod does to the room, or to an aisle.
+func (m *Model) beside(b *balance, aisle int, its Beside) {
 	const k = edge.AirPerDegree
-	from := p.Aisle
-	if p.Supplied > 0 {
-		from = floor
+	for l := range m.layers {
+		at := m.zone(aisle, l)
+		b.lines[at][at] += float64(k * its.In[l])
+		b.heat[at] += float64(float64(k*its.In[l])*its.Temperature[l]) + its.Above[l]
+		b.gains[at] += its.In[l] - its.Takes[l]
+		b.still[at] += float64(k * its.Still[l])
 	}
-	heat := p.Above + float64(float64(k*p.Out)*p.Room) - float64(float64(k*(p.Out-p.Supplied))*room) -
-		float64(float64(k*p.Supplied)*from)
-	for n, b := range p.Shared {
-		heat += b.Above + float64(float64(k*b.In)*b.Temperature) - float64(float64(k*b.Takes)*aisles[shares[n]]) -
-			float64(float64(k*(b.In-b.Takes))*room)
+}
+
+// took is the net heat that a hall has from a pod, reckoned as Gives is, with the temperatures at the end of the step. room and
+// aisles are those of the hall, by layer, and shares has which aisles the pod shares.
+func (p Port) took(room []float64, floor float64, aisles []float64, shares []int) float64 {
+	const k = edge.AirPerDegree
+	its, n := p.Room, len(room)
+	heat := its.Above[0] + float64(float64(k*its.In[0])*its.Temperature[0]) - float64(float64(k*(its.In[0]-p.Supplied))*room[0]) -
+		float64(float64(k*p.Supplied)*p.from(floor))
+	add := func(b Beside, l int, at float64) {
+		heat += b.Above[l] + float64(float64(k*b.In[l])*b.Temperature[l]) - float64(float64(k*b.Takes[l])*at) -
+			float64(float64(k*(b.In[l]-b.Takes[l]))*room[0])
+	}
+	for l := 1; l < n; l++ {
+		add(its, l, room[l])
+	}
+	for i, b := range p.Shared {
+		for l := range n {
+			add(b, l, aisles[shares[i]*n+l])
+		}
 	}
 	return heat
 }
@@ -182,17 +244,21 @@ func NewPod(spec Spec, shared []int) (*Pod, error) {
 }
 
 // Step is StepOn for a pod, by what its hall said, and says what the pod does to that. Nothing that is given is changed, so a
-// step may be tried again with another reply.
+// step may be tried again with another reply. The reply has to be one that the pod knows.
 func (p *Pod) Step(s State, in Input, hall Reply, last *Flows, seconds float64) (State, Output, Port) {
-	s.Room, s.Floor, in.floorPush = hall.Room, hall.Floor, hall.FloorPush
+	n := p.m.layers
+	s.Room, s.Floor, in.floorPush = hall.Room[0], hall.Floor, hall.FloorPush
+	if n > 1 {
+		s.Above = slices.Clone(hall.Room[1:])
+	}
 	s.Aisles, in.shared = slices.Clone(s.Aisles), hall.Shared
-	for n, a := range p.m.shared {
-		s.Aisles[a] = hall.Shared[n].Temperature
+	for i, a := range p.m.shared {
+		copy(s.Aisles[a*n:(a+1)*n], hall.Shared[i].Temperature)
 	}
 	next, out := p.m.StepOn(s, in, last, seconds)
-	port := Port{Out: out.gives[0].In, Above: out.gives[0].Above, Room: hall.Room, Floor: hall.Floor, Aisle: hall.Room}
-	for _, gives := range out.gives[1:] {
-		port.Shared = append(port.Shared, gives.Beside)
+	port := Port{Room: out.gives[0], Floor: hall.Floor, Aisle: hall.Room[0], Shared: out.gives[1:]}
+	if len(port.Shared) == 0 {
+		port.Shared = nil
 	}
 	if !p.cold {
 		return next, out, port
@@ -209,6 +275,23 @@ func (p *Pod) Step(s State, in Input, hall Reply, last *Flows, seconds float64) 
 		}
 	}
 	return next, out, port
+}
+
+// Knows tells whether a reply has the lists of this pod: a temperature for each layer of the room, and of each aisle that it
+// shares.
+func (p *Pod) Knows(hall Reply) bool {
+	n := p.m.layers
+	return len(hall.Room) == n && len(hall.Shared) == len(p.m.shared) &&
+		!slices.ContainsFunc(hall.Shared, func(s Shared) bool { return len(s.Temperature) != n })
+}
+
+// Makes tells whether a port has the lists of this pod.
+func (p *Pod) Makes(port Port) bool {
+	other := func(b Beside) bool {
+		n := p.m.layers
+		return len(b.In) != n || len(b.Above) != n || len(b.Temperature) != n || len(b.Takes) != n || len(b.Still) != n
+	}
+	return len(port.Shared) == len(p.m.shared) && !other(port.Room) && !slices.ContainsFunc(port.Shared, other)
 }
 
 // leaves returns what leaves a closed aisle at a push, to its racks and through its gaps, and how fast that rises.
@@ -238,39 +321,49 @@ func bent(flow, push, rises, alone float64) (inner, square float64) {
 	return inner, square
 }
 
-// given is what the line of a zone in a balance says that a pod gives to it, which is the hall's: how much air comes into it, and
-// the heat over air of its temperature. It is taken before the line is fixed, and ends once the temperatures of the other zones
-// are known.
+// given is what the lines of a place in a balance say that a pod gives to it, which is the hall's. It is taken before the
+// lines are fixed, and ends once the temperatures of the other zones are known.
 type given struct {
 	Beside
-	zone int
-	line []float64
-	heat float64
+	zones []int
+	lines [][]float64
+	heat  []float64
 }
 
 // fix has the zones of a hall keep the temperatures that a pod was told. What it gives is that of the room, and of the aisles
 // that it shares.
 func (m *Model) fix(b *balance, before []float64) []given {
-	zones := []int{open}
-	for _, a := range m.shared {
-		zones = append(zones, zone(a))
+	places := append([]int{Open}, m.shared...)
+	all, fixed := make([]given, len(places)), []int{m.floor}
+	n := m.layers
+	for i, place := range places {
+		cells := make([]float64, 6*n)
+		g := &all[i]
+		g.Beside = Beside{In: cells[:n:n], Above: cells[n : 2*n : 2*n], Temperature: cells[2*n : 3*n : 3*n],
+			Takes: cells[3*n : 4*n : 4*n], Still: cells[4*n : 5*n : 5*n]}
+		g.heat = cells[5*n:]
+		for l := range n {
+			z := m.zone(place, l)
+			g.zones, g.lines, g.heat[l] = append(g.zones, z), append(g.lines, slices.Clone(b.lines[z])), b.heat[z]
+			g.In[l] = b.lines[z][z] / edge.AirPerDegree
+			g.Takes[l] = g.In[l] - b.gains[z]
+			g.Still[l] = b.still[z] / edge.AirPerDegree
+		}
+		fixed = append(fixed, g.zones...)
 	}
-	all := make([]given, len(zones))
-	for n, z := range zones {
-		all[n] = given{zone: z, line: slices.Clone(b.lines[z]), heat: b.heat[z]}
-		all[n].In = b.lines[z][z] / edge.AirPerDegree
-		all[n].Takes = all[n].In - b.gains[z]
-	}
-	for _, z := range append(zones, floor) {
+	for _, z := range fixed {
 		clear(b.lines[z])
 		b.lines[z][z], b.heat[z] = 1, before[z]
 	}
 	return all
 }
 
-func (g *given) settle(now []float64) {
-	g.Temperature, g.Above = now[g.zone], g.heat
-	for zone, by := range g.line {
-		g.Above -= float64(by * now[zone])
+func (g *given) settle(now []float64) Beside {
+	for l, z := range g.zones {
+		g.Temperature[l], g.Above[l] = now[z], g.heat[l]
+		for zone, by := range g.lines[l] {
+			g.Above[l] -= float64(by * now[zone])
+		}
 	}
+	return g.Beside
 }

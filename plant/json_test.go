@@ -62,7 +62,7 @@ func TestExamplesReadBack(t *testing.T) {
 		}
 		return b
 	}
-	for _, name := range []string{"chain", "generator", "hall", "levels", "pdus", "power"} {
+	for _, name := range []string{"chain", "generator", "gpu", "hall", "levels", "pdus", "power"} {
 		resolved, err := r.Plant(name, nil)
 		if err != nil {
 			t.Fatal(err)

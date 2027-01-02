@@ -49,8 +49,9 @@ func TestAUPSBridgesUntilTheGeneratorRuns(t *testing.T) {
 		if slices.ContainsFunc(events, func(e Event) bool { return e.What == DeviceDark }) {
 			t.Error("the UPS did not bridge it")
 		}
-		for _, want := range []Event{{0, UPSOnBattery, "ups"}, {3, GeneratorStarts, "gen"}, {15, GeneratorRuns, "gen"},
-			{15, TransferOther, "main"}, {15.5, UPSOnMains, "ups"}, {100, TransferBack, "main"}, {100, GeneratorStops, "gen"}} {
+		for _, want := range []Event{{0, UPSOnBattery, "ups", 0}, {3, GeneratorStarts, "gen", 0}, {15, GeneratorRuns, "gen", 0},
+			{15, TransferOther, "main", 0}, {15.5, UPSOnMains, "ups", 0}, {100, TransferBack, "main", 0},
+			{100, GeneratorStops, "gen", 0}} {
 			if times(events, want.What) == 0 {
 				t.Fatalf("no %s in %v", want.What, events)
 			}
