@@ -33,9 +33,7 @@ func exchanger(e layoutfile.Exchanger, flow float64) plant.Exchanger {
 func airHandlerKind(v plantfile.AirHandlerKind) plant.AirHandlerKind {
 	to := plant.AirHandlerKind{Origin: origin(v.From), Flow: airflow(v.Flow), Standing: airflow(v.Standing), Fan: v.Fan,
 		Coil: exchanger(v.Coil, airflow(v.Coil.Flow)), Passes: v.Passes, Ramp: new(v.Ramp)}
-	if v.Stores != 0 { // else plant.New works it out, by the equations of the coil
-		to.Stores = new(v.Stores)
-	}
+	to.Stores = new(v.Stores)
 	return to
 }
 

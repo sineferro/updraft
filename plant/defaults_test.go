@@ -59,7 +59,7 @@ func TestCommentsNameWhatIsFilledIn(t *testing.T) {
 		"Loop.Held":              {"Loop.Held", "The full speed if it is left out"},
 		"Supply.Efficiency":      {"Supply.Efficiency", "No loss if it is left out"},
 		"Structure.Stores":       {"Room.Structure", "Nothing if it is left out"},
-		"AirHandlerKind.Stores":  {"AirHandlerKind.Stores", "If it is left out, 15 s of"},
+		"AirHandlerKind.Stores":  {"AirHandlerKind.Stores", "If it is left out, 60 s of"},
 	}
 	said := regexp.MustCompile(`(?:^|[ ,])([0-9.]+)(?: for air and ([0-9.]+) for coolant)? if it is left out`)
 	met := map[string]bool{}

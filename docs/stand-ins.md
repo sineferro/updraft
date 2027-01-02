@@ -83,7 +83,7 @@ has shown what it does, updraft assumes something. This page lists that for what
 | What air handlers do against a pressure | They move a fixed flow up to a pressure, and share a plenum evenly |
 | The coil of an air handler that stores heat | One temperature for its metal and water. Its valve acts at once, and is shut while no air goes forward |
 | How the fan of an air handler runs up and down | In a straight line, by the `ramp` that it has, 30 s where a file says none. Invented. Switched off or without its feed it draws nothing while it runs out. It draws by the speed that it had at the end of the step before |
-| How much the coil of an air handler stores | What its file says, else 15 s of what passes from its air to its metal and from there to its water. Invented. A coil that is large for its air passes nearly all that its air can carry, and that rule then gives it a store far beyond any metal and water: say `stores` for such a one |
+| How much the coil of an air handler stores | What its file says, else 60 s of the UA of its coil. Invented: metal goes by the size of a coil, and where both sides of it resist alike this is 15 s of what each passes. Say `stores` for a coil that you know |
 | A closed aisle without supply | No answer. It is marked as out of range when less than half of what the machines move comes from anything but their own racks, and no temperature above 100 C or below -40 C is told. The half is ours |
 | What stores heat in a hall | Two bodies of one temperature each: one touches the open room, the other the air that units blow. Fitted in one laboratory, invented for any other hall |
 | Warm air that rises, moisture | None. A coil is dry |

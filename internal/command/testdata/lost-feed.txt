@@ -27,9 +27,9 @@ hall          22.9
   row6/front  22.0  0.0
   row7/front  23.7  0.0
   row7/rear   23.7  0.0
-  unit-1      22.0    6.60  23.0  11.7
-  unit-2      22.0    6.60  23.0  11.7
-  unit-3      22.0    6.60  23.0  11.7
+  unit-1      22.0    6.60  23.0  11.6
+  unit-2      22.0    6.60  23.0  11.6
+  unit-3      22.0    6.60  23.0  11.6
 
 LOOP     SUPPLY C  RETURN C  FLOW l/min  PUSH kPa  PUMPS  kW
 chilled  18.0      18.4      757.9       115.5     100 %  20.3
@@ -44,4 +44,4 @@ row4-1 to row4-4  0.0  22.0           28.3      2.5      n1/gpu1       29.2
 row5-1 to row5-4  0.0  22.0           31.0               n1/gpu1       32.1
 row6-1 to row6-4  0.0  22.0           32.5      2.2      n1/gpu1       33.7
 
-numbers in the roost: 249 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 101
+numbers in the roost: 250 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 101

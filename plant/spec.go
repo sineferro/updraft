@@ -457,8 +457,8 @@ type AirHandlerKind struct {
 	Coil Exchanger `yaml:"coil"`
 	// l/min of water that it lets pass at 1 kPa, if it hangs on a loop.
 	Passes float64 `yaml:"passes"`
-	// J/K of the metal of its coil and the water in it. 0 for a coil that is there at once. If it is left out, 15 s of what
-	// passes from its air to the metal and from the metal to its water, at the flows of `coil`.
+	// J/K of the metal of its coil and the water in it. 0 for a coil that is there at once. If it is left out, 60 s of the
+	// UA of `coil`, to a whole number.
 	Stores *float64 `yaml:"stores"`
 	// s that its fan takes from standing to full speed, and back. 0 for at once. 30 if it is left out.
 	Ramp *float64 `yaml:"ramp"`

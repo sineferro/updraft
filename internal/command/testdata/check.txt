@@ -1,5 +1,5 @@
 hall: feeds 3, rooms 1, devices 200, loops 2
-numbers in the roost: 249 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 101
+numbers in the roost: 250 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 101
 /devices/liquid-tray/parts/gpu{1..4}/die: left out, so their sensors jump with the load
 /devices/node/movers/fan{1..4}/curve: left out, so they follow the default curve, which is invented
 /devices/node/parts/cpu{1..2}, gpu{1..4}/die: left out, so their sensors jump with the load
@@ -12,6 +12,7 @@ numbers in the roost: 249 invented, 11 read-off-a-figure. Filled in where it say
   /kinds/airHandlers/unit/coil/waterPart         0.5
   /kinds/airHandlers/unit/draws                  2000
   /kinds/airHandlers/unit/ramp                   30
+  /kinds/airHandlers/unit/stores                 511598
   /kinds/loops/chilled/exchanger/exponent        0.7
   /kinds/loops/chilled/exchanger/waterExponent   0.7
   /kinds/loops/chilled/exchanger/waterPart       0.5
@@ -102,5 +103,4 @@ numbers in the roost: 249 invented, 11 read-off-a-figure. Filled in where it say
   /devices/node/supplies/psu2/within             0
   /devices/node/feeds/1/share                    0.5
   /devices/node/feeds/2/share                    0.5
-  /kinds/airHandlers/unit/stores                 332677
   /step                                          1

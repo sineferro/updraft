@@ -35,7 +35,7 @@ racks that are alike. [roost's reference](https://github.com/sineferro/roost/blo
 ```console
 $ updraft check --roost examples/roost hall
 hall: feeds 3, rooms 1, devices 200, loops 2
-numbers in the roost: 249 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 101
+numbers in the roost: 250 invented, 11 read-off-a-figure. Filled in where it says none, all invented: 101
 /devices/liquid-tray/parts/gpu{1..4}/die: left out, so their sensors jump with the load
 /devices/node/movers/fan{1..4}/curve: left out, so they follow the default curve, which is invented
 /devices/node/parts/cpu{1..2}, gpu{1..4}/die: left out, so their sensors jump with the load
@@ -174,8 +174,8 @@ AT     WHAT               OF
 1m     chiller/stopped    facility/1, facility/2
 3m     > feed/on          mechanical
 8m     chiller/runs       facility/1, facility/2
-8m20s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
-9m58s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
+8m33s  inlet/over-limit   r1/n1, r1/n2, r1/n3 and 29 more
+9m46s  inlet/under-limit  r1/n1, r1/n2, r1/n3 and 29 more
 11m    chiller/full       facility/1, facility/2
 ...
 ```

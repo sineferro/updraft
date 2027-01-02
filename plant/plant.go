@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 
@@ -24,7 +25,7 @@ const none = -1
 
 // What a plant takes for the times that it leaves out. Nobody measured these.
 const (
-	coilSeconds = 15  // s of what passes its two films that the metal of an air handler's coil stores
+	coilSeconds = 60  // s of its UA that the metal of an air handler's coil stores, as the roost has it
 	fanRamp     = 30  // s
 	chillerRamp = 180 // s
 )
@@ -780,8 +781,7 @@ func (c *compiler) airHandler(h *hall, at int, u entry[AirHandler], place string
 		return err
 	}
 	place = "/kinds/airHandlers/" + u.spec.Kind
-	toMetal, toWater := coil.Halves(exchanger.Of(coil.HotFlow, edge.AirPerDegree), exchanger.Of(coil.ColdFlow, exchanger.Water))
-	stores := c.or(place+"/stores", kind.Stores, float64(coilSeconds*(toMetal+toWater)))
+	stores := c.or(place+"/stores", kind.Stores, math.Floor(float64(coilSeconds*coil.UA)+0.5))
 	ramp := c.or(place+"/ramp", kind.Ramp, fanRamp)
 	if kind.Stores != nil && !(stores >= 0 && stores <= 1e9) || !(ramp >= 0 && ramp <= 1e6) {
 		return errors.New("its kind: stores from 0 to 1e9 J/K, and a ramp from 0 to 1e6 s")

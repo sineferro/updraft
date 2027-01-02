@@ -149,7 +149,7 @@ func handled(step float64, stores, ramp *float64) Plant {
 	return p
 }
 
-// A handler whose numbers are left out has metal by the films of its coil and a ramp of 30 s, and New names both.
+// A handler whose numbers are left out has metal by the size of its coil and a ramp of 30 s, and New names both.
 func TestWhatAnAirHandlerAndAChillerTakeIfLeftOut(t *testing.T) {
 	p := handled(1, nil, nil)
 	c := rated()
@@ -159,12 +159,11 @@ func TestWhatAnAirHandlerAndAChillerTakeIfLeftOut(t *testing.T) {
 		exchanger.Of(c.Water*litre, exchanger.Water)); err != nil {
 		t.Fatal(err)
 	}
-	metal, cold := films.Halves(exchanger.Of(c.Flow, edge.AirPerDegree), exchanger.Of(c.Water*litre, exchanger.Water))
 	filled := map[string]float64{}
 	for _, f := range model(t, p).Filled() {
 		filled[f.Place] = f.Is
 	}
-	near(t, "the store", filled["/kinds/airHandlers/crah/stores"], 15*(metal+cold), 1e-6)
+	near(t, "the store", filled["/kinds/airHandlers/crah/stores"], math.Round(60*films.UA), 0)
 	near(t, "the ramp of a handler", filled["/kinds/airHandlers/crah/ramp"], 30, 0)
 	q := short(1, 0)
 	q.Kinds.Loops["chilled"].Chillers.Ramp = nil
