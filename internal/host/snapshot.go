@@ -109,6 +109,7 @@ func (h *Host) Restore(b []byte) (time.Time, error) {
 		h.wait(entry{w.ID, h.at.Add(w.Left), w.Acts})
 		h.nextID = max(h.nextID, w.ID+1)
 	}
+	h.post(0) // so that the next step waits for what they do with the plant as it is now
 	h.note(func(seq uint64) { h.why.EndAll(seq) }, plantapi.Change{At: h.at, Kind: plantapi.ChangeRestored})
 	h.kick()
 	return h.at, nil

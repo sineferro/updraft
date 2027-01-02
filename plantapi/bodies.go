@@ -58,6 +58,16 @@ type Plant struct {
 	Wanted   map[string]int     `json:"wanted" doc:"By loop, how many pumps are to run."`
 	From     map[plant.From]int `json:"from" doc:"How many numbers of the file come from where."`
 	Invented []plant.Filled     `json:"invented" doc:"The numbers that nobody states, and so are invented."`
+	Links    []Link             `json:"links,omitempty" doc:"What is known of each device that another program has."`
+}
+
+// Link is a device of the plant that another program has, by the calls of package edgeapi.
+type Link struct {
+	Device string    `json:"device"`
+	State  string    `json:"state" enum:"waits,linked,lost"`
+	Why    string    `json:"why,omitempty" doc:"Why it is not linked: no-answer, bad-answer, other-driver, no-edge, ..."`
+	At     time.Time `json:"at,omitzero" doc:"The time of the plant of what it was last heard to do, which is old if lost."`
+	Scale  float64   `json:"scale,omitempty" doc:"How fast its time went then, 0 where it stood."`
 }
 
 // Old is a pod that does not answer, and so what the plant tells of it is of an earlier instant.
@@ -92,6 +102,7 @@ type Loaded struct {
 	Stated   []plant.Stated     `json:"stated" doc:"The same, by place."`
 	Invented []plant.Filled     `json:"invented" doc:"The numbers that nobody states, and so are invented."`
 	Carried  bool               `json:"carried" doc:"Whether it goes on from the state of the plant before."`
+	Unlinked []string           `json:"unlinked,omitempty" doc:"Links that are let go, as the plant has no such device."`
 	Kept     []string           `json:"kept" doc:"The things that go on as they were, each as kind and name, as 'feed a'."`
 	New      []string           `json:"new" doc:"Those that were not there, and begin at rest."`
 	Gone     []string           `json:"gone" doc:"Those that are no longer there. Their state and their heat are dropped."`
@@ -170,9 +181,12 @@ const (
 	ChangeHallLost = "hall-lost" // of a pod, as the next one
 	ChangeHallBack = "hall-back"
 	ChangeNoParent = "no-parent" // of a driven plant
+	ChangeLinkLost = "link-lost" // a linked device is not heard, as the next one that it is again
+	ChangeLinkBack = "link-back"
+	ChangeApart    = "apart" // the time of a linked device goes at another speed than that of the plant, on or off
 )
 
-// The keys of stands and no-parent, which tell both that it begins and that it is over.
+// The keys of stands, no-parent and apart, which tell both that it begins and that it is over.
 const (
 	On  = "on"
 	Off = "off"

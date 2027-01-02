@@ -1261,6 +1261,39 @@
         ],
         "type": "object"
       },
+      "Link": {
+        "properties": {
+          "at": {
+            "description": "The time of the plant of what it was last heard to do, which is old if lost.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "device": {
+            "type": "string"
+          },
+          "scale": {
+            "description": "How fast its time went then, 0 where it stood.",
+            "type": "number"
+          },
+          "state": {
+            "enum": [
+              "waits",
+              "linked",
+              "lost"
+            ],
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it is not linked: no-answer, bad-answer, other-driver, no-edge, ...",
+            "type": "string"
+          }
+        },
+        "required": [
+          "device",
+          "state"
+        ],
+        "type": "object"
+      },
       "LoadBody": {
         "additionalProperties": false,
         "properties": {
@@ -1399,6 +1432,13 @@
             "description": "The same, by place.",
             "items": {
               "$ref": "#/components/schemas/Stated"
+            },
+            "type": "array"
+          },
+          "unlinked": {
+            "description": "Links that are let go, as the plant has no such device.",
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
@@ -1746,6 +1786,13 @@
           "late": {
             "description": "Whether its last step came late.",
             "type": "boolean"
+          },
+          "links": {
+            "description": "What is known of each device that another program has.",
+            "items": {
+              "$ref": "#/components/schemas/Link"
+            },
+            "type": "array"
           },
           "next": {
             "additionalProperties": {
@@ -7656,6 +7703,7 @@
                   "properties": {
                     "reason": {
                       "enum": [
+                        "linked",
                         "no-plant",
                         "not-driven",
                         "out-of-step",
@@ -7666,7 +7714,7 @@
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `no-plant`: There is no plant yet. Load one.\n- `not-driven`: The plant goes by its own clock.\n- `out-of-step`: The step is not the last again with the same body, nor the next. `expected` has the number of the next.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
+            "description": "Conflict, with one of these reasons:\n\n- `linked`: A link tells what this device does. `detail` names it.\n- `no-plant`: There is no plant yet. Load one.\n- `not-driven`: The plant goes by its own clock.\n- `out-of-step`: The step is not the last again with the same body, nor the next. `expected` has the number of the next.\n- `pod-lost`: A pod does not answer, and this cannot be done without it. `detail` names it."
           },
           "413": {
             "content": {
@@ -7785,14 +7833,15 @@
                   "properties": {
                     "reason": {
                       "enum": [
-                        "driven"
+                        "driven",
+                        "linked"
                       ]
                     }
                   }
                 }
               }
             },
-            "description": "Conflict, with one of these reasons:\n\n- `driven`: A parent drives the plant."
+            "description": "Conflict, with one of these reasons:\n\n- `driven`: A parent drives the plant.\n- `linked`: A link tells what this device does. `detail` names it."
           },
           "413": {
             "content": {

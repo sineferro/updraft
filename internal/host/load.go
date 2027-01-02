@@ -4,6 +4,7 @@ package host
 
 import (
 	"bytes"
+	"slices"
 
 	"github.com/sineferro/roost/format/plantfile"
 
@@ -19,7 +20,8 @@ func (h *Host) LoadResolved(resolved []byte, step *float64, anew bool) (plantapi
 	if err != nil {
 		return fail(err)
 	}
-	b, err := fromroost.Build(p)
+	// A linked device that the new plant does not have is let go by the load.
+	b, err := fromroost.Build(p, slices.DeleteFunc(h.Links(), func(name string) bool { _, is := p.Units[name]; return !is })...)
 	if err != nil {
 		return fail(err)
 	}

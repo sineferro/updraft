@@ -75,6 +75,7 @@ var reasons = map[string]operator.Reason{
 	"no-pod":     {Status: http.StatusConflict, Text: "No hall has said yet which pod this is."},
 	"other-hall": {Status: http.StatusConflict, Text: "Another hall has this pod, and was heard just now."},
 	"other-part": {Status: http.StatusConflict, Text: "The message is for another part or plant, or goes by another load."},
+	"linked":     {Status: http.StatusConflict, Text: "A link tells what this device does. `detail` names it."},
 	"pod-lost": {Status: http.StatusConflict, Text: "A pod does not answer, and this cannot be done without it. " +
 		"`detail` names it."},
 }

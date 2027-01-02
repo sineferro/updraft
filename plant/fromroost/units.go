@@ -20,6 +20,7 @@ type machine struct {
 	name, at string
 	is       *physics.Device
 	outside  bool
+	linked   bool // another program has it
 }
 
 func (b *builder) machine(unit string, u plantfile.Unit) (machine, error) {
@@ -31,6 +32,9 @@ func (b *builder) machine(unit string, u plantfile.Unit) (machine, error) {
 		return m, refused("/stands", "%s has no physics in the plant", unit)
 	}
 	m.outside = b.from.Outside && !m.is.Silent
+	// Whoever has a linked one says itself what it can tell a plant.
+	m.linked = b.linked[unit]
+	m.outside = m.outside || m.linked
 	return m, nil
 }
 
@@ -93,8 +97,12 @@ func (b *builder) units() error {
 	return b.pipes()
 }
 
-// cords is how many cords the machine has in the plant.
+// cords is how many cords the machine has in the plant. A linked one has those that its hardware file has, as the program
+// that has it does.
 func (b *builder) cords(m machine, fed int) (cords int, err error) {
+	if m.linked {
+		return max(1, len(m.is.Feeds)), nil
+	}
 	if m.outside {
 		return fed, nil
 	}
@@ -108,7 +116,7 @@ func (b *builder) cords(m machine, fed int) (cords int, err error) {
 // kind is the name of the kind of a machine that takes some rack units and has some cords, which it makes if need be.
 func (b *builder) kind(m machine, cords, units int) (string, error) {
 	if !m.outside {
-		cords = 0
+		cords = -1
 	}
 	key := fmt.Sprint(m.at, " ", cords, " ", units)
 	if name, ok := b.kinds[key]; ok {
@@ -154,7 +162,7 @@ func face(k *plant.DeviceKind, d *physics.Device) {
 // outside is a machine that is told from outside.
 func outside(m machine, cords int) (plant.DeviceKind, error) {
 	k := plant.DeviceKind{Outside: true, Cords: cords, Circuits: len(m.is.Coolant)}
-	if _, err := device.EdgeOf(m.is); err != nil {
+	if _, err := device.EdgeOf(m.is); err != nil && !m.linked {
 		return k, err
 	}
 	face(&k, m.is)
